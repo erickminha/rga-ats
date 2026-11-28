@@ -24,6 +24,7 @@ const menu = [
   { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'OPERAÇÃO' },
   { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
   { href: '/comercial', label: 'Comercial e financeiro', short: 'Comercial', icon: RgaReports, group: 'OPERAÇÃO' },
+  { href: '/admissao', label: 'Admissão e desempenho', short: 'Admissão', icon: RgaReview, group: 'ACOMPANHAMENTO' },
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
   { href: '/pareceres', label: 'Central de pareceres', short: 'Pareceres', icon: RgaReports, group: 'ACOMPANHAMENTO' },
@@ -51,7 +52,7 @@ export function Sidebar({
   showCommercial?: boolean;
 }) {
   const pathname = usePathname();
-  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (item.href !== '/comercial' || showCommercial));
+  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (!['/comercial', '/admissao'].includes(item.href) || showCommercial));
   const [askOpen, setAskOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);

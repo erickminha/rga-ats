@@ -77,6 +77,7 @@ async function anonymizeContact(orgId: string, id: string, rule: Prisma.ContactW
     await tx.transcript.deleteMany({ where: byOpportunity });
     await tx.note.deleteMany({ where: byOpportunity });
     await tx.task.deleteMany({ where: byOpportunity });
+    await tx.admissionRecord.deleteMany({ where: { orgId, opportunityId: { in: ids } } });
     await tx.schedulingLink.deleteMany({ where: byOpportunity });
     await tx.caseStudy.deleteMany({ where: { orgId, contactId: id } });
     await tx.newsletterRecipient.deleteMany({ where: { orgId, contactId: id } });

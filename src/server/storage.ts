@@ -143,7 +143,7 @@ export async function storeFile(input: StoreFileInput, { staged = false } = {}) 
 export async function discardUnlinkedFile(orgId: string, id: string) {
   const result = await db.storedFile.updateMany({
     where: { orgId, id, contactId: null, contacts: { none: {} }, applicationResumes: { none: {} }, discAssessments: { none: {} },
-      postingLogoOf: { none: {} }, orgLogoOf: { none: {} } },
+      postingLogoOf: { none: {} }, orgLogoOf: { none: {} }, admissionDocument: null },
     data: { deletePendingAt: new Date() },
   });
   if (result.count) await retryPendingFileDeletion(orgId, id);
