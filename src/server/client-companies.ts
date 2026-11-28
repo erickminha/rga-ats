@@ -172,6 +172,9 @@ export async function setPostingClient(ctx: SessionContext, postingId: string, c
     const current = await lockPostingForEdit(tx, ctx, postingId);
     if (!current) throw new ClientCompanyError('Vaga não encontrada.');
     if (current.clientCompanyId === clientId) return { id: current.id, clientCompanyId: current.clientCompanyId, content: current.content };
+    if (await tx.commercialContractJob.findUnique({ where: { postingId }, select: { id: true } })) {
+      throw new ClientCompanyError('A empresa desta vaga foi registrada em um contrato comercial.');
+    }
     if (!mayEditPostingDetails(ctx, current.state, current.org.requirePostingApproval)) {
       throw new ClientCompanyError('Somente administradores podem editar vagas publicadas quando a aprovação está ativa.');
     }

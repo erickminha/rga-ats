@@ -46,7 +46,7 @@ export function TasksScreen({data}:{data:Awaited<ReturnType<typeof loadTasksPage
                 <TaskRow task={t}/>
                 <div className="px-4 flex flex-wrap gap-2 text-xs text-ink-2">
                   <span>{status==='overdue'?'Em atraso':status==='today'?'Vence hoje':t.completed?'Concluída':'Pendente'}</span>
-                  <span>· {t.postingTitle??(t.opportunityId?'Participação sem vaga':'Tarefa geral')}</span>
+                  <span>· {t.commercialDealId ? <Link href={'/comercial/'+t.commercialDealId} className="underline">Oportunidade comercial</Link> : t.postingTitle??(t.opportunityId?'Participação sem vaga':'Tarefa geral')}</span>
                 </div>
                 <details className="mx-4 rounded-lg border border-line p-2">
                   <summary className="cursor-pointer text-sm">Editar tarefa</summary>
