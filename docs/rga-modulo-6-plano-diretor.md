@@ -926,3 +926,165 @@ Resultado esperado: empresa administra benefícios mensalmente, colaborador cons
 
 Iniciar após verificar dependências 6.1 e 6.2; executar as quatro etapas sequencialmente. Registrar bloqueios reais, sem atalhos de segurança nem botões inoperantes.
 ```
+
+### Prompt 6.4 — Férias e afastamentos
+
+Prompt oficial para execução após as fundações 6.1 e 6.2, coordenando a integração com 6.3 e preservando o módulo 5.
+
+```text
+# MISSÃO CODEX — Módulo 6.4 | Férias e afastamentos RGA
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-4-ferias-afastamentos
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md (prompts 6.1–6.3), documentação e aceites efetivamente entregues nesses módulos, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md e prisma/schema.prisma. Conferir PRs e branches concorrentes.
+
+Pré-requisitos: portais e autorização do 6.1; identidade funcional, vínculo, datas efetivas, lotação, gestor e histórico do 6.2. Coordenar eventual integração com 6.3 para sinalizar mudanças de benefícios que dependam de afastamento, sem recalcular automaticamente competências fechadas. Não criar novo cadastro de empregado, autenticação, organograma ou motor de tarefas. Não presumir que módulos planejados já estejam integrados. Preservar recrutamento, admissão, comercial e financeiro do módulo 5.
+
+## 2. Objetivo estratégico
+
+Tornar a plataforma o ambiente de planejamento anual de férias e acompanhamento de ausências das empresas clientes. A RGA deve conseguir identificar prazos, acompanhar a cobertura das equipes, organizar solicitações e aprovações, conferir pendências com o DP e produzir informações mensais confiáveis.
+
+O colaborador poderá consultar seus períodos e saldos confirmados, solicitar férias, acompanhar decisões e informar afastamentos pelos canais autorizados. Gestor e RH terão calendário, fluxo de aprovação e histórico. A contabilidade/DP permanece responsável pela apuração trabalhista oficial, folha, recibos, pagamentos e obrigações legais.
+
+Não desenvolver motor de folha, eSocial, ponto eletrônico, perícia médica, concessão previdenciária ou cálculo automático de verbas rescisórias. Não confundir planejamento, aprovação administrativa, concessão formal, gozo efetivo e pagamento.
+
+## 3. Referências técnicas e stack
+
+Estudar:
+- https://github.com/horilla/horilla-hr — leave/models.py, leave/cbv/leave_allocation_request.py, fluxos de solicitação/aprovação, calendário, testes de permissões e alocação.
+- https://github.com/frappe/hrms — hrms/hr/doctype/leave_application, leave_allocation, holiday_list_assignment, seus testes, notificações e serviços de saldo.
+
+Confirmar caminhos na revisão consultada, registrar commit, arquivos efetivamente lidos, licença, atribuições e decisões. Utilizar como referência de arquitetura e fluxo, não como fonte da legislação brasileira. Não instalar Django, Frappe ou ERPNext; não incorporar código incompatível com a licença do RGA ATS.
+
+Preservar Next.js, React, TypeScript, Prisma, Neon PostgreSQL, Cloud Run, Cloud Build, R2 privado, Resend e autenticação do 6.1. Implementar regras determinísticas, sem IA para cálculo de saldo, prazos ou decisão. Interface responsiva em pt-BR, calendário com alternativa acessível em lista.
+
+## 4. Modelo de domínio, datas e autorização
+
+Auditar modelos existentes. Propor estruturas equivalentes a HrLeavePolicyVersion, HrVacationPeriod (período aquisitivo/concessivo e saldo confirmado), HrLeaveRequest, HrLeaveSegment, HrLeaveApproval, HrLeaveLedgerEntry (reservas, consumo, ajustes e estornos), HrAbsence, HrLeaveCalendarSetting e registro de exportação. Adaptar nomes e normalização ao schema real. Não duplicar HrEmployee, vínculo funcional, estrutura organizacional, tarefas ou eventos.
+
+Todos os registros devem estar vinculados a orgId, clientCompanyId e vínculo funcional correto, com integridade referencial que impeça associações entre empresas. Índices por empresa, vínculo, datas, período, situação e gestor. Usar datas civis sem deslocamento indevido por UTC ou fuso; timezone configurado por empresa, America/Sao_Paulo como padrão. Definir claramente se os intervalos armazenados são inclusivos ou exclusivos e testar limites; interface deve exibir início e último dia de ausência, diferenciando retorno previsto. Tratar virada de mês/ano, ano bissexto, feriados, jornada e calendário específicos quando relevantes. Não tratar dias corridos e úteis como equivalentes.
+
+Autorização no servidor para toda página, ação, API, relatório, arquivo, exportação, cache e job: organização + empresa + vínculo ativo + permissão + escopo de gestor + titularidade. Administrador e consultor RGA conforme 6.1; RH cliente e DP por permissões explícitas; gestor apenas equipe autorizada; colaborador somente seu registro. Não conceder acesso automático a dados de saúde a gestores, recrutadores, comerciais ou administradores sem finalidade. Calendário coletivo deve mostrar somente informações necessárias à organização do trabalho, sem diagnóstico ou motivo médico.
+
+## 5. Etapa 6.4.1 — Controle de períodos, políticas e saldos
+
+### Objetivo
+
+Registrar os períodos de férias de cada vínculo e acompanhar os prazos com base em informações verificáveis do DP.
+
+Implementar cadastro/importação autorizada de períodos aquisitivos e concessivos, data de referência, dias de direito confirmados, dias reservados, utilizados e disponíveis, ajustes, origem da informação, responsável e data de conferência. Distinguir saldo oficial informado pelo DP de estimativa ou pendência de conciliação. Permitir múltiplos períodos abertos, histórico e vinculação explícita de cada parcela ao período correspondente. Não criar crédito automaticamente sem evidência suficiente.
+
+Criar políticas versionadas por empresa, regime e vínculo, com regras confirmadas pelo DP e referências documentais: contagem de dias, parcelamento, elegibilidade, limites, antecipação quando legalmente aplicável, abono quando previsto, calendário e prazos de aviso. Antes de codificar qualquer regra legal, verificar legislação brasileira vigente (CLT e fontes oficiais pertinentes), instrumentos coletivos aplicáveis e orientação do DP. Registrar versão, fonte, data de validação e limitações. Não permitir configuração que burle restrições legais comprovadas; casos especiais não cobertos devem bloquear automação e exigir conferência humana. Não fixar um regime único para CLT, estágio, PJ ou outros vínculos.
+
+Usar livro de movimentações de saldo: crédito confirmado, reserva, liberação, consumo efetivo, correção/estorno, com origem, idempotência e trilha auditável. Não descontar duas vezes na aprovação e no gozo. Distinguir reserva administrativa de consumo efetivo; proteger concorrência e impedir reserva acima do saldo confirmado, salvo fluxo excepcional explicitamente autorizado e validado pelo DP. Alterações retroativas devem gerar retificação, não apagar histórico.
+
+Painel de RH com períodos a conferir, prazos próximos, inconsistências, saldo disponível e posição por empresa. Prazos estimados devem ser identificados; ausência de data ou regra confiável não pode virar falsa confirmação de conformidade.
+
+### Critério de aceite
+
+Criar dois vínculos fictícios em empresas diferentes, cadastrar períodos, validar saldos, registrar ajuste, reservar/liberar dias e efetivar consumo sem duplicidade. Demonstrar histórico, prazos verificáveis, dados não confirmados sinalizados e acesso cruzado negado. Testar transações concorrentes, virada de ano e datas civis.
+
+## 6. Etapa 6.4.2 — Planejamento anual e calendário coletivo
+
+### Objetivo
+
+Criar mapa anual de férias por empresa, departamento, unidade e equipe, permitindo antecipar indisponibilidades e conflitos de cobertura.
+
+Implementar visões anual, mensal e lista; filtros por empresa autorizada, equipe, gestor, período e situação; cores/legendas acessíveis; férias planejadas, solicitadas, aprovadas e efetivamente gozadas claramente diferenciadas. Feriados, fins de semana e jornadas conforme calendário configurado, com fonte explícita e revisão humana. Não importar feriados de uma localidade para outra indevidamente.
+
+Permitir criar proposta de planejamento individual ou coletivo, mover datas com validação, salvar rascunho e revisar conflitos antes de confirmar. Detectar sobreposição do mesmo vínculo, ausência simultânea na equipe, capacidade mínima configurável e períodos críticos definidos pela empresa. Alertas de cobertura são orientativos, não decisões automáticas nem fundamento para negar direitos. Distinguir conflito impeditivo de alerta que exige justificativa; permitir exceções apenas por perfil autorizado e sem ultrapassar regras aplicáveis.
+
+Simular cobertura com base em escala e lotação efetivamente registradas; se informações estiverem incompletas, mostrar limitação, não inventar disponibilidade. Planejamento não consome saldo nem equivale à aprovação formal. Caso seja criada reserva, o estado e a reversibilidade devem ser explícitos no livro de saldo.
+
+Portal do gestor: equipe sob sua responsabilidade e calendário mínimo de indisponibilidade. Portal do colaborador: seu próprio planejamento e informações coletivas somente se a empresa autorizar, sem dados sensíveis ou motivo de afastamento de terceiros. Consultor RGA: carteira autorizada, alertas e pendências por empresa.
+
+### Critério de aceite
+
+Planejar férias de vários colaboradores fictícios ao longo de 12 meses, identificar sobreposições e baixa cobertura, alterar uma proposta, testar limites de ano, feriado e filtros de gestor. Confirmar que rascunho não gera consumo nem aprovação; impedir exposição de dados de outra empresa ou de saúde. Validar calendário desktop e alternativa móvel em lista.
+
+## 7. Etapa 6.4.3 — Solicitação, aprovação e conferência
+
+### Objetivo
+
+Implementar fluxo integral de solicitação de férias, desde o colaborador ou RH até decisão do gestor, conferência DP/RH e registro de concessão.
+
+Fluxo sugerido, adaptável às políticas efetivamente aprovadas: planejamento/rascunho → solicitado → análise do gestor → conferência RH/DP → confirmado/concedido → em gozo → concluído; estados alternativos devolvido para ajuste, recusado ou cancelado. Definir transições e autoridade por papel. Evitar que uma aprovação administrativa seja apresentada como concessão oficial sem conferência pertinente.
+
+Colaborador informa período desejado, parcelas e observações necessárias, consulta saldo confirmado, aviso de prazo, status e decisão. RH pode registrar pedido em nome do colaborador com autoria explícita. Validar datas, vínculo ativo, período de direito, saldo, sobreposições e política versionada. Gestor pode aprovar, devolver ou recusar com justificativa; RH/DP confirma a regularidade e registra referência de aviso/concessão e datas oficiais. Não permitir autoaprovação indevida; regras de substituição/delegação precisam de escopo, vigência e auditoria.
+
+Criar reservas transacionais nos estados definidos, com liberação em cancelamento ou recusa e consumo efetivo quando confirmado o gozo. Alteração de datas após aprovação deve passar por revisão, registrar versão anterior e revalidar saldo; não sobrescrever concessão silenciosamente. Para abono pecuniário ou situações especiais, registrar solicitação e decisão confirmada pelo DP sem cálculo de pagamento. Não emitir recibo oficial ou presumir assinatura eletrônica; se necessário, disponibilizar apenas resumo administrativo ou referência de documento validado. Gestão documental completa será 6.5.
+
+Notificações por canais existentes, com conteúdo mínimo e links autenticados; confirmar destinatário e estado, evitar mensagens duplicadas. Não enviar dados pessoais ou justificativas médicas por e-mail/WhatsApp sem autorização adequada. Nenhum envio real em testes.
+
+### Critério de aceite
+
+Colaborador fictício solicita férias pelo celular, gestor autorizado avalia, RH/DP confere, sistema registra concessão e acompanha gozo/conclusão. Testar devolução, cancelamento, alteração de datas, parcelas, saldo insuficiente, reserva concorrente, autoaprovação, acesso cruzado e gestor não responsável. Verificar que cada transição deixa evidência e saldo correto, sem atribuir pagamento ou conformidade não comprovados.
+
+## 8. Etapa 6.4.4 — Acompanhamento, afastamentos e integração DP
+
+### Objetivo
+
+Centralizar prazos, ocorrências de ausência, histórico e entrega de informações ao departamento pessoal, criando rotina recorrente para a RGA.
+
+### Afastamentos e ausências
+
+Cadastrar categorias configuráveis e eventos com vínculo, início, fim previsto ou em aberto, retorno efetivo, situação, responsável e referência de documentação quando indispensável. Distinguir férias de afastamentos legais, licenças, ausência administrativa e outras categorias aplicáveis. Não deduzir automaticamente direito a férias, remuneração, benefício previdenciário ou consequências trabalhistas. Mudanças em períodos aquisitivos ou saldos exigem regra comprovada e conferência DP.
+
+Motivo detalhado, atestado e informações de saúde são de acesso excepcional e restrito; não exigir CID/diagnóstico como padrão, não coletar prontuário, não inferir saúde ou risco. Preferir registrar situação administrativa mínima. Caso seja necessário anexar documento antes de 6.5, somente utilizar mecanismo privado existente após comprovar escopo por empresa e titularidade; caso contrário registrar referência/pendência sem anexar conteúdo sensível. Não enviar arquivos à IA ou a serviços externos de análise sem autorização específica. Calendário/gestor vê apenas indisponibilidade necessária, sem motivo clínico. Não usar afastamentos de saúde como ranking, punição ou avaliação automática de desempenho.
+
+### Prazos e rotina de consultoria
+
+Exibir períodos próximos do vencimento, férias a planejar, solicitações pendentes, concessões a confirmar, retornos previstos e informações ainda não entregues ao DP. Alertas configuráveis, baseados em datas confirmadas, com deduplicação, reenvio controlado e auditoria. Reutilizar tarefas, eventos, scheduler e notificações existentes com escopo seguro; não criar infraestrutura adicional sem justificativa. Não declarar alerta enviado sem confirmação do serviço.
+
+### Fechamento e exportação
+
+Relatório por competência de férias planejadas/concedidas/gozadas, afastamentos, retornos e alterações, com identificação mínima acordada com o DP, datas, dias confirmados, referência de período e situação. Diferenciar previstos e efetivos. Exportar CSV protegido contra injeção de fórmulas, XLSX somente se biblioteca existente e segura. Registrar versão, responsável, data e efetivo encaminhamento; reprocessamento não duplica movimentos ou altera períodos fechados silenciosamente. Proteger downloads e filtros por empresa, função e titularidade. Não incluir documentos médicos, diagnóstico ou detalhes sensíveis em exportação genérica.
+
+Integrar com histórico 6.2 por eventos estáveis e idempotentes. Sinalizar ao 6.3 apenas alterações administrativas necessárias para conferência de benefícios, sem recalcular competência fechada ou aplicar desconto automaticamente. Preparar integração com 6.5 para recibos e documentos e 6.6 para solicitações futuras. Não duplicar os serviços desses módulos.
+
+### Critério de aceite
+
+Executar dois meses fictícios, com férias confirmadas, afastamento em aberto, retorno efetivo, cancelamento/retificação e alertas de prazos. Conferir calendário, livro de saldo, histórico funcional, exportação DP e deduplicação dos alertas. Demonstrar acesso restrito a informações de afastamento e ausência de exposição em notificações, relatórios, portal e cache. Testar autorização de download e encerramento de vínculo.
+
+## 9. Interface e indicadores
+
+Portal empresa: menu Férias e afastamentos, painel, períodos e saldos, planejamento anual, solicitações, aprovações, afastamentos, histórico e exportação. Portal colaborador: Minhas férias, saldo confirmado/data de referência, pedidos e acompanhamento, histórico pessoal e canal de RH. Portal gestor: aprovações e calendário de equipe. Administração RGA: carteira, prazos, pendências e relatórios.
+
+Indicadores reais: quantidade de solicitações por estado, períodos a conferir, férias programadas, dias reservados/gozados, cobertura prevista, pendências de aprovação e entrega ao DP. Documentar denominador, fonte, data de referência e diferença entre previsão e realização. Não usar absenteísmo individual como classificação automática; agregados de afastamento devem impedir exposição de saúde ou reidentificação. Estado vazio com orientação e ação disponível; nenhum botão morto.
+
+## 10. Segurança, LGPD e validação trabalhista
+
+Aplicar minimização, finalidade, base legal pertinente, segregação, retenção e exportação. Definir responsabilidades RGA/cliente e DP. Consentimento de recrutamento não autoriza tratamento funcional. Restringir informações de saúde a profissionais autorizados e necessidade comprovada. Logs e auditoria não devem conter dados médicos, documentos ou justificativas sensíveis. R2 privado e acesso autenticado, quando aplicável; sem bucket público ou link permanente.
+
+Consultar legislação e orientações oficiais vigentes para regras brasileiras de férias e afastamentos, convenções aplicáveis e validação do DP antes de liberar automações reais. Não declarar conformidade legal apenas por cálculo de datas. Não impedir o exercício de direitos por conveniência operacional; não assumir que políticas configuráveis podem afastar obrigações legais. Casos não suportados devem permitir registro e conferência humana, sem cálculo inventado.
+
+## 11. Testes, integração e entrega
+
+PostgreSQL descartável, dados fictícios, duas empresas do mesmo tenant e segunda organização. Testar políticas versionadas, períodos múltiplos, saldo confirmado, reserva/liberação/consumo, concorrência, ajuste, datas civis, ano bissexto, calendário, parcelas e exceções, planejamento, fluxo de aprovação, afastamento/retorno, desligamento, relatórios e exportação. Testar IDOR, alteração de identificadores, escalada, autoaprovação, cache cruzado, acesso indevido a dados de saúde, API e arquivos. Regressão de ATS, 6.1, 6.2 e 6.3. Desktop e celular.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, sem testar contra Neon real, avaliar backup e restauração antes de homologação. Sem dados reais, mensagens reais ou alterações de IAM, DNS, segredos e produção. Coordenar schema, auth, navegação, tarefas, scheduler e serviços compartilhados com outros agentes.
+
+Quatro etapas/commits rastreáveis:
+6.4.1 Controle de períodos;
+6.4.2 Planejamento anual;
+6.4.3 Solicitação e aprovação;
+6.4.4 Acompanhamento e afastamentos.
+
+Criar docs/rga-modulo-6-4-arquitetura.md e docs/rga-modulo-6-4-aceite.md com modelos, regras e fontes, permissões, cálculos, estados, calendário, integração DP, migrações, licenças, evidências e bloqueios. Atualizar plano diretor e matriz de aceite sem remover prompts ou checklist. Entregar PR para homolog após integração coordenada e testes. Não marcar etapas homologadas sem evidência na revisão publicada e aceite correspondente.
+
+Resultado esperado: a empresa planeja férias anualmente, colaborador solicita pelo portal, gestor/RH/DP aprovam e conferem, a RGA acompanha prazos e entrega relatórios confiáveis; afastamentos e retornos ficam registrados com privacidade. Não substituir a contabilidade nem antecipar folha de pagamento ou gestão documental completa.
+
+Iniciar após conferir as dependências e avançar sequencialmente pelas quatro etapas. Registrar bloqueios reais sem atalhos de segurança ou funcionalidades inoperantes.
+```
