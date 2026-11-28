@@ -23,6 +23,7 @@ const menu = [
   { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'OPERAÇÃO' },
   { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'OPERAÇÃO' },
   { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
+  { href: '/comercial', label: 'Comercial e financeiro', short: 'Comercial', icon: RgaReports, group: 'OPERAÇÃO' },
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
   { href: '/pareceres', label: 'Central de pareceres', short: 'Pareceres', icon: RgaReports, group: 'ACOMPANHAMENTO' },
@@ -39,6 +40,7 @@ export function Sidebar({
   signOutAction,
   aiEnabled = false,
   showClients = false,
+  showCommercial = false,
 }: {
   user: { name: string; email: string };
   org: { name: string; logoFileId: string | null };
@@ -46,9 +48,10 @@ export function Sidebar({
   /** Whether the ask box answers questions (AI on) or only searches. */
   aiEnabled?: boolean;
   showClients?: boolean;
+  showCommercial?: boolean;
 }) {
   const pathname = usePathname();
-  const nav = menu.filter((item) => item.href !== '/clients' || showClients);
+  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (item.href !== '/comercial' || showCommercial));
   const [askOpen, setAskOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);

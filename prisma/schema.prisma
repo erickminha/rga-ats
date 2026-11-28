@@ -102,6 +102,10 @@ model Organization {
   shareLinks       ShareLink[]
   transcriptConnections TranscriptConnection[]
   externalMeetings ExternalMeeting[]
+  commercialPlans CommercialPlan[]
+  commercialProposals CommercialProposal[]
+  commercialContracts CommercialContract[]
+
 }
 
 // Grouping for companies hiring across teams (Engineering, Design…)
@@ -151,6 +155,9 @@ model ClientCompany {
   @@unique([orgId, cnpj])
   @@unique([orgId, externalSource, externalId])
   @@index([orgId, active, segment])
+  commercialProposals CommercialProposal[]
+  commercialContracts CommercialContract[]
+
 }
 
 // Business contacts belong to the client record, separate from the talent pool.
@@ -509,6 +516,7 @@ model Posting {
   @@index([orgId, state])
   @@index([orgId, clientCompanyId])
   @@index([ownerId])
+  commercialContracts CommercialContract[]
 }
 
 // ---------- Collaboration ----------
@@ -1678,4 +1686,142 @@ model TalentDisc {
 
   @@index([orgId, contactId, createdAt])
   @@index([orgId, status])
+}
+
+
+enum CommercialBilling {
+  PER_VACANCY
+  MONTHLY
+}
+
+enum CommercialProposalStatus {
+  DRAFT
+  ISSUED
+  ACCEPTED
+  CANCELLED
+}
+
+model CommercialPlan {
+  id              String            @id @default(uuid())
+  orgId           String
+  org             Organization      @relation(fields: [orgId], references: [id])
+  name            String
+  billing         CommercialBilling
+  fixedCents      Int
+  rateBps         Int
+  minimumCents    Int
+  deliveryDays    Int
+  guaranteeDays   Int
+  conditions      String
+  active          Boolean @default(true)
+
+  @@unique([orgId, name])
+}
+
+model CommercialProposal {
+  id            String                   @id @default(uuid())
+  orgId         String
+  org           Organization             @relation(fields: [orgId], references: [id])
+  clientId      String
+  client        ClientCompany            @relation(fields: [clientId], references: [id])
+  number        String
+  position      String
+  status        CommercialProposalStatus @default(DRAFT)
+  terms         Json
+  version       Int @default(0)
+  validUntil    DateTime @db.Date
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  revisions     CommercialProposalVersion[]
+  contract      CommercialContract?
+
+  @@unique([orgId, number])
+  @@index([orgId, status, updatedAt])
+}
+
+model CommercialProposalVersion {
+  proposalId    String
+  proposal      CommercialProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  version       Int
+  snapshot      Json
+  issuedAt      DateTime @default(now())
+  issuedById    String
+
+  @@id([proposalId, version])
+}
+
+model CommercialContract {
+  id                 String @id @default(uuid())
+  orgId              String
+  org                Organization @relation(fields: [orgId], references: [id])
+  clientId           String
+  client             ClientCompany @relation(fields: [clientId], references: [id])
+  proposalId         String @unique
+  proposal           CommercialProposal @relation(fields: [proposalId], references: [id])
+  proposalVersion    Int
+  postingId          String?
+  posting            Posting? @relation(fields: [postingId], references: [id], onDelete: SetNull)
+  number             String
+  signedOn           DateTime @db.Date
+  approvalReference  String
+  snapshot           Json
+  createdAt          DateTime @default(now())
+  receivables        CommercialReceivable[]
+
+  @@unique([orgId, number])
+  @@index([orgId, clientId])
+}
+
+model CommercialReceivable {
+  id           String @id @default(uuid())
+  contractId   String
+  contract     CommercialContract @relation(fields: [contractId], references: [id])
+  ordinal      Int
+  amountCents  Int
+  dueOn        DateTime @db.Date
+  paidCents    Int @default(0)
+  payments     CommercialPayment[]
+  invoices     CommercialInvoice[]
+  charges      CommercialCharge[]
+
+  @@unique([contractId, ordinal])
+  @@index([dueOn])
+}
+
+model CommercialPayment {
+  id           String @id @default(uuid())
+  receivableId String
+  receivable   CommercialReceivable @relation(fields: [receivableId], references: [id])
+  amountCents  Int
+  paidOn       DateTime @db.Date
+  reference    String
+  recordedBy   String
+  createdAt    DateTime @default(now())
+
+  @@unique([receivableId, reference])
+}
+
+model CommercialInvoice {
+  id           String @id @default(uuid())
+  receivableId String
+  receivable   CommercialReceivable @relation(fields: [receivableId], references: [id])
+  number       String
+  amountCents  Int
+  issuedOn     DateTime @db.Date
+  recordedBy   String
+  createdAt    DateTime @default(now())
+
+  @@unique([receivableId, number])
+}
+
+model CommercialCharge {
+  id           String @id @default(uuid())
+  receivableId String
+  receivable   CommercialReceivable @relation(fields: [receivableId], references: [id])
+  channel      String
+  notes        String
+  recordedBy   String
+  createdAt    DateTime @default(now())
+
+  @@index([receivableId, createdAt])
 }

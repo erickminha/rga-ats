@@ -2,7 +2,7 @@ import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { hasRecruitingRole } from '@/lib/recruiting-role';
 import { redirect } from 'next/navigation';
 import { signOut } from '@/lib/auth';
-import { getAuthSession, getOrgNav, requireSession } from '@/lib/session';
+import { getAuthSession, getOrgNav, isAdmin, requireSession } from '@/lib/session';
 import { readOrgNavCookie } from '@/lib/org-nav-cookie';
 import { SourceCodeLinks } from '@/components/powered-by';
 import { Sidebar } from '@/components/sidebar';
@@ -58,7 +58,8 @@ export default async function AppLayout({
   const org = fetched ?? fromJwt ?? fromCookie;
   if (org && !org.onboardedAt) redirect('/onboarding');
 
-  const showClients = await canViewClientCompanies(await requireSession());
+  const context = await requireSession();
+  const showClients = await canViewClientCompanies(context);
 
   return (
     // DrawerHost holds the candidate drawer for every page, so it can open on
@@ -71,6 +72,7 @@ export default async function AppLayout({
         signOutAction={handleSignOut}
         aiEnabled={session.user.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantConfigured()}
         showClients={showClients}
+        showCommercial={isAdmin(context)}
       />
       {fetched ? (
         <PersistOrgNav
