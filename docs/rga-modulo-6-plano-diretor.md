@@ -1415,3 +1415,165 @@ Resultado esperado: cada empresa dispõe de espaço institucional próprio e bib
 
 Iniciar após conferir dependências; executar as quatro etapas sequencialmente. Registrar bloqueios reais sem atalhos de segurança, promessas de serviço não contratado ou funcionalidades inoperantes.
 ```
+
+### Prompt 6.7 — Clima organizacional e engajamento
+
+Prompt oficial para execução após as fundações do RH Digital, com proteção de anonimato e acompanhamento de melhorias.
+
+```text
+# MISSÃO CODEX — Módulo 6.7 | Clima organizacional e engajamento
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-7-clima-engajamento
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md, prompts 6.1–6.6, documentos de arquitetura e aceite efetivamente entregues, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md e prisma/schema.prisma. Conferir PRs e branches concorrentes.
+
+Pré-requisitos: autorização e portais do 6.1; vínculos e estrutura organizacional do 6.2; comunicação e tarefas/atendimento do 6.6 quando disponíveis. Reutilizar serviços existentes de notificação, tarefas, eventos, auditoria e relatórios. Não duplicar cadastros de colaboradores, autenticação, questionários já compatíveis ou motor de tarefas. Não presumir que módulos planejados estejam entregues. Se houver dependência ausente, registrar e coordenar; não enfraquecer a segregação para contorná-la. Preservar módulo 5 e serviços do RH Digital.
+
+## 2. Objetivo estratégico e limites
+
+Permitir à RGA vender diagnóstico organizacional e acompanhamento recorrente de melhorias, e não somente um formulário de satisfação. Cada empresa poderá realizar pesquisas de clima, engajamento, satisfação interna, integração, percepção de benefícios e eNPS, com comparativos de ciclos, relatório gerencial e plano de ação. A RGA acompanha resultados agregados, pactua melhorias com os gestores e verifica sua execução em ciclos posteriores.
+
+A participação deve ser transparente e respeitar privacidade e finalidade. Não construir sistema de vigilância, pontuação individual de lealdade, diagnóstico psicológico, ranking de empregados, identificação de críticos ou decisões disciplinares automáticas. Não vincular resultado individual de clima a DISC, parecer, remuneração, promoção, desligamento ou seleção. Avaliação de desempenho pertence ao 6.8 e terá finalidade própria. Não antecipar treinamento, People Analytics amplo ou assinatura automatizada (6.9–6.10).
+
+## 3. Referências técnicas e licenciamento
+
+Referência principal: https://github.com/formbricks/formbricks — núcleo aberto, exclusivamente. Estudar construtor de pesquisas, tipos de questão, regras de exibição, versões/publicação, pesquisas por link, validação, estatísticas e testes (por exemplo, apps/web/lib/survey e rotas de respostas; confirmar caminhos na revisão fixada). Auditar licença de cada componente, excluir código Enterprise e não copiar marca, recursos comerciais ou módulos sujeitos a licença separada. Registrar commits consultados, arquivos realmente lidos, licenças, atribuições e decisões. Não instalar toda a infraestrutura Formbricks nem assumir que o código aberto fornece anonimato robusto sem teste.
+
+Preservar Next.js, React, TypeScript, Prisma, Neon PostgreSQL, Cloud Run/Cloud Build, R2 privado, Resend e autenticação 6.1. Motor determinístico de questionários e métricas, sem IA necessária. Interface pt-BR, mobile-first, acessível. Priorizar aplicação de pesquisa simples e rápida pelo celular e integração nativa ao portal RGA.
+
+## 4. Arquitetura e privacidade transversal
+
+Auditar schema existente antes de propor modelos equivalentes a HrSurveyTemplate, HrSurveyVersion, HrSurveyQuestion/Option, HrSurveyCampaign, HrSurveyAudienceSnapshot, HrSurveyParticipation/Eligibility, HrSurveyAnonymousResponse, HrSurveyIdentifiedResponse, HrSurveyReportSnapshot e HrSurveyActionPlan/Item. Nomes adaptáveis. Separar logicamente e tecnicamente elegibilidade/convites, respostas anônimas, respostas identificadas e relatórios. Cada objeto tem escopo de organização e empresa; integridade referencial impede relações cruzadas. Respostas não podem aparecer no ATS, em busca global, perfil funcional, central DISC ou relatórios de desempenho.
+
+Autorização no servidor: orgId + clientCompanyId + membership ativo + permissão e escopo da campanha/relatório, em páginas, ações, APIs, downloads, cache, jobs, métricas e exports. RGA administra carteira autorizada; RH cliente configura e consulta resultados conforme política; gestores recebem exclusivamente agregados permitidos de seu escopo; colaborador participa e consulta apenas o que estiver expressamente publicado. DP, comercial, recrutador ou administrador genérico não recebem respostas individuais automaticamente.
+
+Definir dois modos claramente distintos e imutáveis após publicação: anônimo e identificado. Não misturar modelos ou oferecer mudança retroativa de modo. No modo identificado, informar previamente quem terá acesso, finalidade e retenção; limitar respostas individuais aos perfis estritamente autorizados. Não habilitar modo identificado para clima geral por padrão.
+
+Anonimato: não prometer anonimato se a arquitetura apenas oculta nomes ou usa pseudônimos reversíveis. No modo anônimo, não persistir userId, employeeId, e-mail, matrícula, vínculo individual, IP, fingerprint, identificador de convite ou outro identificador correlacionável junto à resposta. Separar elegibilidade de coleta por credencial aleatória descartável ou protocolo que permita controle de duplicidade sem mapeamento identidade-resposta. Hash de ID de empregado não é anonimato. Auditar o modelo de ameaças (incluindo administradores, logs de proxy, telemetria, backups, banco, tempos e cruzamento de dados). Se o fluxo de emissão/resgate permitir reconstrução do vínculo, usar mecanismo de credencial não vinculável adequadamente revisado ou classificar honestamente como confidencial/pseudonimizado e bloquear lançamento como anônimo até comprovação. Não inventar criptografia própria sem revisão especializada.
+
+Participação e lembretes anônimos: preferir contagem agregada e lembrete geral; não exibir quem respondeu, horário individual ou estado de conclusão ao gestor/RH. Se houver controle de emissão de convite, separar de respostas e de confirmação individual, impedir correlação por sequência ou horário preciso. Consumir credencial atomicamente, preservar unicidade sem permitir reidentificação; proteger contra replay, CSRF, bots, abuso e falsificação, sem registrar identificadores sensíveis. Não armazenar dados de rastreamento publicitário, analytics individual ou pixels nas páginas de resposta. Configurar logs e traces para não capturar tokens, conteúdo, IP ou dados que permitam correlação; se controles de infraestrutura ainda não estiverem comprovados, tratar anonimato como bloqueado.
+
+Dados demográficos devem ser mínimos e opcionais quando cabível; não coletar dados sensíveis ou atributos que individualizem empregados por padrão. Não permitir que segmentos pequenos, combinações de atributos, comparação de filtros, séries temporais ou texto livre revelem autores. Comentários livres podem conter autodeclaração ou identificação de terceiros; avisar antes da resposta e aplicar revisão de privacidade antes de divulgação. Nenhuma resposta ou texto pessoal é enviado a IA externa por padrão.
+
+## 5. Etapa 6.7.1 — Motor de pesquisas e modelos
+
+### Objetivo
+
+Criar editor nativo de pesquisas e biblioteca de modelos reutilizáveis por empresa e pela RGA, com instrumentos versionados e validação funcional.
+
+Tipos iniciais:
+- Escala Likert configurável (ex.: 1 a 5, com rótulos de extremos e direção explícita);
+- Escala numérica 0 a 10 para eNPS;
+- Escolha única e múltipla;
+- Sim/não;
+- Campo aberto opcional, com limite e orientação de privacidade;
+- Seções ou dimensões, como comunicação, liderança, reconhecimento, condições de trabalho e desenvolvimento.
+
+Incluir modelos iniciais editáveis de clima organizacional, pesquisa pulse curta, satisfação com RH/benefícios e eNPS. Registrar autoria e deixar claro que são instrumentos gerenciais configuráveis, não testes psicológicos validados. Não afirmar validade psicométrica sem evidência. Permitir copiar modelo da RGA para empresa sem alterar outros clientes. Não copiar respostas ou dados pessoais entre empresas.
+
+Editor: título, objetivo, instruções, público pretendido, estimativa de duração, questões obrigatórias/opcionais, opções, ordem, dimensões, escala, tratamento de não se aplica e, se necessário, perguntas invertidas explicitamente configuradas. Prévia mobile, validação de perguntas e opções, rascunho, revisão, publicação e versionamento. Lógica condicional simples apenas se completamente validada e testada (sem ciclos e sem exigir questão invisível). Não alterar pergunta, peso, escala ou regra de uma versão já utilizada; criar nova versão. Preservar identificadores estáveis e referência de equivalência para comparativos, sem comparar instrumentos incompatíveis.
+
+Documentar fórmulas e critérios antes da campanha. Não gerar um índice geral de clima por média arbitrária de escalas distintas; definir dimensões, ponderação, direção e dados ausentes. Resposta não se aplica ou questão omitida não vale zero. Não impor obrigatoriedade de comentários pessoais ou de identificação.
+
+### Critério de aceite
+
+Criar e editar modelo fictício com cinco tipos de questão, pré-visualizar, validar, publicar e copiar para outra empresa autorizada sem copiar respostas. Testar escala invertida, não se aplica, campos inválidos, versionamento e acesso cruzado. Demonstrar que edição posterior não altera versão publicada. Nenhum botão inoperante.
+
+## 6. Etapa 6.7.2 — Campanhas, aplicação e participação
+
+### Objetivo
+
+Permitir à RGA e ao RH cliente criar, publicar e encerrar campanhas com público definido, período de coleta, participação e proteção de identidade.
+
+Campanha: empresa, versão do questionário, objetivo, modo anônimo ou identificado, público elegível, período de abertura/fechamento, fuso, regras de participação, política de privacidade, responsável, lembretes e critérios mínimos de divulgação. Estados sugeridos: rascunho, programada, aberta, encerrada, arquivada/cancelada. Datas de campanha coerentes, operações transacionais e idempotentes. Não reabrir silenciosamente; extensão documentada e comunicada. Alterações de modo, versão ou público após início exigem nova campanha ou regra de retificação explícita.
+
+Público por empresa, unidade, departamento, cargo ou vínculo autorizado; snapshot da elegibilidade no lançamento e regras transparentes para admissões, transferências e desligamentos. Segmentação utilizada para relatórios deve ser limitada e compatível com anonimato. Não associar snapshot individual à resposta anônima. Evitar recortes que permitam identificar pessoa; quando necessário, usar categorias amplas previamente aprovadas e coletadas sem vínculo identificável.
+
+Portal colaborador: pesquisas disponíveis, objetivo, tempo estimado, voluntariedade ou regime aplicável informado, privacidade, quem verá o resultado e prazo. Participação mobile-first, navegação acessível, validação no servidor, progresso e confirmação de recebimento. Se pesquisa anônima não permitir retomada segura, informar e evitar associar rascunho à conta; não usar armazenamento persistente que reidentifique. Links/credenciais expiram, não contêm PII e não são prova de autorização a outras rotas. Não exigir autenticação identificável na submissão anônima se ela comprometer a garantia anunciada.
+
+Convites e lembretes via portal e Resend existente, com público autorizado e destinatários conferidos. Não divulgar respostas no conteúdo, enviar links a grupos indevidos ou identificar quem não respondeu em campanha anônima. Reutilizar jobs, deduplicar por campanha/canal e registrar falhas sem tokens ou conteúdo. Não enviar mensagens reais em testes. Proteger contra respostas fora da janela, duplicadas e tentativas de outra empresa. Não associar participação ou recusa a avaliação de empregado.
+
+### Critério de aceite
+
+Criar campanha identificada e anônima em empresas fictícias, publicar, responder pelo celular, encerrar e testar credenciais expiradas/reutilizadas, tentativa cross-company, concorrência e lembretes simulados. Inspecionar schema, tráfego, logs, traces, exports e fluxo de emissão/resgate: comprovar que respostas anônimas não podem ser ligadas a identidade pelo fluxo implementado; se não comprovado, bloquear esse modo e documentar pendência. Validar transparência do modo identificado e segregação de permissões. Não divulgar resultados em tempo real que permitam inferir uma resposta.
+
+## 7. Etapa 6.7.3 — Relatórios, indicadores e comparativos
+
+### Objetivo
+
+Entregar diagnóstico organizacional confiável, sem transformar relatórios agregados em mecanismo de reidentificação.
+
+Relatórios por campanha encerrada e liberada após revisão: participação agregada, distribuição de respostas, médias por pergunta/dimensão, proporção favorável/neutra/desfavorável quando definida, satisfação, eNPS, comparativo histórico de instrumentos equivalentes e principais temas revisados. Exibir total elegível, total de respostas válidas, denominador efetivo por métrica, omissões/não se aplica e data/versão. Diferenciar contagem de participações de número de pessoas quando aplicável. Não afirmar causalidade nem representatividade universal; alertar para baixa participação ou amostra limitada.
+
+eNPS: escala 0–10, detratores 0–6, passivos 7–8, promotores 9–10. eNPS = percentual de promotores menos percentual de detratores entre respostas válidas da pergunta, faixa -100 a +100. Respostas ausentes/não aplicáveis não entram no denominador. Se não houver respostas válidas, exibir indisponível, não zero. Testar extremos, arredondamento e amostras mistas.
+
+Satisfação/Likert: cálculo explícito por escala, direção, critérios favoráveis e denominador. Se converter para escala 0–100, documentar normalização e não chamar automaticamente de percentual de pessoas satisfeitas. Comparativos somente entre perguntas, escala, população e período comparáveis; mostrar alterações metodológicas e não fabricar tendências. Não divulgar respostas individuais nem gráfico que permita inferir dados de grupos pequenos.
+
+Proteção de agregados: estabelecer limiar mínimo conservador de divulgação (por exemplo, 5 respostas válidas como piso inicial proposto, sujeito a revisão de risco; elevar quando necessário). Não permitir configuração abaixo do mínimo aprovado. Aplicar também denominadores, células, subgrupos, filtros combinados, cruzamentos, recortes por equipe e comparação de períodos. Suprimir recortes complementares quando total e outros grupos permitem deduzir o grupo omitido; impedir ataques de diferenciação e consultas repetidas. Preferir conjunto restrito de agregados pré-calculados e revisados, sem drill-down arbitrário em campanhas anônimas. Limiar isolado não garante anonimato; testar casos de alta concentração, equipes pequenas, cruzamento de filtros, exportação e textos livres. Empresas muito pequenas podem receber apenas diagnóstico coletivo quando seguro; caso contrário, exibir amostra insuficiente e propor abordagem voluntária alternativa sem falsa promessa de anonimato.
+
+Comentários abertos: armazenar com acesso restrito e finalidade, sem autor em modo anônimo. Não publicar citações brutas por padrão; revisão humana autorizada para retirar detalhes identificáveis e consolidar temas sem inventar conclusões. Não exibir frequência de tema quando ela identificar respondente. Não usar LLM externo para resumir conteúdo de empregado. Não disponibilizar exportação de respostas brutas anônimas, IDs, horários ou tokens para clientes, gestores ou usuários comuns. Exportar apenas agregados submetidos aos mesmos controles, relatório PDF/CSV acessível e sem metadados pessoais. Usar armazenamento privado do 6.5 se persistir relatório. Proteger CSV contra fórmula e downloads contra acesso cruzado.
+
+### Critério de aceite
+
+Usar dados sintéticos com distribuição conhecida para validar eNPS (-100, 0, +100 e valores intermediários), satisfação, questões invertidas, faltantes, dimensões e comparativos. Demonstrar supressão de grupo pequeno, complemento, filtros combinados, comparação de períodos e exportação. Não divulgar texto identificável ou respostas individuais. Testar relatório de campanha sem respostas, baixa adesão e escala alterada. Conferir totais com fixtures e autorização de cada perfil.
+
+## 8. Etapa 6.7.4 — Planos de ação e rotina da consultoria
+
+### Objetivo
+
+Converter diagnóstico agregado em ações de melhoria e acompanhamento recorrente, com evidências para reuniões de RH da empresa cliente.
+
+Criar plano de ação vinculado à campanha encerrada, dimensão ou achado agregado permitido. Campos: problema observado, objetivo, ação proposta, prioridade, responsável autorizado, prazo, indicador de acompanhamento, situação, dependências, evidência, comentários de execução e data de conclusão. Estados sugeridos: proposta, aprovada, em execução, impedida, concluída, cancelada; transições e alterações auditadas. Não vincular plano de ação a autor de comentário anônimo. Não criar ação disciplinar contra indivíduo com base em pesquisa.
+
+Reutilizar Central de Tarefas e eventos existentes, com referência estável e sincronização idempotente. Não criar motor paralelo nem duplicar tarefa quando plano for revisado. Definir fonte de verdade e regras de cancelamento/reabertura. Permitir responsável RGA e empresa, acompanhamento de prazo e lembretes, relatório de ações vencidas e concluídas. Evidências documentais devem seguir 6.5, sem anexar respostas brutas ou informações de saúde.
+
+Painel da consultoria: carteira autorizada, pesquisas programadas, campanhas em andamento, resultados liberados, reuniões de devolutiva, planos pendentes, responsáveis e próximos ciclos. Relatório gerencial por empresa com contexto, metodologia, resultados permitidos, pontos fortes, oportunidades, ações e responsáveis; revisão e aprovação humana antes do compartilhamento. Não inventar diagnóstico por IA. Permitir registrar reunião, decisão, alteração de prazo e conclusão com evidências. Planejar próxima pesquisa trimestral/semestral ou pulse conforme contrato, sem disparar automaticamente sem configuração e autorização. Comparar evolução de indicadores agregados e progresso, evitando confundir conclusão de ação com impacto comprovado.
+
+Portal colaborador: devolutiva opcional de resultados agregados autorizados, ações institucionais e comunicação de melhorias por meio do 6.6. Não expor respostas individuais, notas internas, grupos pequenos ou informações de terceiros. Cliente pode receber relatório periódico e acompanhar plano; RGA demonstra serviço prestado para renovação. Preparar métricas agregadas para People Analytics 6.9 e serviços contratados 6.10, sem faturamento automático.
+
+### Critério de aceite
+
+Encerrar pesquisa fictícia, gerar relatório agregado permitido, registrar reunião de devolutiva, criar ações, atribuir responsáveis, gerar tarefa idempotente, atualizar prazo, concluir com evidência e planejar novo ciclo. Demonstrar comparativo seguro com campanha posterior e relatório de acompanhamento. Negar acesso cross-company, exportação bruta e vinculação de ação à identidade de respondente. Todos os fluxos funcionam pela interface desktop e celular.
+
+## 9. Interfaces e produto
+
+Administração RGA: Gestão de RH > Clima e engajamento, biblioteca de modelos, campanhas por empresa, relatórios, planos de ação e carteira. Portal empresa: pesquisas, calendário de ciclos, resultados autorizados, planos de ação. Portal colaborador: Pesquisas, participação, explicação clara de privacidade e devolutivas autorizadas. Gestor recebe somente agregados seguros de seu escopo; não possui lista de respondentes em modo anônimo. Estado vazio com ação autorizada, carregamento, erros e confirmação real do backend. Não oferecer menus ou botões que ainda não funcionam.
+
+Produto comercial: diagnóstico inicial, ciclos periódicos e reunião de devolutiva, acompanhamento das ações como serviço recorrente. Configurar frequência e escopo segundo contrato vigente, sem presumir serviço ilimitado, preços ou quantidade de pesquisas. Preparar integração com 6.10 sem duplicar comercial/financeiro.
+
+## 10. LGPD, segurança e governança
+
+Definir finalidades, responsabilidades RGA/cliente, base legal aplicável, transparência, retenção, eliminação e tratamento de solicitações de titulares; consentimento de recrutamento não cobre pesquisa de clima. Relação de trabalho exige cuidado com voluntariedade e assimetria de poder. Não retaliar participantes ou não participantes, nem classificar pessoas por opinião. Não prometer anonimato absoluto se riscos residuais existirem; comunicar limitações com clareza. Diferenciar anonimização efetiva de confidencialidade e pseudonimização. Dados anônimos não devem ser posteriormente reidentificados para cumprir pedidos de acesso; definir procedimentos para respostas identificadas e registros de elegibilidade separadamente.
+
+Não registrar IP/tokens/identificadores correlacionáveis em logs de coleta anônima. Revisar configurações de observabilidade, proxy e backup; tratar risco não resolvido como bloqueio de lançamento. Proteger dados em trânsito e repouso mediante controles comprovados; não afirmar certificação ou conformidade legal automática. Retenção de respostas e relatórios conforme finalidade e política validada, com expurgo auditado e backups. Não usar dados reais em ambientes de teste ou depuração. Não enviar respostas, comentários ou informações pessoais a IA externa. Não transformar pesquisa em denúncia anônima sem garantias próprias; orientar canais adequados quando houver relato sensível.
+
+## 11. Testes, integração e entrega
+
+PostgreSQL descartável e dados sintéticos, duas empresas no mesmo tenant e segunda organização, perfis RGA, cliente, gestor, colaborador e usuários ATS/DP sem permissão. Testar tipos de pergunta, validação, versões, lógica condicional, público, janela, token, repetição, concorrência, anonimato e modo identificado, notificações, eNPS, escalas, dados faltantes, supressão e ataques de diferenciação, exportação, planos de ação e tarefas. Testes de IDOR, escalada, cache cruzado, XSS, injeção, API, logs e metadados. Revisão explícita do modelo de ameaças de anonimato e testes negativos de correlação, sem alegar prova absoluta de segurança. Regressão do ATS e 6.1–6.6. Desktop e celular. Evidências sem dados reais; nenhum envio real.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas; avaliar backup/restore antes da homologação. Não testar contra Neon real, alterar IAM, DNS, segredos, armazenamento público ou fazer deploy em produção sem autorização. Coordenar schema, autenticação, navegação, tarefas, jobs, relatórios e Resend com agentes paralelos.
+
+Quatro etapas/commits rastreáveis:
+6.7.1 Motor de pesquisas;
+6.7.2 Aplicação;
+6.7.3 Relatórios;
+6.7.4 Planos de ação.
+
+Criar docs/rga-modulo-6-7-arquitetura.md e docs/rga-modulo-6-7-aceite.md com modelos, permissões, protocolo de participação, modelo de ameaças, limites do anonimato, regras de supressão, fórmulas e denominadores, metodologia, integrações, referências/licenças, migrações, testes, evidências, bloqueios e riscos residuais. Atualizar plano diretor e matriz de aceite preservando todos os prompts e as 40 etapas. PR para homolog após integração coordenada e testes. Não marcar etapa homologada sem evidência na revisão publicada e aceite correspondente; não habilitar campanhas reais anônimas antes de comprovar os controles.
+
+Resultado esperado: a RGA aplica pesquisas de clima com segurança, entrega diagnóstico gerencial e acompanha ações de melhoria por empresa em ciclos sucessivos, ampliando o valor da consultoria recorrente. Os colaboradores podem participar com transparência e proteção de privacidade; a empresa recebe informações úteis sem transformar a pesquisa em vigilância individual.
+
+Iniciar após verificar dependências, avançar pelas quatro etapas e registrar bloqueios reais sem atalhos de segurança, métricas inventadas ou funcionalidades inoperantes.
+```
