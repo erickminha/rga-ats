@@ -32,7 +32,12 @@ export function externalDiscResult(form: FormData, instrument: string, today: st
   const scaleMin = discField(form, 'scaleMin', 20);
   const scaleMax = discField(form, 'scaleMax', 20);
   const scale = discScale(scaleMin, scaleMax);
-  const axes = Object.fromEntries(['D', 'I', 'S', 'C'].map(axis => [axis, discField(form, axis, 40)]));
+  const axes = {
+    D: discField(form, 'D', 40),
+    I: discField(form, 'I', 40),
+    S: discField(form, 'S', 40),
+    C: discField(form, 'C', 40),
+  };
   const values = Object.values(axes);
   if ((scaleMin || scaleMax) && !scale) throw new Error('Informe uma escala válida.');
   if (values.some(Boolean) && (!scale || !values.every(value => value && scale.parse(value) >= scale.min && scale.parse(value) <= scale.max)))
