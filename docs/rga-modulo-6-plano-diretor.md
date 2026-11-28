@@ -1577,3 +1577,172 @@ Resultado esperado: a RGA aplica pesquisas de clima com segurança, entrega diag
 
 Iniciar após verificar dependências, avançar pelas quatro etapas e registrar bloqueios reais sem atalhos de segurança, métricas inventadas ou funcionalidades inoperantes.
 ```
+
+### Prompt 6.8 — Desempenho e desenvolvimento profissional
+
+Prompt oficial para execução integrada à admissão 5E, à Central DISC e aos módulos anteriores de RH, com controle metodológico e proteção de dados.
+
+```text
+# MISSÃO CODEX — Módulo 6.8 | Desempenho e desenvolvimento profissional
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-8-desempenho-desenvolvimento
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md, prompts 6.1–6.7, arquitetura e aceites efetivamente entregues, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md, docs/rga-central-disc-talentos.md, docs/rga-disc-evolucao-metodologica.md e prisma/schema.prisma. Conferir PRs e branches concorrentes e a documentação real das avaliações de admissão do módulo 5E.
+
+Pré-requisitos: portais, autorização e escopo por empresa do 6.1; identidade funcional, vínculo, cargo, lotação, gestor e histórico do 6.2; arquivos privados do 6.5 quando necessários; comunicação, atendimento e tarefas do 6.6 quando disponíveis. Reutilizar avaliações admissionais 5E, Central DISC, questionários, tarefas, eventos e serviços existentes quando compatíveis. Não pressupor que módulos planejados estejam implementados. Não criar segunda identidade funcional, autenticação, motor DISC, motor de tarefas ou cadastro de competências já existente. Se alguma dependência não estiver pronta, documentar e coordenar; não contornar controles de segurança.
+
+## 2. Objetivo estratégico e limites
+
+Transformar a avaliação de desempenho em serviço recorrente da RGA, integrando o acompanhamento do período de experiência, avaliações periódicas, feedback contínuo, competências por cargo, metas e Planos de Desenvolvimento Individual (PDI).
+
+A empresa poderá acompanhar evolução dos colaboradores e equipes, pactuar expectativas, realizar reuniões de feedback e monitorar ações de desenvolvimento. A RGA configura ciclos, orienta gestores, consolida resultados autorizados e acompanha PDIs, entregando relatório gerencial periódico.
+
+Separar desenvolvimento profissional, avaliação objetiva de desempenho, instrumentos de autoconhecimento e recrutamento. Não usar perfil comportamental, clima organizacional, opiniões, saúde, faltas médicas ou características protegidas como nota automática de desempenho. Não criar ranking compulsório, vigilância contínua, previsão de demissão, inferência psicológica, decisão salarial ou disciplinar automatizada. Não antecipar LMS, People Analytics completo, folha ou cobrança recorrente dos módulos 6.9/6.10.
+
+## 3. Referências técnicas e arquitetura
+
+Referências principais:
+- https://github.com/HRPulsar/hrpulsar — estudar backend/app/modules/competence/models.py, backend/app/modules/assessment/models.py, answer_scale_service.py, breakdown_service.py, pdp_service.py, grade_system e respectivos testes; frontend de competências, avaliações e participação. Conferir caminhos na revisão fixada. Usar somente Community Edition compatível com a licença RGA.
+- https://github.com/frappe/hrms — estudar hrms/hr/doctype/appraisal, appraisal_cycle, appraisal_template, goal, employee_performance_feedback, employee_skill_map e testes correspondentes.
+- Código RGA existente — admissão e avaliações 5E, Central DISC, NativeDisc, TalentDisc, RecruitingAssessment e demais estruturas efetivamente disponíveis; verificar schema e fluxos reais antes de reutilizar.
+
+Registrar commits, arquivos efetivamente consultados, licenças, atribuições e decisões. Não instalar Python/FastAPI/Frappe, Redis ou outro ambiente completo; adaptar somente regras e componentes compatíveis com Next.js, React, TypeScript, Prisma e Neon. Não incorporar código empresarial proprietário. Preservar Cloud Run/Cloud Build, R2 privado, Resend, autenticação e identidade visual existentes. Interface pt-BR, mobile-first e acessível.
+
+## 4. Modelo de domínio e autorização transversal
+
+Auditar schema e propor modelos equivalentes a HrCompetency, HrCompetencyLevel, HrJobCompetencyProfile/Version, HrGoal, HrPerformanceTemplate/Version, HrPerformanceCycle, HrPerformanceParticipant, HrPerformanceReview/Answer/Result, HrFeedbackRecord, HrDevelopmentPlan/Version, HrDevelopmentAction e checkpoints. Nomes adaptáveis ao código real. Reutilizar motor de perguntas do 6.7 somente se puder separar finalidades, dados e autorizações; jamais cruzar respostas anônimas de clima com identidades funcionais. Não usar um modelo de anonimato de clima como se fosse automaticamente adequado a avaliações 360°.
+
+Vincular todos os registros a orgId, clientCompanyId e vínculo funcional, com integridade referencial que impeça cruzamento de empresas. Preservar identidade, cargo, critérios, avaliadores, escala e pesos aplicáveis na abertura de cada ciclo, de modo que transferências ou mudanças de gestor não alterem avaliações passadas. Definir datas civis e timezone por empresa (America/Sao_Paulo como padrão).
+
+Autorizar no servidor toda página, consulta, mutação, API, anexo, relatório, cache, job e exportação: organização, empresa, membership ativo, perfil, escopo de gestor, atribuição de avaliador e titularidade. RGA somente carteira atribuída e finalidade autorizada; RH cliente conforme permissões; gestor apenas equipe e ciclos sob sua responsabilidade; colaborador suas avaliações e PDIs liberados, além dos formulários que lhe forem atribuídos. DP, recrutador, comercial e administradores genéricos não recebem acesso irrestrito a conteúdo comportamental ou feedback confidencial.
+
+Separar rascunho, avaliação enviada, revisão, resultado publicado, feedback privado e evidências. Definir quem vê cada parte e em qual momento. Proteger identidade de avaliadores quando confidencialidade for prometida; não expor comentários de terceiros em notificações, logs ou busca global. Sem dados funcionais ou psicológicos enviados a IA externa por padrão. Nenhuma automação pode substituir decisão humana ou avaliação de validade do instrumento.
+
+## 5. Etapa 6.8.1 — Competências e metas
+
+### Objetivo
+
+Criar biblioteca de competências e critérios objetivos por cargo, além de metas individuais e de equipe.
+
+Biblioteca RGA e catálogo por empresa, com possibilidade de copiar modelos sem compartilhar dados de colaboradores. Competências técnicas, comportamentais observáveis e de liderança; nome, descrição, categoria, nível esperado, indicadores de comportamento observável e evidências sugeridas. Permitir escalas configuráveis (ex.: 1 a 5 com descritores de cada nível), não se aplica e campo de evidência. Não tratar traço de personalidade como competência ou diagnóstico.
+
+Criar perfil de competências por cargo, nível ou função, com vigência, versão, critérios, pesos opcionais e responsáveis pela aprovação. Evitar alterações retroativas; guardar snapshot no ciclo. Permitir comparar nível demonstrado e esperado apenas quando critérios e escala forem equivalentes, sem estimar habilidade ausente.
+
+Metas: título, descrição, objetivo, indicador, unidade, valor inicial/alvo quando quantificável, prazo, responsável, fonte de evidência, peso quando aplicável, progresso, estado e revisão. Suportar metas qualitativas com critérios de aceite verificáveis. Separar meta individual de meta de equipe; não atribuir integralmente resultado coletivo a uma pessoa sem regra aprovada. Reutilizar tarefas para execução, não como prova automática de desempenho.
+
+Cálculo de metas e competências deve ser determinístico, documentado e conferível. Definir direção (maior/menor é melhor), tratamento de denominador zero, dados faltantes, limites e arredondamento. Não atribuir zero a não se aplica ou ausência de avaliação. Pesos explícitos, com validação de soma e fórmula; escalas diferentes não são somadas sem transformação justificada. Não gerar nota geral se a metodologia não foi definida e aprovada. Não publicar ranking obrigatório ou classificação por personalidade.
+
+### Critério de aceite
+
+Criar competências, níveis, perfil de dois cargos, metas quantitativas e qualitativas em duas empresas fictícias. Versionar critérios, atualizar progresso com evidência e conferir cálculos conhecidos, inclusive pesos, não se aplica e dados ausentes. Rejeitar meta de empresa alheia, alteração retroativa de perfil usado em avaliação e edição por pessoa não autorizada. Desktop e celular com CRUD e filtros funcionais.
+
+## 6. Etapa 6.8.2 — Avaliações periódicas, experiência e 360°
+
+### Objetivo
+
+Operacionalizar ciclos de avaliação do início efetivo do vínculo até acompanhamento periódico, com múltiplos avaliadores, revisão humana e devolutiva.
+
+### Modelos e ciclos
+
+Criar biblioteca de modelos versionados por empresa/cargo: avaliação de experiência/admissão, autoavaliação, avaliação do gestor, avaliação combinada e avaliação 360°. Permitir janelas de 30, 45, 60, 90 dias e ciclos trimestrais, semestrais, anuais ou personalizados. Datas e frequência configuráveis e vinculadas ao início efetivo confirmado, nunca à simples aprovação no ATS. Reutilizar as avaliações admissionais 5E, seus modelos, eventos e históricos; migrar ou integrar de forma aditiva quando necessário, sem gerar dois ciclos para a mesma avaliação. Não confundir avaliação de experiência com cálculo automático de prazo legal de contrato ou decisão de efetivação.
+
+Definir explicitamente composição de cada modalidade, pois nomes 90°/180°/360° podem variar entre empresas. Exemplo configurável: gestor, autoavaliação, pares, subordinados e outros avaliadores autorizados. Cada modelo contém critérios, escala, pesos, finalidade, perguntas, instruções, regras de elegibilidade, tratamento de respostas ausentes, confidencialidade e condições de publicação. Não presumir que toda modalidade exige os mesmos grupos.
+
+Abrir ciclo com empresa, público, período, modelo e versão, participantes, avaliadores, prazos, revisão e responsável. Prévia antes da abertura, contagem de formulários e validação das relações. Evitar autodesignação indevida, conflitos de interesse evidentes, duplicidade e associação entre empresas. Gestor substituto ou mudança de equipe exige regra e histórico. Preservar dados do ciclo original.
+
+### Aplicação e resultados
+
+Estados sugeridos: rascunho, programado, aberto, em revisão, concluído/publicado, cancelado. Formulários individuais: pendente, em preenchimento, enviado, devolvido para revisão, validado. Permitir salvar rascunho, preencher no celular, anexar evidência quando autorizada, enviar e acompanhar status. Rascunhos do avaliador não ficam automaticamente visíveis ao avaliado. Envio transacional, idempotente, com controle de concorrência e versão. Revisão ou correção após envio deve ser autorizada, motivada e auditada; não sobrescrever resposta original silenciosamente.
+
+Consolidar resultados segundo escala, pesos e grupos definidos antes da abertura. Mostrar notas por critério e grupo permitido, evidências, diferenças entre autoavaliação e avaliação de gestor e lacunas de desenvolvimento. Resultados faltantes ficam pendentes/indisponíveis, não recebem zero. Agregar pares/subordinados com limiar mínimo e supressão de recortes quando necessário; não divulgar autor de comentário confidencial nem sugerir anonimato que não foi comprovado. Em equipes pequenas, bloquear divulgação de grupo que identifique avaliador e explicar a limitação. Não permitir que comparação de filtros, totais ou relatórios revele avaliação individual protegida.
+
+Calibração e revisão humana: RH e responsáveis autorizados conferem critérios, coerência e evidências. Qualquer alteração de resultado precisa de autoria, justificativa, valor anterior e versão, sem modificar resposta original. Publicar resultado somente quando critérios de completude, revisão e confidencialidade forem cumpridos. Colaborador recebe devolutiva e pode registrar manifestação, solicitar esclarecimento ou correção por fluxo auditado; ciência não significa concordância com a nota. Não tomar decisão automática de promoção, efetivação ou desligamento.
+
+Notificações e lembretes por Resend/portal e tarefas existentes, com destinatário verificado, mínimo de informações, links autenticados e deduplicação por ciclo/participante/versão. Não enviar notas ou feedback sensível por e-mail ou WhatsApp. Não afirmar entrega sem evidência.
+
+### Critério de aceite
+
+Executar avaliação de experiência integrada ao 5E e um ciclo 360° fictício com papéis distintos, autoavaliação, gestor e grupos de pares/subordinados quando elegíveis. Testar rascunho, envio, devolução, revisão, publicação, ciência, pesos, respostas ausentes, grupos pequenos, confidencialidade e contestação. Conferir resultados contra fixtures determinísticas. Não duplicar ciclo de admissão. Negar acesso cruzado, autoatribuição indevida e acesso de recrutador. Testar fluxo integral desktop e celular.
+
+## 7. Etapa 6.8.3 — Perfil comportamental e autoconhecimento
+
+### Objetivo
+
+Reaproveitar a Central DISC e o histórico existente quando efetivamente autorizado e metodologicamente adequado, permitindo atividades de autoconhecimento e desenvolvimento no contexto funcional sem criar um novo motor.
+
+Auditar o instrumento nativo do ATS, a chave e versão aprovadas, regras de pontuação, instrumento externo, relatórios, revisão humana, convites, controle de acesso e ADR de evolução metodológica. Não misturar instrumentos de 10 e 25 grupos nem normalizar escalas incompatíveis. Não presumir que o algoritmo, a chave posicional provisória, licença aberta ou teste funcionando representem validade psicométrica. Nenhum resultado experimental ou simulado será utilizado com colaboradores reais como avaliação profissional.
+
+Se o DISC real estiver bloqueado por falta de chave, metodologia, licença, autorização ou validação, preservar bloqueio e registrar dependência. Somente disponibilizar instrumento para finalidade de desenvolvimento quando adequação, direitos de uso, limitações e regras profissionais aplicáveis forem documentados e revisados. Verificar legislação e orientações oficiais vigentes, inclusive normas pertinentes do CFP/SATEPSI quando se tratar de avaliação psicológica ou atividade privativa, sem apresentar ferramenta de RH como teste psicológico validado. Não criar diagnóstico clínico ou inferir aptidão a cargo por perfil.
+
+Integração: vínculo autorizado entre registro funcional e resultado específico da Central DISC, com identidade inequívoca, finalidade, versão, data, instrumento, escala original, origem, validade quando aplicável, revisão humana e autorização de compartilhamento. Consentimento ou autorização do processo seletivo não basta para novo tratamento funcional; avaliar base legal e finalidade com empresa e titular. Nunca importar automaticamente currículo, parecer, histórico de seleção ou avaliações de terceiros. Não abrir acesso direto do cliente ao Contact/Opportunity/TalentDisc interno.
+
+Quando permitido, disponibilizar convite independente pelo mecanismo real existente, revisão e relatório de autoconhecimento em área individual privada. Explicar finalidade e limitações, permitir orientação por consultor e controlar quais partes podem ser compartilhadas com gestor. Resultado pode orientar conversa e sugestão voluntária de PDI, mas não compõe automaticamente nota de desempenho, ranking, elegibilidade, promoção, salário ou decisão disciplinar. Não penalizar recusa de participar. Não enviar conteúdo a IA externa por padrão; interpretações textuais somente com controles, finalidade e autorização válidos, revisão humana e sem alterar cálculos determinísticos.
+
+### Critério de aceite
+
+Demonstrar com dados fictícios que a integração preserva instrumento, versão, escala e finalidade; resultado não autorizado, expirado ou provisório não é reaproveitado. Testar bloqueio de chave inadequada, tentativa de acesso de colega/gestor sem autorização, revogação, relatório privado e ausência de impacto automático em notas e decisões. Caso o DISC real permaneça indisponível, entregar arquitetura de integração testada com fixtures e documentar bloqueio; não declarar aplicação real homologada.
+
+## 8. Etapa 6.8.4 — PDI, feedback e acompanhamento
+
+### Objetivo
+
+Transformar resultados autorizados e necessidades de desenvolvimento em ações concretas acompanhadas continuamente pela RGA, gestor e colaborador.
+
+Criar PDI individual associado ao vínculo funcional, podendo partir de avaliação concluída, meta, competência ou demanda pactuada sem avaliação. Campos: objetivo, contexto, competência a desenvolver quando aplicável, ações, prioridade, responsáveis, prazo, indicador de sucesso, evidências, checkpoints, estado, revisão e conclusão. Permitir incluir capacitação planejada, mentoria, leitura, prática supervisionada, feedback e outras ações configuráveis. Não impor modelo único 70-20-10 ou fórmula de progresso; documentar método adotado e permitir configuração clara. Distinguir conclusão de ação, evidência de aprendizado e mudança efetiva de desempenho.
+
+Estados sugeridos: rascunho, pactuação, ativo, em revisão, concluído, cancelado. Colaborador e gestor contribuem conforme permissões, RGA acompanha, histórico e versões preservados. Revisão de prazo, ação, meta ou responsável exige autoria e justificativa; não alterar retrospectivamente o plano original. Calcular progresso somente de ações efetivamente registradas, sem declarar desenvolvimento comprovado por simples marcação de checklist. Reutilizar Central de Tarefas, com referência estável, idempotência e regra de fonte de verdade para status, prazo, cancelamento e reabertura.
+
+Feedback contínuo: reunião 1:1, registro de expectativas, reconhecimento, pontos de melhoria observáveis, próximos passos, responsáveis, prazo e acompanhamento. Separar nota pessoal restrita, registro compartilhado e manifestação do colaborador; publicar somente conteúdo autorizado. Não coletar diagnóstico, situação familiar ou dados sensíveis desnecessários. Disponibilizar ciência e solicitação de correção sem equiparar ciência a concordância. Evidências e relatórios privados conforme 6.5.
+
+Painel de RH/RGA: ciclos pendentes, avaliações liberadas, reuniões, PDIs ativos, ações vencidas e concluídas, necessidades de capacitação e histórico de acompanhamento. Relatório mensal/trimestral por empresa com dados agregados autorizados, evolução metodologicamente comparável e ações pactuadas. Não expor feedback individual a gestores fora de escopo nem usar resultados de clima anônimo para selecionar pessoas. Aplicar proteção de grupos pequenos. Preparar integração 6.9 para levantamento de necessidades de treinamento e histórico de capacitação; não construir LMS. Preparar indicadores de serviços prestados e reuniões para 6.10; não cobrar automaticamente ou presumir horas contratadas.
+
+### Critério de aceite
+
+Realizar jornada fictícia da avaliação revisada ao feedback, criação de PDI, pactuação, tarefa, acompanhamento de checkpoint, revisão de prazo, conclusão e nova avaliação comparável. Testar persistência, idempotência, evidências, permissões, mudança de gestor, desligamento e recontratação sem perda de histórico. Conferir relatório agregado com registros sintéticos. Colaborador consulta seu plano e registra progresso permitido; não altera nota de desempenho. Negar acesso a PDI alheio, notas internas e empresa distinta.
+
+## 9. Interfaces e operação recorrente
+
+Administração RGA: Gestão de RH > Desempenho e desenvolvimento, biblioteca de competências/modelos, ciclos e carteira, avaliações pendentes, devolutivas, PDIs e relatório gerencial. Portal empresa: competências por cargo, metas, avaliações, feedback e desenvolvimento conforme perfil. Portal gestor: equipe autorizada, formulários atribuídos, devolutivas e PDIs. Portal colaborador: Minhas metas, Minhas avaliações, Feedback e Meu PDI; perfil comportamental somente se instrumento e finalidade habilitados.
+
+Exibir ações reais, filtros, paginação, estados de carregamento/vazio/erro e confirmação do backend. Não criar páginas de módulos futuros, botões mortos ou métricas inventadas. Relatório por ciclo inclui metodologia, versão, critérios, completude e limitações. Resultados individuais são privados; relatórios gerenciais agregados passam por controle de divulgação.
+
+Modelo de serviço: implantação de competências e modelos, acompanhamento de experiência, ciclos periódicos, reuniões de feedback, PDIs e relatório de evolução. Frequência, quantidade de avaliações, participantes, reuniões e horas de consultoria conforme contrato vigente, configuráveis; não pressupor serviço ilimitado. Preparar integração comercial 5D/6.10 sem duplicar contratos ou financeiro.
+
+## 10. LGPD, equidade e governança
+
+Definir finalidade, responsabilidades RGA/empresa, base legal, transparência, acesso, contestação, correção, retenção e exportação. Respeitar assimetria de poder no vínculo de trabalho; não presumir consentimento livre ou reutilizar consentimento de recrutamento automaticamente. Minimizar informações, restringir feedback, avaliações e dados comportamentais por finalidade e função. Não registrar PII, comentários, notas ou perfis em logs, notificações, analytics ou evidências públicas.
+
+Critérios relacionados ao trabalho, observáveis e comunicados previamente. Não avaliar raça, religião, deficiência, gravidez, saúde, orientação, filiação sindical ou outros atributos protegidos; não usar proxies discriminatórios, faltas médicas ou participação em clima. Prever acomodação e alternativa de avaliação quando necessário. Não impor consequência adversa por recusa de autoconhecimento. Toda decisão com impacto profissional exige avaliação humana, evidências, justificativa e processo aplicável; módulo não executa decisões de emprego.
+
+Revisar regras profissionais e legais vigentes antes de liberar instrumentos comportamentais. Registrar limites de validade e confiabilidade; não alegar certificação, diagnóstico ou conformidade automática. Dados de pesquisa anônima do 6.7 nunca são reidentificados. Documentos e relatórios privados, acesso revogável, retenção por finalidade e legal hold. Não enviar dados a IA externa por padrão nem usar modelo generativo para pontuar pessoas.
+
+## 11. Testes, integração e entrega
+
+PostgreSQL descartável, dados e instrumentos fictícios, duas empresas no mesmo tenant e segunda organização. Perfis RGA, RH cliente, gestor, avaliador par/subordinado, colaborador e usuários ATS/DP/comercial sem permissão. Testar competências, escalas, pesos, metas, versões, datas de experiência, idempotência 5E, participantes, atribuição, rascunho/envio/revisão, cálculo e faltantes, 360° e grupos pequenos, publicação, ciência e contestação, DISC bloqueado/autorizado conforme fixtures, PDI, feedback, tarefa, concorrência e exportação. IDOR, escalada, adulteração de IDs, cache cruzado, download, API, logs, notificações e tentativa de inferir avaliador protegido por filtros. Regressão ATS, admissão e 6.1–6.7. Desktop e celular. Sem dados reais, convites reais ou mensagens reais.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, avaliar backup/restore antes de homologação. Não testar contra Neon real nem alterar IAM, DNS, segredos ou infraestrutura sem autorização. Coordenar schema, autenticação, navegação, avaliações, DISC, tarefas, eventos, arquivos, relatórios e Resend com agentes paralelos. Não antecipar módulos posteriores.
+
+Quatro etapas/commits rastreáveis:
+6.8.1 Competências e metas;
+6.8.2 Avaliações periódicas;
+6.8.3 Perfil comportamental;
+6.8.4 PDI e feedback.
+
+Criar docs/rga-modulo-6-8-arquitetura.md e docs/rga-modulo-6-8-aceite.md com modelos, matriz de permissões, fórmulas, escalas, versionamento, ciclos, confidencialidade, integração 5E/DISC, critérios metodológicos, fluxos de PDI, licenças, migrações, testes, evidências, riscos e bloqueios. Atualizar plano diretor e matriz de aceite preservando todos os prompts e as 40 etapas. PR para homolog após integração coordenada e testes; não marcar etapa homologada sem evidências da revisão publicada e aceite correspondente. Não liberar instrumento experimental como avaliação profissional real.
+
+Resultado esperado: a RGA oferece acompanhamento contínuo de desempenho e desenvolvimento, do início do vínculo aos ciclos periódicos, com critérios por cargo, metas, feedback, PDI e autoconhecimento autorizado. A empresa acompanha evolução e necessidades de capacitação com evidências, sem transformar o sistema em mecanismo de vigilância ou decisões automáticas. O 6.9 recebe necessidades de desenvolvimento e indicadores agregados autorizados.
+
+Iniciar após conferir as dependências, avançar sequencialmente pelas quatro etapas e registrar bloqueios reais sem duplicar serviços existentes, mascarar ausência de validação ou entregar funcionalidades inoperantes.
+```
