@@ -4,7 +4,7 @@ import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { LogOut, MessagesSquare } from 'lucide-react';
 import { RgaDashboard, RgaJobs, RgaPipeline, RgaTalents, RgaClients, RgaInterviews, RgaTasks, RgaReports, RgaReview, RgaReferrals, RgaSettings, RgaSearch, RgaMore, RgaDisc, RgaAi } from '@/components/ui/rga-icons';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -26,6 +26,7 @@ const menu = [
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
   { href: '/pareceres', label: 'Central de pareceres', short: 'Pareceres', icon: RgaReports, group: 'ACOMPANHAMENTO' },
+  { href: '/comunicacao', label: 'Comunicação', short: 'Comunicação', icon: MessagesSquare, group: 'ACOMPANHAMENTO' },
   { href: '/tasks', label: 'Tarefas', short: 'Tarefas', icon: RgaTasks, group: 'ACOMPANHAMENTO' },
   { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'ACOMPANHAMENTO' },
   { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'FERRAMENTAS' },
