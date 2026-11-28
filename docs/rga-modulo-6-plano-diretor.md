@@ -211,3 +211,436 @@ Usar regras de negócio e arquitetura como referência; portar para a stack atua
 ## 7. Próxima ação
 
 Executar [6.1 — Portais e controle de acesso](rga-modulo-6-1-execucao.md). Não antecipar os outros nove módulos. Primeira meta comercial: concluir e homologar até 6.6, sem esperar todas as 40 etapas.
+
+## 8. Prompts oficiais de execução
+
+### Prompt 6.1 — Portais e controle de acesso
+
+Prompt completo registrado para reutilização pelos agentes. A [especificação complementar](rga-modulo-6-1-execucao.md) mantém os requisitos adicionais de segurança e aceite. Preservar o histórico deste plano.
+
+```text
+# MISSÃO CODEX — Módulo 6.1 | Fundação da Gestão Integrada de RH RGA
+
+## 1. Identificação
+
+Repositório: https://github.com/erickminha/rga-ats
+
+Branch base: homolog
+
+Branch de desenvolvimento: feat/rga-6-1-portais-rh
+
+Produto: RGA Gestão Integrada de RH
+
+## 2. Objetivo estratégico
+
+Evoluir o RGA ATS para uma plataforma integrada de gestão de recursos humanos destinada às empresas clientes da RGA Consultoria de RH.
+
+O recrutamento e seleção continuarão funcionando normalmente. O novo produto permitirá que a RGA ofereça serviços recorrentes de gestão de colaboradores, benefícios, férias, holerites, documentos, cultura organizacional, clima, desempenho e capacitação.
+
+Nesta missão, desenvolver exclusivamente a fundação dos portais, acessos e permissões, correspondente ao módulo 6.1.
+
+Não implementar os módulos posteriores antecipadamente.
+
+## 3. Referências obrigatórias
+
+Analisar os seguintes projetos abertos:
+
+https://github.com/horilla/horilla-hr
+
+https://github.com/frappe/hrms
+
+Priorizar as implementações de:
+
+- Gestão multiempresa;
+- Portal administrativo;
+- Portal do colaborador;
+- Controle de permissões;
+- Convites e acessos;
+- Estrutura organizacional;
+- Isolamento dos dados.
+
+Registrar versões ou commits consultados, arquivos estudados, decisões arquiteturais e licenças.
+
+Não instalar esses sistemas integralmente.
+
+Reimplementar ou adaptar somente o necessário dentro da arquitetura existente da RGA, respeitando as licenças aplicáveis.
+
+## 4. Arquitetura obrigatória
+
+Preservar:
+
+- Next.js;
+- React;
+- TypeScript;
+- Prisma;
+- Neon PostgreSQL;
+- Google Cloud Run;
+- Cloud Build;
+- Cloudflare R2;
+- Resend;
+- Sistema de autenticação existente.
+
+Auditar especialmente:
+
+- prisma/schema.prisma;
+- src/lib/session.ts;
+- src/lib/auth.ts;
+- Serviços de usuários e permissões;
+- Serviços de empresas clientes;
+- Portais existentes;
+- Recuperação de senha;
+- Compartilhamento com clientes;
+- Navegação;
+- Armazenamento de arquivos;
+- Auditoria de eventos.
+
+O modelo atual possui Organization, ClientCompany, User, Contact e StoredFile.
+
+Organization representa o ambiente organizacional.
+
+ClientCompany representa as empresas clientes vinculadas à consultoria.
+
+User representa os usuários do sistema.
+
+Contact representa os profissionais cadastrados no ATS.
+
+Essas entidades não devem ser confundidas.
+
+Criar uma camada de acesso específica às empresas clientes, sem transformar automaticamente cada empresa em uma nova Organization e sem duplicar cadastros.
+
+## 5. Etapa 6.1.1 — Arquitetura e segurança
+
+### Objetivo
+
+Estabelecer o isolamento entre empresas clientes e colaboradores.
+
+Implementar modelos equivalentes a:
+
+- HrCompanySettings: configurações do produto RH por empresa cliente;
+- HrMembership: vínculo entre usuário, empresa e perfil de acesso;
+- HrEmployee: cadastro mínimo de identidade funcional, extensível pelo módulo 6.2;
+- HrInvitation: convite de acesso com expiração, revogação e uso único.
+
+Os nomes poderão ser ajustados conforme os padrões existentes.
+
+Não criar tabelas redundantes caso existam estruturas equivalentes nos trabalhos recentes do módulo 5.
+
+### Perfis de acesso
+
+Prever:
+
+1. Administrador RGA;
+2. Consultor de RH RGA;
+3. Administrador da empresa cliente;
+4. Gestor da empresa;
+5. Colaborador;
+6. Contabilidade ou departamento pessoal, com escopo restrito.
+
+Utilizar o menor privilégio necessário.
+
+O usuário da empresa cliente não poderá acessar o ATS interno da RGA, salvo funcionalidades especificamente autorizadas em seu portal.
+
+Toda consulta e mutação de dados do novo produto deverá considerar simultaneamente:
+
+- Organização;
+- Empresa cliente;
+- Vínculo ativo;
+- Permissão efetiva;
+- Titularidade do recurso, quando aplicável.
+
+Não confiar em empresa, papel ou identificador recebido do navegador sem conferência no servidor.
+
+As permissões comerciais, administrativas e de recrutamento não poderão conceder automaticamente acesso a dados pessoais ou financeiros dos colaboradores.
+
+Criar funções centralizadas de autorização, testes de isolamento e auditoria.
+
+Preparar configurações de módulos habilitados por empresa, que serão posteriormente integradas às assinaturas do módulo 6.10.
+
+### Critério de aceite
+
+Criar duas empresas fictícias e comprovar que usuários de uma empresa não conseguem acessar dados da outra, inclusive por chamadas diretas às APIs e manipulação de identificadores.
+
+## 6. Etapa 6.1.2 — Portal da empresa cliente
+
+### Objetivo
+
+Disponibilizar um ambiente administrativo funcional para cada empresa atendida.
+
+Criar uma navegação separada do ATS interno, mas mantendo a mesma identidade tecnológica.
+
+Implementar:
+
+- Login;
+- Identificação da empresa ativa;
+- Logotipo e identidade visual;
+- Painel inicial;
+- Dados cadastrais da empresa;
+- Gestão dos usuários autorizados;
+- Cadastro funcional mínimo dos colaboradores;
+- Convites de acesso;
+- Ativação e desativação de usuários;
+- Histórico de acessos e operações pertinentes;
+- Configurações do portal.
+
+O administrador da empresa deverá conseguir cadastrar um colaborador e enviar ou gerar seu convite de acesso.
+
+O gestor deverá acessar somente os colaboradores sob sua responsabilidade, respeitando as permissões efetivas.
+
+O painel deverá apresentar exclusivamente informações reais do banco.
+
+Não apresentar indicadores fictícios, páginas vazias sem ações ou botões de módulos não implementados.
+
+### Critério de aceite
+
+Um administrador de empresa fictícia deverá conseguir acessar o portal, cadastrar um colaborador, emitir um convite e administrar seu acesso sem intervenção técnica.
+
+## 7. Etapa 6.1.3 — Portal do colaborador
+
+### Objetivo
+
+Disponibilizar um ambiente individual responsivo, prioritariamente adequado ao uso pelo celular.
+
+Implementar:
+
+- Aceitação de convite;
+- Definição segura de credenciais;
+- Login;
+- Recuperação de senha;
+- Perfil individual;
+- Identificação da empresa;
+- Dados funcionais básicos;
+- Atualização dos dados de contato permitidos;
+- Exibição dos canais de contato do RH;
+- Configurações pessoais;
+- Encerramento de sessão.
+
+Preparar arquitetura para receber futuramente:
+
+- Holerites;
+- Benefícios;
+- Férias;
+- Documentos;
+- Avaliações;
+- Treinamentos;
+- Comunicados;
+- Atendimento de RH.
+
+Esses módulos futuros não devem aparecer como botões inoperantes.
+
+Mostrar somente funcionalidades efetivamente disponíveis ou uma informação clara de que o recurso ainda não está habilitado.
+
+### Segurança
+
+O colaborador não poderá consultar informações de outros empregados.
+
+Não utilizar links públicos permanentes.
+
+Convites deverão possuir tokens criptograficamente seguros, armazenados de forma protegida, validade definida, revogação e utilização única.
+
+Desativar um acesso deverá impedir novas sessões e invalidar acessos existentes conforme o mecanismo adotado.
+
+### Critério de aceite
+
+Um colaborador fictício deverá aceitar o convite pelo celular, criar seu acesso, visualizar seus dados e atualizar somente os campos autorizados.
+
+## 8. Etapa 6.1.4 — Administração central RGA
+
+### Objetivo
+
+Permitir que a consultoria administre todas as empresas contratantes do produto de gestão integrada.
+
+Criar uma seção na plataforma interna denominada Gestão de RH.
+
+Implementar:
+
+- Lista de empresas habilitadas;
+- Ativação do produto de RH;
+- Suspensão de acesso;
+- Identificação do consultor responsável;
+- Quantidade de colaboradores ativos;
+- Convites pendentes;
+- Usuários ativos;
+- Configuração dos módulos disponíveis;
+- Histórico de alterações;
+- Auditoria de segurança;
+- Indicadores reais de utilização.
+
+Reutilizar o cadastro atual de empresas.
+
+Uma empresa que já utiliza recrutamento deverá poder contratar o produto de gestão de RH sem recadastro.
+
+A suspensão do produto de RH não deverá interromper os serviços de recrutamento contratados separadamente.
+
+Não implementar cobrança recorrente nesta etapa. Preparar pontos de integração com o módulo comercial existente e futuro módulo 6.10.
+
+### Critério de aceite
+
+A RGA deverá conseguir habilitar o produto de RH para uma empresa, atribuir um consultor, acompanhar a ativação dos usuários e suspender o acesso de forma segura.
+
+## 9. Integração com o módulo 5
+
+Há outros agentes trabalhando no fechamento do módulo 5.
+
+Antes de alterar arquivos compartilhados, verificar os PRs e branches existentes.
+
+Evitar conflitos em:
+
+- Schema Prisma;
+- Autenticação;
+- Permissões;
+- Navegação;
+- Serviços de empresas;
+- Central de tarefas;
+- Serviços comerciais;
+- Rotas de arquivos.
+
+Preferir serviços e componentes próprios do novo produto, com pontos de integração explícitos.
+
+Não alterar fluxos DISC, pareceres, sincronização de talentos, recrutamento e financeiro sem necessidade comprovada.
+
+Não promover para homolog uma versão que descarte entregas paralelas.
+
+## 10. LGPD e segurança documental
+
+A plataforma passará a armazenar informações funcionais e potencialmente sensíveis.
+
+Implementar desde a fundação:
+
+- Segregação entre empresas;
+- Controle de acesso por finalidade;
+- Minimização de dados;
+- Auditoria sem exposição de informações pessoais;
+- Revogação de acesso;
+- Regras de retenção;
+- Exportação e encerramento de vínculo;
+- Proteção de arquivos privados.
+
+Auditar especialmente as rotas existentes de download de StoredFile.
+
+Não permitir que uma autorização genérica por Organization conceda acesso a documentos de outra empresa ou colaborador.
+
+Não enviar dados pessoais ou documentos funcionais aos provedores de IA por padrão.
+
+Registrar a necessidade de definir responsabilidades de tratamento de dados entre a RGA e cada empresa cliente.
+
+## 11. Identidade visual
+
+Preservar a identidade visual e os componentes existentes da RGA.
+
+O portal do colaborador deverá ser simples, moderno, intuitivo e mobile-first.
+
+Utilizar português brasileiro em toda a experiência.
+
+Não introduzir bibliotecas visuais pesadas sem justificativa.
+
+## 12. Testes obrigatórios
+
+Executar em PostgreSQL descartável e com dados fictícios:
+
+- Cadastro de duas empresas;
+- Habilitação do produto;
+- Convite para administrador de empresa;
+- Cadastro de colaborador;
+- Convite para colaborador;
+- Aceitação do convite;
+- Login;
+- Recuperação de senha;
+- Alteração autorizada de perfil;
+- Tentativa de acesso a outra empresa;
+- Tentativa de acesso a outro colaborador;
+- Tentativa de acesso ao ATS interno;
+- Revogação de convite;
+- Expiração de convite;
+- Reutilização indevida de convite;
+- Desativação de acesso;
+- Suspensão da empresa no produto RH;
+- Preservação do recrutamento existente.
+
+Testar desktop e celular.
+
+Executar:
+
+npm ci
+
+npx prisma validate
+
+npm run typecheck
+
+npm test
+
+npm run build
+
+Não utilizar candidatos, colaboradores ou empresas reais nos testes.
+
+## 13. Documentação obrigatória
+
+Criar (ou preservar e atualizar, se já existente):
+
+docs/rga-modulo-6-plano-diretor.md
+
+Registrar os dez módulos:
+
+6.1 — Portais e controle de acesso;
+
+6.2 — Gestão de colaboradores;
+
+6.3 — Gestão de benefícios;
+
+6.4 — Férias e afastamentos;
+
+6.5 — Holerites e documentos;
+
+6.6 — Cultura, comunicação e atendimento;
+
+6.7 — Clima organizacional;
+
+6.8 — Desempenho e desenvolvimento;
+
+6.9 — Treinamento e People Analytics;
+
+6.10 — Assinaturas e operação recorrente.
+
+Criar também:
+
+docs/rga-modulo-6-1-arquitetura.md
+
+docs/rga-modulo-6-1-aceite.md
+
+Documentar modelos, permissões, fluxos, migrações, referências de código aberto, evidências, resultados de testes e pendências.
+
+## 14. Estratégia de entrega
+
+Dividir o desenvolvimento em quatro etapas, com commits identificáveis:
+
+6.1.1 — Arquitetura e segurança;
+
+6.1.2 — Portal da empresa;
+
+6.1.3 — Portal do colaborador;
+
+6.1.4 — Administração central e aceite.
+
+Entregar PR direcionado a homolog após integração e testes consolidados.
+
+Não executar deploy em produção.
+
+Não alterar credenciais, IAM, DNS ou infraestrutura sem autorização.
+
+Não enviar mensagens reais durante testes.
+
+Não declarar o módulo concluído se existirem operações inoperantes.
+
+## 15. Resultado esperado
+
+Ao concluir esta missão, a RGA deverá possuir uma fundação funcional de gestão integrada de RH, com três ambientes:
+
+1. Administração central RGA;
+2. Portal da empresa cliente;
+3. Portal individual do colaborador.
+
+A mesma plataforma deverá continuar oferecendo os serviços existentes de recrutamento e seleção.
+
+O produto estará preparado para receber os nove módulos seguintes sem necessidade de reconstrução da autenticação ou da arquitetura.
+
+Inicie pela etapa 6.1.1 e avance sequencialmente pelas quatro etapas, preservando todas as entregas existentes.
+```
