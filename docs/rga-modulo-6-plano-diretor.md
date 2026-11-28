@@ -1088,3 +1088,169 @@ Resultado esperado: a empresa planeja férias anualmente, colaborador solicita p
 
 Iniciar após conferir as dependências e avançar sequencialmente pelas quatro etapas. Registrar bloqueios reais sem atalhos de segurança ou funcionalidades inoperantes.
 ```
+
+### Prompt 6.5 — Holerites e gestão documental
+
+Prompt oficial para execução após as fundações 6.1 e 6.2, integrando 6.3/6.4 e preservando o módulo 5.
+
+```text
+# MISSÃO CODEX — Módulo 6.5 | Holerites e gestão documental RGA
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-5-holerites-documentos
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md (prompts 6.1–6.4), arquitetura e aceites efetivamente entregues, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md e prisma/schema.prisma. Conferir PRs concorrentes, armazenamento e rotas de arquivos do ATS, admissão do módulo 5E, permissões, autenticação, eventos e serviços de e-mail.
+
+Pré-requisitos: isolamento e portais 6.1; identidade funcional, matrícula, vínculo e histórico 6.2. Integrar benefícios e férias (6.3/6.4) apenas mediante interfaces existentes, sem recriar seus dados. Não presumir que módulos planejados já estejam entregues. Se dependências estiverem incompletas, documentar bloqueio, coordenar e não liberar documentos reais. Preservar recrutamento e comercial do módulo 5.
+
+## 2. Objetivo estratégico e limites
+
+Criar o portal documental que conecta colaborador, RH da empresa, RGA e contabilidade. Todo mês, o DP ou escritório contábil poderá entregar holerites já emitidos; o RH autorizado confere, publica e acompanha a disponibilização aos destinatários corretos. O colaborador consulta seu histórico individual pelo celular, sem depender de solicitar arquivos repetidamente por WhatsApp.
+
+Também centralizar contratos, termos, recibos, informes de rendimentos e declarações já existentes, com segurança, vigência, versionamento, rastreabilidade e ciência de recebimento quando aplicável.
+
+Não desenvolver folha de pagamento, cálculo salarial ou tributário, eSocial, emissão fiscal, assinatura eletrônica certificada ou geração de holerites oficiais. A contabilidade permanece fonte oficial dos valores, documentos e obrigações. Não extrair automaticamente remuneração para alimentar avaliações, ranking ou IA. Biblioteca de missão, visão, valores, políticas e comunicados coletivos pertence ao 6.6; preparar interface reutilizável sem antecipar o módulo.
+
+## 3. Referências e arquitetura
+
+Estudar:
+- https://github.com/horilla/horilla-hr — employee/cbv/document_request.py, modelos e fluxos de documentos de empregados, portal e permissões; examinar estrutura de holerites e acesso individual.
+- https://github.com/frappe/hrms — hrms/payroll/doctype/salary_slip, fluxos de documentos, portal e controles de acesso de empregado; verificar caminhos e arquivos na revisão escolhida.
+
+Fixar commits consultados, registrar arquivos efetivamente lidos, licenças, atribuições e decisões. Não importar regras de folha estrangeira nem instalar sistemas completos em Python/Django/Frappe. Usar apenas referências e código compatível com a licença do RGA.
+
+Preservar Next.js, React, TypeScript, Prisma, Neon PostgreSQL, Cloud Run/Cloud Build, R2 privado, Resend e autenticação dos portais. Reutilizar serviços existentes de armazenamento e download somente depois de auditar suas autorizações. Não criar nova infraestrutura ou serviço de OCR/IA para processar holerites. Documentos de RH não entram em filas de OCR, parsing, busca global, embeddings, assistente de IA ou indexação de currículos do ATS. Interface em pt-BR e mobile-first.
+
+## 4. Etapa 6.5.1 — Arquitetura documental e segurança
+
+### Domínio
+
+Auditar StoredFile, serviços de upload/download, deleção, versionamento, auditoria e retenção atuais. Propor modelos equivalentes a HrDocumentCategory, HrEmployeeDocument (metadados e titularidade), HrDocumentVersion, HrDocumentImportBatch/Item, HrDocumentPublication, HrDocumentReceipt e registro de acessos. Nomes adaptáveis ao schema real. Reutilizar armazenamento existente sem misturar arquivos de RH com currículos ou documentos comerciais. Não duplicar User, Contact, HrEmployee, vínculo, ClientCompany ou Organization.
+
+Metadados mínimos: organização, empresa, vínculo funcional/titular, categoria, competência quando aplicável, referência do documento, versão, nome de exibição seguro, tipo MIME, tamanho, hash de integridade, identificador de armazenamento, estado, autoria e datas relevantes. Não colocar CPF, salário, nome completo ou informações médicas nas chaves do R2, URLs ou logs. Usar identificadores opacos e namespace segregado. Integridade referencial e restrições devem impedir vínculo de arquivo a empregado de outra empresa; índices por empresa, vínculo, categoria, competência e situação.
+
+Estados sugeridos: recebido/em quarentena, em conferência, aprovado para publicação, publicado, substituído, revogado, erro de segurança e exclusão pendente. Validar transições, autoria, integridade e visibilidade. Arquivo recebido não fica automaticamente disponível para o colaborador. A revogação impede novas consultas e downloads; explicar que cópias previamente baixadas não podem ser recuperadas.
+
+### Upload, verificação e armazenamento
+
+R2 privado, sem r2.dev público ou URL permanente. Upload com autenticação e autorização, limite de tamanho, quantidade, tipo e formato; conferir assinatura real do arquivo, não confiar em extensão ou MIME do navegador. PDF como formato inicial para holerites; outros formatos somente mediante necessidade e verificação segura. Normalizar nomes de arquivo, tratar PDFs corrompidos, criptografados e formatos não suportados como pendência; não tentar quebrar senhas. Não executar scripts ou conteúdo ativo. Downloads com cabeçalhos seguros; evitar renderização inline de conteúdo ativo não confiável.
+
+Quarentena até validação estrutural e verificação antimalware efetivamente disponível, com estado, resultado e trilha. Não afirmar que ClamAV ou outro scanner está ativo sem teste e evidência. Se scanner exigido não estiver configurado, bloquear publicação de documentos reais e registrar dependência; usar fixtures inofensivas em ambiente descartável. Não enviar holerites ou documentos a scanners públicos/serviços externos sem autorização específica e contrato aplicável. Se houver ZIP ou PDF combinado em expansão posterior, impor limites de descompressão, páginas, tempo e memória, rejeitar caminhos maliciosos e arquivos aninhados; priorizar upload de vários PDFs separados.
+
+Tratar consistência entre R2 e banco: upload temporário e confirmação de integridade, transições idempotentes, compensação de falhas e limpeza autorizada de objetos órfãos com prazo e auditoria. Exclusão física depende da política de retenção e bloqueios legais; nunca apagar objetos apenas por ausência momentânea de referência. Respeitar a gestão de versões e backups.
+
+### Autorização e privacidade
+
+Cada upload, leitura, lista, prévia, download, versão, exportação, cache, job e deleção deve validar no servidor orgId + clientCompanyId + vínculo ativo/escopo de acesso + permissão específica + titularidade. RH e DP somente empresas atribuídas e categorias necessárias. Colaborador somente arquivos publicados para si e autorizados no vínculo correspondente. Gestor não recebe holerites de subordinados por ser gestor. Recrutamento, comercial e suporte não ganham acesso remuneratório ou documental automaticamente. Administrador RGA/consultor conforme permissão e empresa atribuída. Permissão genérica por Organization é insuficiente.
+
+Auditar rotas genéricas de StoredFile e compartilhamentos do ATS para impedir bypass por ID, URL, ShareLink, chave R2, API, cache ou busca. Preferir download intermediado pelo servidor com autorização a cada acesso e cabeçalho private/no-store; se URL assinada for indispensável, validade mínima, escopo a um objeto e emissão somente após autorização, documentando que revogação imediata de URL já emitida pode não ser possível. Não incluir URLs assinadas em logs, notificações, HTML público ou analytics. Não cachear documento em CDN pública, nem persistir arquivo sensível no navegador por padrão. Restringir acesso pós-desligamento por política documentada e mecanismo autorizado de entrega de documentos, sem reativar toda a conta.
+
+Auditar upload, visualização/download autorizado, publicação, revogação, substituição, alteração de permissão, exportação e exclusão. Logs com IDs opacos, autor, ação, hora e resultado; sem conteúdo, token, CPF, valor salarial ou informações de saúde. Definir retenção por categoria e obrigação aplicável, legal hold, exportação segura e eliminação auditada, considerando cópias e backups.
+
+### Critério de aceite
+
+Em duas empresas fictícias no mesmo tenant e uma segunda organização, validar upload, quarentena, integridade, publicação simulada e download autorizado. Negar acesso cruzado por manipulação de identificador, URL e rota genérica. Gestor e recrutador não acessam holerites sem permissão. Validar arquivo inválido, limite excedido, falha de armazenamento/scanner, revogação, retenção e limpeza segura. Bucket permanece privado. Nenhum documento real é publicado.
+
+## 5. Etapa 6.5.2 — Holerites individuais e em lote
+
+### Objetivo
+
+Permitir que RH/DP importe holerites emitidos externamente e publique a competência somente após conferência inequívoca dos destinatários.
+
+### Importação
+
+Implementar cadastro individual: selecionar empresa, vínculo funcional, competência YYYY-MM, categoria/subtipo (mensal, adiantamento, 13º ou outro configurável), referência externa e arquivo PDF. Distinguir competência de data de pagamento; não inferir uma a partir da outra. Permitir vários documentos legítimos na mesma competência quando houver subtipos/referências distintas.
+
+Implementar lote de múltiplos PDFs com manifesto CSV opcional e modelo de arquivo disponível para o contador. Manifesto vincula nome/identificador do arquivo, matrícula ou identificador funcional acordado, competência, subtipo e referência externa. Correspondência exata dentro da empresa e do vínculo correto, incluindo histórico de matrícula e recontratação. CPF apenas se indispensável, protegido e conferido; não usar nome isolado, similaridade textual, e-mail, ordem de páginas ou ordem de arquivos como prova de identidade. Não confiar cegamente no nome do arquivo ou manifesto: conferir conteúdo e destinatário na prévia. Se documento não possuir identificação suficiente, exigir confirmação manual com evidência ou devolver ao DP.
+
+Primeira versão não depende de OCR/IA nem promete separar automaticamente PDF consolidado. Se houver PDF com vários empregados, bloquear publicação como documento individual e encaminhar para preparação de arquivos separados ou fluxo controlado de divisão com conferência de cada página. Não entregar o PDF coletivo a um empregado. Se for adotada extração local determinística de texto para ajudar a conferir matrícula/competência, processar somente campos mínimos, sem persistir texto salarial integral e sem enviar a terceiros; ausência de texto não autoriza correspondência por aproximação.
+
+### Prévia e publicação
+
+Prévia antes de qualquer disponibilização: arquivo, tamanho, categoria, competência, vínculo/matrícula mascarada quando pertinente, resultado da verificação de segurança, correspondência, duplicidade, inconsistências e pendências. Permitir revisar PDF em ambiente autenticado, com acesso específico de conferente. Arquivo desconhecido, matrícula ambígua, competência divergente, duplicidade conflitante, falha de verificação ou ausência de confirmação individual impedem publicação da linha. Registrar correções de mapeamento, evidência mínima e responsável; nenhuma sugestão automática é decisão final.
+
+Separar importador/conferente/publicador conforme política e permissões; prever revisão por segundo responsável em lotes ou casos ambíguos, sem exigir falsa segunda assinatura de uma mesma pessoa. A política da empresa determina quem pode publicar; casos sem correspondência inequívoca jamais passam por atalho. Confirmação explícita do lote e linhas elegíveis, com resumo de quantos serão publicados, retidos ou rejeitados.
+
+Publicação transacional por linha/lote de tamanho limitado, idempotente e segura contra concorrência. Usar hash, escopo, competência, subtipo e referência para identificar repetição e substituição; reimportar o mesmo arquivo não duplica registro, ciência ou aviso. Hash sozinho não é prova de identidade. Se arquivo corrigido substituir holerite publicado, preservar versão anterior em acesso restrito conforme retenção, registrar motivo, revogar disponibilidade anterior e exigir nova ciência se configurada. Não sobrescrever ou apagar silenciosamente. Corrigir publicação indevida com revogação imediata, auditoria, procedimento de incidente e comunicação ao responsável, sem prometer recuperar cópias já acessadas.
+
+Painel por competência com total esperado de colaboradores elegíveis segundo lista confirmada pelo DP, recebidos, em conferência, publicados, rejeitados, pendentes e ciência registrada. Não inferir que empregado sem holerite está sem pagamento; mostrar pendência documental. Reprocessamento não duplica publicação ou notificação. Permitir lote parcial somente com confirmação de linhas válidas e relatório explícito do restante.
+
+### Critério de aceite
+
+Importar lote fictício com vários colaboradores, arquivo repetido, matrícula inexistente, identificação ambígua, documento de outra empresa, competência conflitante e arquivo inválido. Prévia não publica; somente linhas conferidas são liberadas. Demonstrar correção, repetição idempotente, concorrência, lote parcial, substituição de versão e revogação. Cada empregado acessa exclusivamente seu PDF e competência; nenhum arquivo coletivo é entregue. Testar falha entre upload e persistência, recuperação segura e ausência de notificação duplicada.
+
+## 6. Etapa 6.5.3 — Documentos funcionais
+
+### Objetivo
+
+Organizar documentos individuais ao longo do vínculo, sem substituir os sistemas oficiais de emissão.
+
+Categorias configuráveis: contrato de trabalho, aditivos, termos individuais, recibos de férias, informes de rendimentos, declarações, comprovantes e outros documentos autorizados. Definir categoria, finalidade, titularidade, permissão, necessidade de ciência, vigência, referência, retenção e origem. Categorias médicas/saúde, quando estritamente indispensáveis e autorizadas, exigem controle separado e minimização; não coletar CID ou prontuário por padrão. Não publicar documentos confidenciais de RH ao empregado automaticamente; diferenciar visibilidade interna autorizada e compartilhamento individual.
+
+Permitir upload, revisão, publicação, atualização, versionamento, revogação, histórico e busca por metadados autorizados. Não indexar conteúdo textual sensível. Vincular recibos de férias aos eventos 6.4 e documentos de admissão ao 5E por referências estáveis, quando disponíveis, sem duplicar arquivo ou criar segunda fonte de verdade. Se documento de recrutamento for reaproveitado, exigir finalidade e autorização próprias; não copiar currículo, DISC ou parecer automaticamente.
+
+Preparar serviço de categorias/versões/publicação para biblioteca coletiva 6.6, mantendo regras distintas de público-alvo. Não disponibilizar categoria individual em página pública de cultura. Permitir solicitação simples de documento ou correção, encaminhada ao RH autorizado, sem construir central de chamados concorrente ao 6.6. Não gerar assinatura jurídica nem declaração oficial de autenticidade; registrar documento recebido e seu histórico.
+
+### Critério de aceite
+
+Cadastrar contrato e aditivo fictícios, publicar documento individual, vincular recibo de férias, consultar histórico, substituir versão e revogar acesso. Testar categorias com permissões diferentes, restrição de documento médico, ausência de vínculo cross-company, política de retenção e preservação de histórico após desligamento. Demonstrar que arquivos não aparecem na busca ATS, em OCR/IA ou em portal coletivo.
+
+## 7. Etapa 6.5.4 — Autosserviço documental e rotina mensal
+
+### Portal do colaborador
+
+Menu Meus holerites: competência, subtipo, data de publicação, status e download privado. Menu Meus documentos: categorias permitidas, histórico e filtros, identificação de versão vigente e ciência pendente. Interface mobile-first, simples e acessível, com mensagens reais de erro/indisponibilidade. Nenhum documento de colega aparece em listagem, busca, URL, cache ou notificações.
+
+Ciência de recebimento opcional por categoria/política: ação explícita autenticada, vinculada à versão publicada, data/hora e identidade do usuário. Diferenciar disponibilizado, aviso enviado, consultado, baixado e ciência expressa; download ou leitura não equivale a aceite jurídico ou assinatura certificada. Registrar idempotência, versão substituída e eventual necessidade de nova ciência. Não exibir ciência inexistente.
+
+Permitir solicitar segunda via ou informar divergência ao RH por fluxo simples e autorizado, sem expor holerite ou detalhes remuneratórios no corpo do chamado/notificação. Integrar à central 6.6 quando existir. Pós-desligamento: acesso ou entrega restrita a documentos próprios conforme política legalmente validada, com autenticação e autorização; não manter acesso geral à empresa por conveniência.
+
+### Portal empresa e administração RGA
+
+Painel documental com competência, importações, fila de conferência, publicações, pendências, ciência, erros e solicitações. Filtros por empresa autorizada, competência, categoria, vínculo e estado. Consultor RGA vê carteira atribuída e indicadores operacionais conforme permissão, sem acesso salarial automático. Indicadores reais: documentos esperados (lista DP confirmada), recebidos, conferidos, publicados, revogados, ciência e pendências; documentar denominadores e distinguir disponibilização de pagamento. Relatório/exportação com metadados mínimos e acesso restrito; conteúdo em lote somente se necessário, expressamente autorizado e com auditoria. Não anexar holerites em exportação genérica.
+
+### Notificações
+
+Usar Resend e mecanismos existentes para avisar sobre disponibilização, documento corrigido ou pendência, mediante configuração e destinatário verificado. E-mail e WhatsApp contêm mensagem mínima e link para login, sem anexar holerite, CPF, valor salarial, diagnóstico ou URL assinada. Nunca usar endereço de terceiro ou grupo. Envio idempotente por publicação/versão/destinatário, estados de tentativa/entrega confirmados e falhas visíveis; não declarar entrega sem evidência. Reutilizar jobs e tarefas existentes, sem criar scheduler adicional sem justificativa. Não enviar mensagens reais em testes.
+
+### Critério de aceite
+
+Executar jornada mensal completa fictícia em desktop e celular: DP importa, RH confere, publica, sistema registra aviso simulado, empregado acessa e registra ciência, RH acompanha pendências, corrige versão e registra nova ciência quando aplicável. Conferir indicadores com registros reais de teste e revogação de acesso. Testar consulta/download sem login, usuário desativado, ex-colaborador, mudança de empresa, versão substituída, notificações duplicadas e estado vazio. Nenhum botão disponível é inoperante.
+
+## 8. LGPD, segurança e incidentes
+
+Definir responsabilidades de RGA, empresa e DP/contabilidade; bases legais e finalidades conforme legislação aplicável; não pressupor consentimento de recrutamento para gestão documental. Minimizar dados, separar informações de saúde, salário, dependentes e identidade. Revisar regras de retenção por categoria com responsável jurídico/DP; não fixar prazo universal arbitrário. Documentar exportação e encerramento contratual, revogação de acessos, retenção obrigatória, legal hold, eliminação e backups. Evitar uso de documentos em treinamento ou provedor de IA, análises comportamentais ou classificação de empregados.
+
+Auditar logs, caches, métricas, erros, traces, links e integrações para evitar vazamento de arquivos, conteúdo, tokens e metadados sensíveis. Estabelecer procedimento de incidente de publicação indevida: suspender acesso, preservar evidências, identificar escopo e responsáveis, avaliar medidas/notificações aplicáveis com a empresa, corrigir e documentar. Não compartilhar documentos reais para depuração. Não afirmar criptografia, scanner, segurança ou conformidade LGPD que não tenham sido comprovados. Revisar controles de R2/Cloud Run e autenticação, e exigir validação de segurança antes de uso real.
+
+## 9. Testes obrigatórios e integração
+
+PostgreSQL descartável, armazenamento simulado/isolado e PDFs fictícios sem dados pessoais reais. Testar duas empresas no mesmo tenant e outra organização; perfis RGA, RH, DP, gestor, recrutador, colaborador. Testar upload malformado, MIME divergente, limite, falha de scanner e armazenamento, quarentena, integridade, lote, manifesto, duplicidade, correspondência ambígua, arquivo coletivo, publicação parcial, concorrência, retificação, revogação, ciência, notificações, retenção e exportação. Testar IDOR, adulteração de IDs, rotas genéricas StoredFile, links assinados, cache cruzado, acesso direto R2, alteração de vínculo, permissão de remuneração e tentativa de acesso ATS por usuário externo. Regressão de módulos 5 e 6.1–6.4, inclusive currículos privados e consentimentos. Testar desktop e celular, documentar evidências sem PII.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, ensaio de backup/restore antes de homologação, nunca testar contra Neon real nem usar bucket com documentos reais para testes. Sem envio real, alteração de IAM/DNS/segredos, tornar bucket público ou deploy em produção sem autorização. Coordenar schema, arquivos, auth, navegação, eventos, tarefas e e-mail com agentes paralelos. Registrar dependência de verificação antimalware/armazenamento se não comprovada.
+
+## 10. Entrega e documentação
+
+Quatro etapas/commits rastreáveis:
+6.5.1 Arquitetura documental;
+6.5.2 Holerites;
+6.5.3 Documentos funcionais;
+6.5.4 Autosserviço documental.
+
+Criar docs/rga-modulo-6-5-arquitetura.md e docs/rga-modulo-6-5-aceite.md com modelos, matriz de permissões por categoria, fluxos de upload/quarentena/conferência/publicação, contrato de manifesto, regras de correspondência, versionamento, estratégia de armazenamento e retenção, controles comprovados, incidentes, migrações, referências/licenças, testes, evidências e bloqueios. Atualizar plano diretor e matriz de aceite preservando os prompts e as 40 etapas. PR para homolog somente após integração coordenada e testes; não declarar homologação sem evidência da revisão publicada e aceite correspondente.
+
+Resultado esperado: a RGA oferece uma rotina mensal segura de publicação de holerites e documentos, a empresa e o DP administram pendências, os colaboradores acessam seus próprios arquivos e o histórico é preservado. Este módulo deve criar utilidade recorrente sem substituir o sistema contábil. O 6.6 poderá reutilizar a base documental com regras de público-alvo próprias.
+
+Iniciar após conferir as dependências; executar as quatro etapas sequencialmente, registrar bloqueios reais e nunca liberar documentos reais sem isolamento, conferência de destinatários e controles de segurança verificados.
+```
