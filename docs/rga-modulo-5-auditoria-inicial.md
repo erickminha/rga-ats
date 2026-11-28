@@ -58,3 +58,22 @@ A classificação abaixo é da base lida. As evidências locais de PRs anteriore
 Níveis: 1 — não implementada, 2 — parcialmente implementada, 3 — implementada sem validação nesta revisão, 4 — validada em homologação, 5 — aprovada operacionalmente pela RGA.
 
 A auditoria inicial foi feita por leitura. Este registro altera somente documentação. Os comandos de dependências, Prisma, TypeScript, suíte, build, integrações em PostgreSQL descartável e navegador permanecem pendentes para a entrega executável.
+
+
+## Evidências acrescentadas depois da leitura inicial
+
+A RGA forneceu o formulário e o Apps Script da planilha que grava em BB:BG. O formulário e os cabeçalhos registram os itens em grupos de quatro na ordem D, I, S e C. O script soma blocos sucessivos de dez células, o que mistura dimensões. A RGA autorizou a soma por dimensão e empates explícitos em 28/11/2026. A configuração documentada, a matriz de itens e as evidências do fluxo independente estão no [PR #45](https://github.com/erickminha/rga-ats/pull/45), após a interpretação do [PR #44](https://github.com/erickminha/rga-ats/pull/44).
+
+### Ensaio de backup e restauração do PostgreSQL
+
+O ensaio usou PostgreSQL 16 em contêiner local com uma base de navegador preenchida exclusivamente com dados fictícios. Gere um dump em formato customizado com `pg_dump --format=custom`, registre a revisão do código e o histórico de migrações e mantenha o arquivo em armazenamento privado. Crie uma base vazia e isolada e execute `pg_restore --exit-on-error --no-owner` apontando explicitamente para o destino de teste. Use a mesma versão principal do PostgreSQL e confirme extensões e privilégios do destino. Valide a conectividade da aplicação na base restaurada antes de qualquer alteração de origem.
+
+| Controle observado | Base de teste antes do dump | Base isolada após o restore |
+| --- | ---: | ---: |
+| Migrações concluídas | 53 | 53 |
+| Organizações | 1 | 1 |
+| Profissionais fictícios | 1 | 1 |
+| Avaliações nativas revisadas | 3 | 3 |
+| Autorizações vigentes | 1 | 1 |
+
+Para uma restauração operacional no Neon, use o ponto de restauração e o procedimento de rollback já descritos no [fechamento técnico de 5A](rga-fechamento-5a-tecnico.md). Conferir referencial entre banco, objetos privados no R2 e links Drive, incluindo existência, titular, políticas e acesso por organização. O ensaio local valida o dump lógico e a leitura dos registros restaurados. A restauração no Neon e a integridade de objetos reais ainda carecem de evidência operacional.
