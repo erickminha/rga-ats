@@ -241,6 +241,7 @@ model Contact {
   talentSummary TalentSummary?
   talentCvText TalentCvText?
   talentDiscs TalentDisc[]
+  independentDiscs NativeDisc[]
   salaryExpectation Int?
   location       String?
   emails         String[]
@@ -1498,8 +1499,13 @@ model CaseStudy {
 
 model NativeDisc {
   id String @id @default(uuid())
-  opportunityId String
-  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  opportunityId String?
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  independentContactId String?
+  independentContact Contact? @relation(fields: [independentContactId], references: [id], onDelete: Cascade)
+  authorization String?
+  validUntil DateTime? @db.Date
+  whatsappConfirmedAt DateTime?
   createdById String
   tokenHash String @unique
   questionnaireVersion String
@@ -1516,6 +1522,7 @@ model NativeDisc {
   reviewedAt DateTime?
 
   @@index([opportunityId, createdAt])
+  @@index([independentContactId, createdAt])
 }
 
 model TalentSummary {

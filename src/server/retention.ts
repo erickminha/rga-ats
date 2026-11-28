@@ -84,6 +84,7 @@ async function anonymizeContact(orgId: string, id: string, rule: Prisma.ContactW
     await tx.talentSummary.deleteMany({ where: { orgId, contactId: id } });
     await tx.talentCvText.deleteMany({ where: { orgId, contactId: id } });
     await tx.talentDisc.deleteMany({ where: { orgId, contactId: id } });
+    await tx.nativeDisc.deleteMany({ where: { independentContactId: id, independentContact: { orgId: orgId } } });
     await tx.consentRecord.deleteMany({ where: { orgId, contactId: id } });
     await tx.referral.updateMany({ where: { orgId, contactId: id }, data: { relationship: null, notes: null } });
     await tx.interview.updateMany({ where: byOpportunity, data: { title: 'Entrevista anonimizada', location: null, focusAreas: [] } });

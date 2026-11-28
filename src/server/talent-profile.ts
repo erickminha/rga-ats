@@ -145,6 +145,7 @@ export async function recordTalentPreference(ctx: SessionContext, id: string, gr
       await tx.talentSummary.deleteMany({ where: { orgId: ctx.orgId, contactId: id } });
       await tx.talentCvText.deleteMany({ where: { orgId: ctx.orgId, contactId: id } });
       await tx.talentDisc.deleteMany({ where: { orgId: ctx.orgId, contactId: id } });
+      await tx.nativeDisc.deleteMany({ where: { independentContactId: id, independentContact: { orgId: ctx.orgId } } });
     }
     else if (process.env.RGA_SUMMARY_AUTO === 'true') await queueTalentSummary(tx, ctx.orgId, id, 20);
     await emitEvent(tx, {
