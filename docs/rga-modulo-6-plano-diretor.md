@@ -1906,3 +1906,184 @@ Resultado esperado: RGA entrega gestão contínua de capacitação e inteligênc
 
 Iniciar após conferir dependências, executar as quatro etapas em sequência e registrar bloqueios reais, sem duplicar serviços, inventar indicadores ou entregar fluxos inoperantes.
 ```
+
+
+### Prompt 6.10 — Assinaturas e operação recorrente
+
+Prompt oficial de fechamento do Módulo 6, integrando o produto de RH, a operação da consultoria e o comercial/financeiro do 5D, com homologação ponta a ponta.
+
+```text
+# MISSÃO CODEX — Módulo 6.10 | Assinaturas e operação recorrente
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-10-assinaturas-operacao-recorrente
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md, prompts 6.1–6.9, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md, prisma/schema.prisma e documentação efetivamente entregue pelos agentes. Conferir implementação e aceite do 5D (propostas, contratos, recebíveis, cobrança, NF e garantia) e 5F, além das permissões, cadastro funcional, habilitação de módulos, documentos, tarefas, atendimento e indicadores dos módulos 6.1–6.9.
+
+Auditar PRs, branches, migrations e serviços concorrentes. O plano diretor é escopo, não prova de implementação. Não criar novo CRM, financeiro, cadastro de empresas, autenticação, motor de tarefas ou armazenamento paralelo. Se houver lacuna de dependência, documentar, coordenar e bloquear a funcionalidade afetada em vez de contornar segurança ou simular integração. Não antecipar novos módulos.
+
+## 2. Objetivo estratégico e limites
+
+Consolidar a RGA como prestadora de RH recorrente para pequenas e médias empresas. O recrutamento pode ser porta de entrada ou serviço independente; gestão de benefícios, férias, holerites, documentos, cultura, atendimento, clima, desempenho e treinamento sustentam a utilidade mensal. A consultoria entrega orientação, execução pactuada, monitoramento e relatórios que demonstrem valor real.
+
+Permitir comercializar planos configuráveis, ativar somente recursos contratados, acompanhar capacidade e serviços realizados, controlar mensalidades e renovação, ampliar escopo e encerrar de forma organizada. Separar assinatura de acesso ao produto, serviços de consultoria, recrutamento por vaga e adicionais; permitir combinação contratual sem misturar garantias ou cobrar duas vezes.
+
+Fidelização por qualidade, conveniência, continuidade e valor percebido, nunca por bloquear exportação de dados, dificultar cancelamento ou reter documentos de colaboradores. Sem preços definitivos presumidos, gateway de pagamento obrigatório, débito automático, emissão fiscal, cálculo tributário definitivo, folha ou eSocial. Não alterar contratos reais ou iniciar cobrança sem autorização.
+
+## 3. Arquitetura e reutilização
+
+Referência principal: comercial e financeiro próprios do módulo 5D. Inspecionar seus modelos, contratos, snapshots, regras de valores, recebíveis, pagamentos parciais, NF, histórico de cobrança, permissões, relatórios e testes. Mapear fontes de verdade e extensões necessárias; preservar processos de recrutamento e garantia existentes.
+
+Manter Next.js/React/TypeScript, Prisma/Neon, Cloud Run/Cloud Build, R2 privado e Resend. Reutilizar Organization, ClientCompany, User, memberships e identidade funcional do 6.1/6.2. Não promover administrador do cliente a recrutador ou usuário financeiro a leitor de documentos funcionais. Interface pt-BR, mobile-first e acessível.
+
+Modelos indicativos, sujeitos ao schema real: HrServicePlan/Version, HrPlanEntitlement, HrSubscription (ou extensão contratual do 5D), HrSubscriptionAmendment, HrBillingCycle, HrServiceAssignment, HrServiceActivity, HrCapacityLedger, HrServiceReport/Version e HrClientLifecycleEvent. Reutilizar contrato, recebível, pagamento, documento, tarefa e evento existentes sempre que compatíveis. Registrar ADR, integrações, fontes de verdade e regras de concorrência. Não instalar stack de billing ou HRMS paralela. IA não é requisito para nenhum fluxo.
+
+## 4. Autorização, vigência e integridade
+
+Escopo obrigatório por orgId, clientCompanyId, membership ativo, carteira atribuída, permissão funcional e titularidade. Aplicar em todas as páginas, ações de servidor, APIs, consultas, arquivos, exportações, cache e jobs. Separar autorização de pessoa (RBAC/escopo) de direito de uso contratual (entitlement): plano habilitado nunca amplia permissões individuais; papel autorizado não libera módulo não contratado.
+
+Perfis: administração RGA gerencia catálogo e habilitação; comercial trata propostas e contratos; financeiro trata valores, recebíveis, pagamentos e documentos fiscais; consultor acompanha carteira, tarefas, SLA e consumo autorizados; administrador da empresa consulta seu contrato, plano e relatórios conforme atribuição; gestor e colaborador mantêm escopo funcional. Não expor salários, holerites, feedback ou avaliações individuais ao comercial/financeiro por padrão.
+
+Usar vigência temporal, versões e histórico imutável de condições aceitas. Definir timezone por empresa (America/Sao_Paulo como padrão), datas civis, competência, moeda BRL configurável quando pertinente, precisão decimal e arredondamento explícito. Não usar float para dinheiro. Validar referências entre empresas e tratar concorrência, retries e idempotência por chaves únicas e transações. Mudanças e exceções exigem autoria, motivo e auditoria; não registrar PII desnecessária em logs.
+
+## 5. Etapa 6.10.1 — Catálogo comercial, planos e direitos de uso
+
+### Objetivo
+
+Criar produtos comercializáveis e configuráveis, combinando funcionalidades digitais, consultoria e serviços de recrutamento quando contratados.
+
+Catálogo RGA de serviços: RH digital (cadastro, benefícios, férias, documentos e atendimento), cultura/clima, desempenho/PDI, T&D/People Analytics, implantação, horas de consultoria, recrutamento e adicionais. Nomes, composição, preços e limites administráveis; exemplos de planos podem ser usados em fixtures, nunca como política comercial definitiva.
+
+Plano versionado com nome, descrição, vigência de comercialização, preço-base, periodicidade, taxa de implantação opcional, módulos habilitados, limite de colaboradores, usuários quando necessário, horas/franquias, quantidade de entregas, periodicidade de relatórios, SLA e adicionais. Distinguir limite duro, alerta de capacidade e item sob aprovação comercial. Definir unidade de consumo, período, elegibilidade, saldo, política de excedente e eventual acumulação explicitamente; não presumir renovação de franquia ou cobrança automática.
+
+Permitir copiar plano, editar rascunho, publicar nova versão, arquivar oferta e preservar contratos vigentes. Proposta aponta para versão específica e condições negociadas; nenhuma alteração de catálogo modifica contrato aceito. Descontos, isenções, preço por faixa de colaboradores e reajuste só se expressamente definidos, com cálculo determinístico e prévia. Não implantar preço fixo no código ou contratar automaticamente por crescimento do quadro.
+
+Centralizar resolução de entitlement com fonte de verdade contratual e controles administrativos auditados. Prever habilitação de piloto com escopo, prazo e responsável, sem criar contrato ou recebível fictício. Tratar dependências técnicas entre módulos: se recurso depende de identidade ou cadastro, conceder apenas base técnica necessária, sem expor outros dados ou serviços não contratados. Suspensão não pode interromper ATS independente nem impedir acesso legítimo a documentos históricos e procedimentos de encerramento.
+
+### Critério de aceite
+
+Criar planos fictícios diferentes, com módulos, serviços, periodicidade, faixa de colaboradores e franquias. Publicar versão nova, simular proposta e conferir que versão aceita anterior permanece intacta. Validar cálculos, limites, vigência, dependências e autorização no servidor inclusive acesso direto a API. Testar mudança de versão e exceção temporária auditada. Empresa A não acessa B; comercial não lê dados funcionais restritos. Excedente não gera cobrança sem regra e autorização.
+
+## 6. Etapa 6.10.2 — Assinaturas, contratos e financeiro recorrente
+
+### Objetivo
+
+Operacionalizar contratação, mensalidades, alterações de escopo, renovação e cobrança usando o financeiro existente do 5D.
+
+### Proposta e contrato
+
+Estender proposta comercial existente para RH recorrente sem exigir vaga fictícia. Identificar empresa, versão de plano, módulos, serviços, limites, preços, periodicidade, implantação, descontos, adicionais, vigência, vencimento, condições de renovação, reajuste, suspensão, cancelamento, exportação e responsabilidades. Permitir contratação combinada com recrutamento mediante itens separados e regras claras. Gerar PDF institucional pela estrutura existente; preservar versão aceita, evidência de aceite, autor e data. Ciência/aceite eletrônico não é assinatura certificada. Não afirmar validade jurídica automática.
+
+Estados contratuais sugeridos: rascunho, proposta enviada, aguardando aceite, vigente, renovação pendente, suspenso, encerrado, cancelado. Separar estados de contrato, implantação, cobrança e acesso; inadimplência não implica desligamento automático. Transições autorizadas, auditadas e com prévia de impacto. Aditivos de upgrade/downgrade, renovação e alteração de preço com data efetiva, condições aceitas e histórico. Reajuste conforme termos expressos, sem inferir índice, percentual ou data; exigir conferência humana antes de alteração financeira quando não houver regra confiável.
+
+### Competências, recebíveis e conciliação
+
+Reutilizar o recebível, pagamento e histórico de cobrança do 5D; estender relacionamento para contrato/assinatura e competência, mantendo compatibilidade com vaga. Definir identificadores estáveis de contrato, ciclo, item e revisão; impedir duplicidade por constraints e transação. Gerar prévia detalhada e recebíveis previstos conforme contrato aprovado. Job recorrente somente quando configurado, idempotente, observável, com lock/controle de concorrência e recuperação de falhas; execução manual de conferência e retomada. Não enviar cobrança nem marcar pagamento automaticamente.
+
+Definir tratamento de mês curto, último dia, vencimento em fim de semana, início/fim de vigência, mês parcial, competência, cancelamento, descontos e aditivos. Rateio proporcional somente se previsto no contrato, com fórmula explícita, base de dias e arredondamento; quando ausente, solicitar decisão autorizada. Não alterar parcelas pagas; ajustes posteriores por eventos compensatórios auditados, conforme regra financeira existente. Diferenciar previsão, cobrança emitida/registrada, vencido, recebido, parcial, estornado, cancelado e contestado. Salário ou custo de benefício do empregado não é receita RGA.
+
+Registrar pagamento manual/conciliação e documento fiscal pela funcionalidade existente, sem emitir NF ou inventar integração bancária. Exportação autorizada para contador. Imposto apenas estimado quando configurado, claramente distinguido do valor apurado. Não coletar número de cartão ou credencial bancária. Não duplicar recebíveis de recrutamento, garantia ou reposição. Envio de lembrete/cobrança por Resend ou WhatsApp copiável conforme 5D, com prévia, autorização, destinatário verificado, deduplicação e histórico; abertura de link não confirma envio. Sem disparos reais em testes.
+
+### Indicadores financeiros
+
+Painel autorizado: receita mensal recorrente contratada (MRR normalizada conforme periodicidade, sem implantação ou serviços avulsos), receita prevista, recebida, pendente, inadimplência, novos contratos, expansão, redução, cancelamento e renovação. Separar projeção de caixa efetivo; definir MRR, churn de clientes/receita, denominadores e período, não confundir receita contratada com lucro. Não exibir indicadores inventados; valores ausentes ficam indisponíveis. Reconciliar com 5D, respeitar moedas e histórico de vigência.
+
+### Critério de aceite
+
+Simular proposta, aceite, ativação, competências mensais, pagamento parcial/total, atraso, ajuste, aditivo, renovação e cancelamento em ambiente descartável. Executar geração duas vezes e em concorrência, comprovar ausência de cobrança duplicada. Conferir datas de fronteira, mês curto, rateio autorizado, precisão monetária, condições congeladas, conciliação, MRR e exportação. Testar contrato híbrido RH/recrutamento e preservar garantia/reposição do 5D. Negar acesso financeiro fora de escopo. Não efetuar pagamentos ou cobranças reais.
+
+## 7. Etapa 6.10.3 — Operação da consultoria, carteira e SLA
+
+### Objetivo
+
+Dar à RGA visão clara de responsabilidade, capacidade, entregas, horas e qualidade de serviço, transformando a assinatura em operação efetivamente acompanhada.
+
+Carteira por consultor titular e substituto, com vigência e permissões, empresa, módulos contratados, etapa de implantação, calendário de reuniões, responsáveis cliente/RGA e pendências. Transferência de carteira revoga escopos anteriores e mantém histórico; não compartilhar automaticamente dados confidenciais com todo consultor.
+
+Agenda operacional configurável por contrato: fechamento de benefícios, planejamento de férias, publicação de documentos, atendimento, comunicação, pesquisa de clima, avaliações, PDIs, treinamentos e reuniões de indicadores. Reutilizar Central de Tarefas e eventos dos módulos anteriores, sem criar agenda paralela ou duplicar tarefas. Cada obrigação recorrente tem responsável, competência, prazo, condição de conclusão, referência de origem e evidência. Geração idempotente; mudanças de calendário preservam tarefas concluídas e tratam pendências futuras.
+
+SLA por categoria/prioridade e serviço: prazo de primeira resposta e de resolução, calendário de atendimento, horário útil quando pactuado, feriados configuráveis, pausas justificadas, reabertura e escalonamento. Usar chamados do 6.6 e registros reais de eventos; não confundir resposta automática com resolução humana. Prazos sem acordo ficam não definidos, não violados. Alertas de vencimento com deduplicação, sem conteúdo sensível. Definir cálculo e testar horários, pausas e mudança de prioridade.
+
+Registro de serviço: atividade, origem, empresa, responsável, data, duração ou unidade, descrição mínima, evidência autorizada, estado e aprovação. Separar horas previstas, apontadas, validadas, consumidas, não faturáveis e adicionais autorizados. Correções e estornos em ledger auditável; não duplicar consumo de tarefa e chamado referentes ao mesmo serviço. Apontamento manual com conferência, nunca vigilância de tela ou inferência de produtividade. Excedentes geram alerta e proposta de adicional, não cobrança unilateral nem bloqueio de direitos.
+
+Painel de capacidade: carteira por consultor, demandas vencidas, SLA, serviços entregues, horas contratadas/consumidas, próximos marcos e capacidade disponível quando definida. Separar carga planejada de realizada; sem ranking compulsório. Relatório mensal versionado por empresa: escopo contratado, entregas comprovadas, serviços realizados, pendências e responsáveis, SLA, consumo, indicadores autorizados de 6.9, recomendações e plano de ação. Cliente pode consultar versão publicada e manifestar divergência; correções preservam histórico. Dados internos de custo/margem e informações de outros clientes ficam fora do relatório.
+
+### Critério de aceite
+
+Simular carteira com duas empresas e dois consultores, substituição temporária, agenda mensal e geração repetida de tarefas. Executar chamado com SLA, pausa e reabertura; apontar, aprovar e corrigir horas, validar consumo e excedente. Produzir relatório mensal a partir de dados sintéticos reais do fluxo, reconciliar tarefas/horas/indicadores e testar publicação, revisão e exportação. Negar acesso cruzado, alteração indevida de SLA e cobrança automática. Testar desktop e celular.
+
+## 8. Etapa 6.10.4 — Ciclo de vida do cliente e homologação integral
+
+### Objetivo
+
+Fechar a jornada completa da empresa cliente, da contratação ao encerramento, com experiência consistente nos três portais e capacidade de operação sustentável.
+
+### Onboarding, acompanhamento e expansão
+
+Checklist de implantação configurável por plano: contrato vigente, responsável RGA, administrador cliente, escopo, configuração, importação com prévia, estrutura funcional, convites, módulos habilitados, documentos e políticas, treinamento de gestores e colaboradores, validação de acessos e aceite inicial. Reutilizar 6.1–6.9; não convidar pessoas antes de revisão e autorização. Piloto usa dados fictícios ou dados autorizados com finalidade definida. Registrar pendências, responsáveis, evidências e data de aceite; status de implantação separado do financeiro.
+
+Acompanhar adoção por indicadores agregados necessários: módulos habilitados e efetivamente utilizados, entregas, solicitações, pendências, participação autorizada e satisfação do cliente quando coletada. Não monitorar comportamento individual desnecessário. Reunião de revisão com ações e oportunidades de ampliação de escopo. Renovação com antecedência configurável, proposta, confirmação, histórico e tarefas; sem renovar automaticamente quando condições não autorizam. Upgrade/downgrade tem prévia de permissões, capacidade, vigência e valores. Redução de módulos preserva registros históricos e acesso exigível.
+
+### Encerramento e portabilidade
+
+Fluxo de solicitação de encerramento com confirmação, responsável, data efetiva, condições contratuais, pendências, exportação, transição e revogação. Não dificultar solicitação ou reter dados como instrumento de cobrança. Diferenciar fim de RH recorrente de ATS/recrutamento ainda contratado, mantendo permissões legítimas separadas.
+
+Exportação autorizada por empresa e finalidade em formatos interoperáveis suportados (por exemplo CSV/JSON para registros e arquivos originais quando aplicável), com manifesto de categorias, período, versão, quantidade, checksums de arquivos e limitações. Proteger informações de terceiros, feedback restrito e pesquisas anônimas; não exportar dados de outra empresa, segredos, hashes de credenciais ou informações internas da RGA não pertinentes. Não entregar dados pessoais a solicitante sem autoridade. Arquivos privados, acesso temporário e revogável, logs de geração/download sem PII desnecessária. Validar integridade e testar recuperação do pacote em ambiente descartável.
+
+Revogar memberships e convites do produto encerrado, links, sessões pertinentes, jobs, caches e notificações futuras. Preservar acessos exigíveis a documentos por canal autorizado e seguro. Definir retenção por categoria e finalidade com responsável, obrigações legais e legal hold. Eliminação após validação e prazo aplicável, incluindo política de backups; não prometer remoção imediata de cópias imutáveis. Sem apagar dados reais, executar offboarding real ou mudar infraestrutura durante testes.
+
+### Homologação ponta a ponta
+
+Simular jornada completa com dados fictícios, duas empresas no mesmo tenant e outra organização: proposta e contrato → habilitação do plano → cadastro/estrutura funcional → conversão autorizada ATS → benefícios → férias → holerite/documentos → cultura/comunicados/atendimento → clima → avaliação/PDI → capacitação/People Analytics → relatório de consultoria → mensalidade/conciliação → renovação/aditivo → exportação e encerramento. Exercitar portais RGA, empresa, gestor e colaborador; desktop e celular.
+
+Conferir cada uma das 40 etapas do plano diretor com evidências rastreáveis; reexecutar regressão 5F e fluxos de garantia/reposição, recrutamento, autenticação, permissões, arquivos, tarefas e cobrança. Verificar acessibilidade, navegação, erros, estados vazios, ausência de botões mortos, desempenho com volume sintético, backup/restore e rollback de aplicação/migrações. Reconciliar dados e indicadores com fontes de verdade; nenhum resultado fictício apresentado como real. Não avançar produção se houver falha crítica de isolamento, integridade, cobrança, privacidade ou fluxo contratado.
+
+### Critério de aceite
+
+Jornada completa demonstrada em homologação autorizada com evidência de cada fluxo e versão publicada. Testar encerramento de RH preservando ATS independente, exportação íntegra, revogação de acessos/jobs e política de retenção. Validar upgrade/downgrade, renovação, reativação quando autorizada e recuperação de falhas. Registrar lacunas reais e classificar etapa como planejada, parcial, implementada sem validação ou validada conforme critérios do plano; não declarar 40/40 por mero build aprovado.
+
+## 9. Interfaces e administração do negócio
+
+Administração RGA: Gestão de RH > Planos e assinaturas, carteira, implantação, serviços, consumo, SLA, renovações e relatórios; Comercial/Financeiro existentes para propostas, contratos, recebíveis e cobrança. Visão executiva RGA com MRR, receita realizada, contratos ativos, expansão/redução, renovações, capacidade, entregas e pendências, respeitando papéis.
+
+Portal empresa: Meu plano, escopo e vigência, serviços e utilização, contratos/documentos comerciais autorizados, relatórios publicados, solicitações de alteração e encerramento. Financeiro cliente apenas a usuários autorizados. Gestor e colaborador acessam funcionalidades contratadas pertinentes; nenhuma tela de cobrança para colaborador comum.
+
+CRUD e filtros reais, pesquisa, paginação, estados de carregamento/vazio/erro, confirmação do backend e ações claras. Recurso indisponível informa motivo sem expor dados restritos; não criar upsell intrusivo nem botão sem ação. Configuração comercial permanece editável, com histórico. Preservar identidade visual e acessibilidade.
+
+## 10. LGPD, segurança e sustentabilidade operacional
+
+Documentar finalidades, responsabilidades RGA/cliente, bases legais aplicáveis, retenção, acesso, correção, portabilidade, incidentes e revogação. Separar dados financeiros/comerciais de dados funcionais e confidenciais. Aplicar minimização, privilégio mínimo, auditoria, integridade de documentos e isolamento por organização e empresa. Nenhuma decisão de emprego automatizada; nenhum envio de dados funcionais para IA externa por padrão.
+
+Revisar condições comerciais, reajuste, cancelamento, cobrança, fiscal e tratamento de dados com responsáveis antes da oferta real; não apresentar texto de software como parecer jurídico ou fiscal. Nenhuma integração externa é considerada ativa sem validação. Definir runbook para falhas de geração de competências, jobs, e-mail, arquivos, conciliação, suspensão, exportação e restauração. Alertas com destinatários autorizados, sem PII em logs.
+
+Não prometer receita recorrente, redução de turnover ou economia sem evidência. Medir adoção, custo de atendimento, entregas, capacidade e retenção de clientes com metodologia transparente. A gestão deve gerar valor e possibilidade de saída organizada.
+
+## 11. Testes, integração e encerramento do Módulo 6
+
+PostgreSQL descartável e fixtures sintéticas. Testar duas empresas no mesmo tenant e outra organização, perfis RGA comercial/financeiro/consultoria/administração, empresa, gestor, colaborador e ATS. Cobrir catálogo/versionamento, entitlements, limites, aceite, contratos, aditivos, vigência, competências idempotentes, valores decimais, conciliação, MRR, carteira, SLA, consumo, relatório, onboarding, renovação, exportação, encerramento, concorrência, IDOR, cache, jobs, notificações e revogação. Regressão 5D/5F e módulos 6.1–6.9. Nenhuma cobrança, convite, e-mail ou dado real nos testes.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, avaliar backup/restore e plano de rollback antes da homologação. Não testar contra Neon real nem alterar IAM, DNS, segredos, infraestrutura ou executar deploy sem autorização. Coordenar schema, autenticação, navegação, comercial, financeiro, permissões, documentos, tarefas e eventos com agentes paralelos. Não apagar dados nem sobrescrever trabalho concorrente.
+
+Quatro etapas/commits rastreáveis:
+6.10.1 Catálogo comercial e direitos de uso;
+6.10.2 Assinaturas e financeiro recorrente;
+6.10.3 Operação da consultoria;
+6.10.4 Ciclo de vida e aceite integral.
+
+Criar docs/rga-modulo-6-10-arquitetura.md e docs/rga-modulo-6-10-aceite.md com modelos, integrações 5D, matriz de permissões/entitlements, fórmulas, estados, faturamento, SLA, consumo, portabilidade, migrações, testes, evidências, riscos e bloqueios. Criar docs/rga-modulo-6-homologacao-integral.md com matriz das 40 etapas, estado real, evidência, versão, responsável, regressões e decisão de aceite. Atualizar plano diretor e matriz de aceite sem remover os dez prompts. PR para homolog após integração coordenada e testes; não marcar etapas homologadas sem revisão publicada e aceite correspondente. Não iniciar produção nem cobrança de clientes sem autorização e aprovação RGA.
+
+Resultado esperado: um produto integrado de RH com planos configuráveis, contratos versionados, mensalidades conciliáveis, consultoria organizada, indicadores verificáveis, entrega mensal de valor e ciclo completo de relacionamento com o cliente. A operação deve ser sustentável, segura e interoperável, sem duplicar o ATS/financeiro ou criar dependência artificial.
+
+Iniciar após conferir dependências, avançar pelas quatro etapas na ordem e concluir com auditoria integral. Registrar bloqueios reais; a conclusão do planejamento não equivale à conclusão do desenvolvimento ou ao aceite operacional.
+```
