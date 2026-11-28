@@ -1254,3 +1254,164 @@ Resultado esperado: a RGA oferece uma rotina mensal segura de publicação de ho
 
 Iniciar após conferir as dependências; executar as quatro etapas sequencialmente, registrar bloqueios reais e nunca liberar documentos reais sem isolamento, conferência de destinatários e controles de segurança verificados.
 ```
+
+### Prompt 6.6 — Cultura, comunicação e atendimento de RH
+
+Prompt oficial para execução após as fundações 6.1–6.5. Marco funcional inicial do RH Digital, condicionado à homologação e ao aceite.
+
+```text
+# MISSÃO CODEX — Módulo 6.6 | Cultura, comunicação interna e atendimento de RH
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-6-cultura-comunicacao-atendimento
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md, prompts 6.1–6.5, documentos de arquitetura e aceite efetivamente entregues, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md e prisma/schema.prisma. Conferir PRs e branches concorrentes.
+
+Pré-requisitos: portais, permissões e escopo por empresa do 6.1; quadro funcional, vínculo e hierarquia do 6.2; arquitetura documental privada do 6.5 para biblioteca e anexos. Integrar solicitações e pendências de benefícios, férias e documentos dos módulos 6.3–6.5 quando existirem. Reutilizar tarefas, eventos, notificações e serviços comerciais do módulo 5 conforme autorização. Não duplicar cadastro, autenticação, armazenamento, motor de tarefas ou atendimento já criado. Se uma dependência estiver ausente, documentar e coordenar sua entrega; não publicar recurso inoperante nem usar dados reais em testes.
+
+## 2. Objetivo estratégico e limites
+
+Transformar o portal RGA no canal cotidiano de relacionamento entre colaborador, empresa cliente e consultoria. A empresa mantém sua identidade e políticas institucionais; os colaboradores encontram documentos e orientações atualizados, recebem comunicados e solicitam atendimento; a RGA administra a carteira de clientes, responsabilidades, pendências e prazos.
+
+Este módulo conclui o escopo funcional inicial do RGA RH Digital (6.1–6.6). Não antecipar clima, desempenho, treinamento ou assinatura automatizada (6.7–6.10). Não confundir disponibilidade de software com prestação de serviço ilimitada; horários, categorias, responsáveis e prazos de atendimento devem ser configuráveis conforme contrato. Fidelização por utilidade e qualidade, preservando exportação e encerramento contratual.
+
+## 3. Referências e arquitetura
+
+Estudar:
+- https://github.com/horilla/horilla-hr — base/announcement.py, base/cbv/announcement_cbv.py, horilla_api/api_methods/base/announcements.py, documentos e interface de colaborador; verificar caminhos e recursos na revisão fixada.
+- https://github.com/glpi-project/glpi — referência de central de atendimento, categorias, atribuição, fila, histórico, SLA, escalonamento, autorizações e entidades. Auditar código e licença dos componentes antes de reutilizar; não presumir compatibilidade ou existência de recurso na edição aberta.
+- Código RGA — ClientCompany, HrCompanySettings/HrMembership e HrEmployee ou equivalentes reais, armazenamento 6.5, Task, Event, Resend, políticas de acesso e configuração comercial.
+
+Registrar commits, arquivos efetivamente lidos, licenças, atribuições e decisões. Horilla e GLPI são referências, não dependências obrigatórias. Não instalar Django, PHP, GLPI ou servidor separado. Preservar Next.js, React, TypeScript, Prisma, Neon PostgreSQL, Cloud Run/Cloud Build, R2 privado, Resend e autenticação existente. UI pt-BR, mobile-first, sem dependências pesadas desnecessárias.
+
+## 4. Domínio e segurança transversal
+
+Auditar schema existente e propor modelos equivalentes a HrCompanyCulture/HrCultureVersion, HrPolicy/HrPolicyVersion, HrAudience, HrPublication/HrReadReceipt, HrAnnouncement, HrCalendarEvent, HrServiceCategory, HrServiceRequest, HrServiceMessage, HrServiceAssignment, HrServiceStatusEvent e HrServiceSlaPolicy. Ajustar nomes conforme o código real. Reutilizar versões/arquivos de 6.5 e Task/Event sem criar sistemas duplicados. Não utilizar Contact ou Opportunity do ATS como titular de chamado funcional.
+
+Integridade referencial e escopo por Organization + ClientCompany + vínculo/membership ativo + permissão específica + público-alvo/titularidade. Usuário do cliente não acessa ATS interno. Consultor RGA apenas carteira atribuída e categoria autorizada; gestor apenas equipe e assuntos de sua competência; DP somente dados necessários; colaborador apenas conteúdo destinado a ele e seus próprios chamados. Administrador de empresa não recebe acesso indiscriminado a reclamações confidenciais ou informações de saúde. Definir regras de acesso a cada categoria, negar por padrão, impedir escalada de perfil e associações cruzadas. Aplicar às páginas, ações, APIs, anexos, buscas, notificações, exports, caches, jobs e métricas. Verificar revogação e mudanças de vínculo em cada acesso, mesmo quando a pessoa recebeu aviso anterior.
+
+Separar conteúdo visível ao solicitante, nota interna restrita, evidência documental e metadados de auditoria. Logs sem PII, textos de denúncias, dados de saúde, salário ou tokens. Não enviar conteúdo de documentos, mensagens ou chamados a provedores de IA por padrão. Não usar IA para decidir prioridade de denúncias, sanções, desempenho ou direitos do empregado. Sanitizar conteúdo rico, prevenir XSS e links perigosos, usar upload privado e controles de segurança do 6.5. Não armazenar anexos em links públicos. Aplicar retenção, exportação, legal hold e eliminação conforme finalidade e política validada.
+
+## 5. Etapa 6.6.1 — Identidade organizacional
+
+### Objetivo
+
+Disponibilizar área Nossa empresa em cada portal, gerenciável pelo cliente autorizado e pela RGA, com identidade própria e conteúdo institucional.
+
+Implementar:
+- Missão, visão e valores, história, apresentação da empresa e propósito.
+- Identidade visual: nome de exibição, logo e cores dentro das configurações seguras existentes; preservar identidade RGA onde pertinente e acessibilidade/contraste.
+- Estrutura organizacional e organograma, reutilizando dados e permissões de 6.2; sem segunda hierarquia, sem salários ou informações privadas.
+- Canais oficiais de RH, DP, contatos úteis e horários de atendimento por empresa, sem expor números pessoais não autorizados.
+- Editor simples, prévia, rascunho, publicação, histórico de versões, autoria e data de vigência; permitir correção sem apagar conteúdo histórico.
+- Portal do colaborador com apresentação publicada e conteúdo autorizado, sem telas genéricas vazias.
+
+Separar configurações institucionais da administração de acesso e contrato. Não permitir que cliente altere identidade de outra empresa nem remova identificação necessária do serviço. Permitir à RGA ajudar na elaboração de conteúdo, mas exigir publicação por responsável autorizado; não inventar missão ou política como se aprovada pela empresa.
+
+### Critério de aceite
+
+Em duas empresas fictícias no mesmo tenant, criar missões, valores, logos e contatos distintos, pré-visualizar, publicar e revisar conteúdo. Colaborador visualiza somente sua empresa; gestor não acessa organograma ou dados fora do escopo. Rascunhos não aparecem no portal. Testar mobile, acessibilidade e acesso cruzado por ID/API.
+
+## 6. Etapa 6.6.2 — Biblioteca corporativa
+
+### Objetivo
+
+Centralizar políticas e documentos institucionais, garantindo que cada colaborador encontre a versão vigente e que a empresa acompanhe confirmações de leitura.
+
+Categorias sugeridas configuráveis: manual do colaborador, código de ética, regulamento interno, políticas de benefícios, segurança da informação, procedimentos, orientações de integração, normas e outros documentos aprovados. Utilizar armazenamento privado, validação de arquivos, quarentena e versionamento do 6.5; não duplicar objetos nem reaproveitar autorização individual como autorização coletiva. Documentos pessoais, holerites, atestados e contratos individuais não podem ser publicados em biblioteca geral.
+
+Definir título, categoria, resumo, versão, arquivo ou conteúdo, público-alvo, responsável, início/fim de vigência, data de publicação, necessidade de ciência, prazo de leitura quando aplicável e estado. Permitir rascunho, revisão, publicação, substituição, arquivamento e revogação; preservar versão anteriormente vigente. Definir claramente audiência (empresa, unidade, departamento, cargo ou grupo autorizado), verificar elegibilidade em cada acesso e registrar snapshot de destinatários quando necessário para controle de ciência. Novos empregados, transferências e desligamentos devem seguir política explícita, sem redefinir silenciosamente histórico ou acesso.
+
+Portal do colaborador: biblioteca pesquisável por título/categoria, versão vigente, data, download privado e confirmação de leitura explícita quando exigida. Registrar ciência por usuário/vínculo e versão, data/hora e autoria autenticada, idempotente. Distinguir publicado, aviso enviado, visualizado e ciência expressa. Ciência não significa compreensão comprovada, concordância contratual ou assinatura eletrônica certificada. Nova versão pode exigir nova ciência, conforme política. Não punir automaticamente colaborador por ausência de leitura; oferecer lembrete e acompanhamento humano.
+
+Painel RH/RGA: públicos elegíveis, confirmações, pendências, prazos e histórico; métricas com denominador verificável. Exportação mínima e autorizada da ciência, sem anexar documentos individuais. Reutilizar fluxos de admissão 5E e onboarding 6.2 para indicar manuais de integração, sem duplicar registros.
+
+### Critério de aceite
+
+Publicar manual geral e política de departamento em empresas fictícias; revisar versão, testar ciência e lembrete simulado, incluir novo empregado e transferir outro. Confirmar que colaboradores fora do público não acessam mesmo por URL e que revogação impede novos downloads. Conferir histórico e denominadores; tentativa de compartilhar holerite na biblioteca deve ser negada.
+
+## 7. Etapa 6.6.3 — Comunicação interna
+
+### Objetivo
+
+Criar mural de comunicados e calendário corporativo com segmentação, programação e acompanhamento de entrega.
+
+Implementar comunicados, avisos, campanhas internas, orientações e eventos com título, conteúdo sanitizado, categoria, prioridade informativa, autor, empresa, público-alvo, início/fim de publicação, anexos autorizados, opção de destaque e ciência quando necessária. Estados: rascunho, programado, publicado, encerrado/revogado. Publicação e programação somente por perfil autorizado. Datas civis e horários no fuso da empresa (America/Sao_Paulo como padrão), testar virada de dia e reprocessamento.
+
+Segmentar por empresa, unidade, departamento, cargo ou lista de colaboradores autorizados. Prévia e contagem de destinatários antes de publicar; nunca inferir e-mails ou incluir pessoas de outra empresa. Definir comportamento para mudança de lotação, novo colaborador, suspensão de conta e retirada do público. Notificações não ampliam autorização. Publicações importantes podem exigir confirmação explícita, sem tratar entrega de e-mail como leitura.
+
+Portal colaborador: mural com comunicados vigentes, calendário, avisos recentes, histórico autorizado e indicação de não lido. Calendário corporativo pode integrar datas institucionais, treinamentos quando 6.9 existir e indisponibilidades coletivas mínimas permitidas pelo 6.4. Não expor detalhes de afastamentos ou dados privados. Aniversários e informações pessoais somente se finalidade, transparência e política autorizarem; não divulgar idade ou data de nascimento completa por padrão.
+
+Reutilizar Resend, tarefas, eventos e jobs existentes. Priorizar notificação interna; e-mail/WhatsApp opcionais, destinatário verificado e política da empresa. Sem anexos sensíveis, links privados permanentes ou lista de destinatários exposta. WhatsApp manual ou provedor autorizado existente; não afirmar integração automática não configurada. Dedupe por publicação/versão/destinatário/canal, retries controlados, falhas visíveis e estados distintos de tentativa, envio aceito e entrega quando comprovada. Respeitar preferências de comunicação e finalidade; não transformar avisos funcionais em marketing.
+
+### Critério de aceite
+
+Criar comunicado geral, aviso segmentado, publicação programada e evento corporativo em empresas fictícias. Conferir público, publicação no horário, leitura, encerramento, revogação e repetição do job sem duplicidade. Testar mudança de lotação, conta desativada, ausência de configuração Resend, tentativa de XSS, anexo inválido e acesso cruzado. Desktop e celular. Nenhuma mensagem real em testes.
+
+## 8. Etapa 6.6.4 — Central de atendimento de RH
+
+### Objetivo
+
+Entregar a fila operacional que permite à RGA prestar RH terceirizado continuamente, com responsabilidade, prazos, histórico e indicadores úteis para reuniões mensais com clientes.
+
+### Categorias e abertura
+
+Configurar categorias por empresa e contrato: dúvidas de benefícios, férias, holerites, documentos, alterações cadastrais, orientações administrativas e outros assuntos autorizados. Definir descrição, campos mínimos, responsável/fila, prioridade padrão, horário de serviço, prazo de primeira resposta e resolução, permissões e canal de encaminhamento. Reutilizar solicitações simples dos módulos 6.3–6.5, preservando origem, autoria e links seguros, evitando duplicação de chamados.
+
+Colaborador abre chamado pelo portal, escolhe categoria, descreve necessidade, adiciona anexo privado quando indispensável, recebe protocolo, acompanha situação, troca mensagens e confirma resolução ou solicita reabertura. Não exigir exposição de diagnóstico, salário ou documento pessoal no texto livre. RH pode abrir em nome do colaborador com autoria e justificativa explícitas. Protocolo por empresa, sem servir como credencial de acesso. Se a categoria exigir canal externo especializado, orientar claramente e registrar somente encaminhamento permitido.
+
+Assuntos confidenciais (assédio, discriminação, conflitos graves, saúde, denúncias) exigem fila e perfis estritamente autorizados, sem visibilidade automática para gestor ou pessoa mencionada. Não apresentar chamado comum como canal de denúncia anônimo ou protegido se essas garantias não estiverem implementadas e verificadas; informar canais oficiais aplicáveis. Não criar promessa de anonimato falsa. Não tratar emergência como chamado rotineiro nem prometer atendimento 24h sem contrato.
+
+### Triagem e atendimento
+
+Estados sugeridos: aberto, em triagem, atribuído, em atendimento, aguardando colaborador, aguardando terceiro/DP, resolvido, encerrado, cancelado, reaberto. Definir transições, autoridade, histórico e motivo. Responsável RGA/cliente/DP conforme categoria e empresa; encaminhamento somente a perfil autorizado, com mínimo de dados. Permitir atribuição, reatribuição, prioridade manual justificada, resposta pública ao solicitante, nota interna restrita, anexos e referências às operações de origem. Não mostrar notas internas ao colaborador nem enviar dados a pessoas não autorizadas. Atualizar estado e evento auditável atomicamente; tratar concorrência, mensagens duplicadas e reabertura.
+
+Ações que mudam salário, benefício, férias ou documento devem ocorrer nos serviços de domínio correspondentes, mediante autorização e aprovação; resolver chamado não executa mudança funcional silenciosa. Linkar operação e resultado, sem criar segunda fonte de verdade. Não permitir exclusão de histórico por conveniência; correção e retenção conforme política.
+
+### SLA e operação da consultoria
+
+Configurar por empresa, categoria e contrato: horário de atendimento, fuso, dias úteis/calendário, primeira resposta, resolução, regras de pausa, escalonamento e responsável substituto. Prazos operacionais são metas do serviço, não prazos legais automaticamente calculados. Registrar versão da política aplicada ao chamado. Diferenciar tempo total, tempo útil, pausas autorizadas e vencimento. Testar abertura fora do horário, feriados, retomada, reabertura, alteração de prioridade e concorrência. Não pausar SLA automaticamente para melhorar indicador; registrar motivo e autorização. Se não houver SLA contratado/configurado, exibir sem meta definida, sem inventar prazo.
+
+Painel RGA com carteira atribuída, fila por empresa/categoria/responsável, prioridade, atrasos, primeira resposta, pendências e encaminhamentos ao DP. Usar Central de Tarefas para atividades de atendimento quando necessário, preservando autorização e vínculo idempotente. Lembretes e escalonamentos por jobs existentes, sem notificações duplicadas ou detalhes confidenciais. Não criar contas a receber por chamado nem cobrança automática; preparar medição de uso e horas para 6.10, distinguindo tempo registrado, tempo útil do SLA e horas faturáveis.
+
+Relatório mensal por empresa: chamados abertos/resolvidos/pendentes, tempo de resposta e resolução com definição de métricas, categorias, cumprimento de metas, ações executadas, pendências e recomendações de acompanhamento. Dados agregados e acesso por finalidade; evitar reidentificação de temas confidenciais por grupos pequenos. Permitir exportação autorizada com dados mínimos. Não usar chamados individuais como ranking disciplinar ou avaliação automática de desempenho. Pesquisa opcional de satisfação pós-atendimento simples, sem substituir o motor de clima do 6.7.
+
+### Critério de aceite
+
+Executar jornada fictícia de chamado de holerite ou benefício: abertura pelo colaborador em celular, atribuição ao consultor RGA, encaminhamento autorizado ao DP, resposta, resolução, ciência do solicitante e reabertura. Conferir histórico, SLA em dias úteis, pausas, escalonamento simulado, relatório mensal e integração com tarefa/domínio original. Testar notas internas, assunto confidencial, tentativa de acesso por gestor mencionado, outro colaborador, empresa diferente e perfil comercial. Reprocessamento não duplica mensagens, tarefas, avisos ou protocolo. Nenhum botão morto.
+
+## 9. Interface e aceite do primeiro produto comercial
+
+Administração RGA: Gestão de RH > Cultura e comunicação / Atendimento, carteira e fila central, filtros por empresa, consultor, categoria, estado, período e prazo. Portal empresa: Nossa empresa, Biblioteca, Comunicados, Calendário e Atendimento RH conforme permissões. Portal colaborador: Nossa empresa, Manuais e políticas, Comunicados e Fale com RH. Exibir somente módulos efetivamente habilitados. Estados vazios com orientação e ação autorizada; sem indicadores fictícios. Mobile-first, acessibilidade e feedback de sucesso confirmado pelo backend.
+
+Após 6.6, avaliar readiness do RH Digital: habilitação da empresa, colaboradores, benefícios, férias, holerites, biblioteca, comunicação e atendimento. Executar jornada com duas empresas fictícias e verificar capacidade operacional da RGA, exportação, contrato e responsabilidades. Não declarar produto comercial pronto apenas porque 6.6 compila; módulos 6.1–6.5, segurança documental, aceites de uso real, configuração de e-mail/armazenamento, processos DP e suporte precisam estar efetivamente validados. Comercialização inicial pode utilizar contratos do 5D; gestão automatizada de planos fica no 6.10. Não ativar cliente real sem autorização.
+
+## 10. Testes, segurança e entrega
+
+PostgreSQL descartável, arquivos inofensivos e armazenamento isolado, duas empresas no mesmo tenant e segunda organização. Testar perfis RGA, cliente, gestor, DP, colaborador e usuário ATS sem permissão RH. Testar cultura/versionamento, biblioteca, público-alvo, ciência, publicação programada, segmentação, deduplicação, transferência/desligamento, sanitização, anexos, solicitações, notas privadas, confidencialidade, atribuição, SLA, concorrência, reabertura, exportação e relatório. IDOR, escalada de privilégio, alteração de IDs, cache cruzado, download, APIs, jobs e notificações. Regressão dos módulos 5 e 6.1–6.5. Desktop e celular. Não usar dados pessoais ou mensagens reais; não expor PII nas evidências.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, avaliar backup/restore antes de homologação; nunca testar contra Neon real. Não alterar IAM, DNS, segredos, R2 público ou produção sem aprovação. Coordenar schema, auth, navegação, arquivos, tarefas, jobs, eventos e Resend com agentes paralelos.
+
+Quatro etapas/commits rastreáveis:
+6.6.1 Identidade organizacional;
+6.6.2 Biblioteca corporativa;
+6.6.3 Comunicação interna;
+6.6.4 Central de atendimento.
+
+Criar docs/rga-modulo-6-6-arquitetura.md e docs/rga-modulo-6-6-aceite.md com modelos, matriz de permissões, fluxos, público-alvo, políticas de ciência, regras de atendimento e SLA, métricas, integrações, migrações, licenças, resultados de testes, evidências e bloqueios. Registrar readiness do RH Digital e pendências para piloto real. Atualizar plano diretor e matriz de aceite preservando prompts e 40 etapas. PR para homolog após integração coordenada e testes. Não marcar aceite operacional sem evidência da revisão publicada e aprovação correspondente.
+
+Resultado esperado: cada empresa dispõe de espaço institucional próprio e biblioteca atualizada, colaboradores recebem comunicados e encontram atendimento, a RGA administra solicitações e prazos e produz relatório mensal de serviços. O portal torna-se ferramenta cotidiana de RH, criando utilidade recorrente e base comercial para expansão futura.
+
+Iniciar após conferir dependências; executar as quatro etapas sequencialmente. Registrar bloqueios reais sem atalhos de segurança, promessas de serviço não contratado ou funcionalidades inoperantes.
+```
