@@ -788,3 +788,141 @@ Resultado esperado: cadastro funcional completo, hierarquia e organograma, hist�
 
 Iniciar somente após conferir o 6.1. Avançar sequencialmente pelas quatro etapas e registrar qualquer bloqueio real sem mascarar funcionalidade incompleta.
 ```
+
+### Prompt 6.3 — Gestão de benefícios
+
+Prompt oficial para execução após as fundações 6.1 e 6.2, preservando o módulo 5.
+
+```text
+# MISSÃO CODEX — Módulo 6.3 | Gestão de benefícios RGA
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-3-beneficios
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md, prompts 6.1 e 6.2, documentos de arquitetura e aceite efetivamente entregues nesses módulos, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md e prisma/schema.prisma. Conferir branches e PRs em andamento.
+
+Pré-requisitos: portais e autorização por empresa/titularidade do 6.1; cadastro funcional e vínculo vigente, lotação e histórico do 6.2. Se dependências ainda não estiverem integradas, coordenar a integração; não criar cadastros paralelos nem simular dados reais. Manter recrutamento e comercial do módulo 5 operacionais.
+
+## 2. Objetivo estratégico e escopo
+
+Transformar a gestão de benefícios em uma rotina mensal que conecte a RGA, as empresas clientes, seus colaboradores e a contabilidade/DP. A empresa deverá administrar benefícios concedidos, elegibilidade, inclusão/exclusão, vigências, valores, participação do empregado, dependentes quando necessários, alterações e fechamento mensal. O colaborador consulta seus benefícios; RH e DP conferem e exportam dados da competência; a RGA acompanha pendências e presta serviço recorrente.
+
+O módulo é administrativo e de conferência, não um motor de folha, eSocial, tributação, concessão automática de crédito ou compra de benefícios. Não prometer integrações automáticas com operadoras, cartões, bancos ou sistemas contábeis que não tenham sido contratadas e autorizadas. Não realizar descontos efetivos, transferências ou pagamentos. Valores calculados aqui são referências de gestão e exportação, sujeitos à validação do DP.
+
+## 3. Referência técnica e arquitetura
+
+Principal referência: https://github.com/frappe/hrms — estudar hrms/payroll/doctype/employee_benefit_application, employee_benefit_claim, employee_benefit_detail e testes correspondentes, além de modelos de concessão/folha estritamente necessários para compreender regras e vigência. Verificar os caminhos na revisão escolhida, registrar commits, arquivos lidos, licenças e decisões. Não importar regras fiscais ou trabalhistas estrangeiras como brasileiras; não instalar Frappe/ERPNext integralmente.
+
+Preservar Next.js, React, TypeScript, Prisma, Neon PostgreSQL, Cloud Run, Cloud Build, R2 privado, Resend, portais e autenticação 6.1. Reaproveitar cadastro funcional e vínculo 6.2. Código TypeScript determinístico para cálculo monetário, sem IA. UI pt-BR, responsiva e alinhada ao produto. Respeitar licenças e atribuições de código efetivamente reutilizado.
+
+## 4. Modelo de domínio, autorização e dinheiro
+
+Auditar os modelos existentes antes de criar entidades. Propor estruturas equivalentes a HrBenefitCatalog/HrBenefitPolicyVersion (catálogo e política versionada), HrBenefitEnrollment (concessão por vínculo funcional), HrBenefitDependent (dependente quando indispensável), HrBenefitChange (alteração com vigência), HrBenefitMonthlyRun/HrBenefitMonthlyLine (competência e linhas), HrBenefitExport (registro de exportação). Nomes e normalização ajustáveis à arquitetura real. Não duplicar Organization, ClientCompany, User, Contact, HrEmployee, vínculo funcional, departamento, tarefa, evento ou comercial/financeiro.
+
+Todas as entidades e relações devem preservar orgId, clientCompanyId e titularidade por vínculo, impedindo referências cruzadas também por integridade no banco. Índices por empresa, competência, vínculo, vigência e situação. Valores monetários em centavos inteiros ou Decimal com escala definida, moeda BRL, regra explícita de arredondamento e testes. Nunca usar ponto flutuante binário para totais. Competência YYYY-MM no calendário da empresa; representar datas civis sem erro de fuso, com padrão America/Sao_Paulo se não houver configuração. Definir início inclusivo e fim exclusivo para intervalos, converter para exibição corretamente e documentar.
+
+Autorizar cada leitura, mutação, exportação, download, cache e job no servidor: organização, empresa, membership ativo, papel, escopo de gestor e titularidade. Administrador RGA e consultor atribuído conforme 6.1; RH cliente com permissão específica; DP/contabilidade com acesso explícito às informações necessárias ao fechamento; gestor apenas informações mínimas da equipe quando autorizado; colaborador somente seus próprios benefícios e dependentes estritamente necessários. Recrutamento e comercial não recebem acesso automático a dados funcionais ou financeiros. Não expor custos, descontos ou dependentes em listagens genéricas, logs, indicadores inadequados ou notificações.
+
+## 5. Etapa 6.3.1 — Catálogo de benefícios
+
+### Objetivo
+
+Criar catálogo por empresa e políticas configuráveis com histórico de vigência.
+
+Implementar categorias iniciais sugeridas e editáveis: vale-alimentação (VA), vale-refeição (VR), vale-transporte (VT), plano de saúde, odontológico, auxílio educação, seguro de vida e outros personalizados. Não fixar valores, percentuais legais, elegibilidade ou descontos no código. Cada empresa configura seus benefícios conforme contratos, acordos e orientações do DP.
+
+Campos: nome, categoria, descrição para colaborador, fornecedor opcional, referência contratual sem credenciais, vigência, status, unidade de concessão, periodicidade, modelo de cálculo, valor padrão quando aplicável, regras de participação, dependentes permitidos, critérios declarados de elegibilidade, centro de custo opcional, observações internas restritas. Suportar valor fixo, quantidade x valor unitário e valor informado manualmente, com rateio empresa/empregado parametrizável. Percentual sobre base salarial e proporcionalidade somente se a base autorizada e a regra explícita forem verificáveis; caso contrário exigir valor confirmado pelo DP. Coparticipação variável por uso é lançamento informado/conferido, não inferência médica. Não aplicar regras legais genéricas de VT, PAT ou saúde automaticamente.
+
+Criar, editar nova versão, inativar, listar e consultar detalhes. Preservar versões usadas em vínculos e fechamentos; alterações futuras não modificam competências fechadas. Definir unicidade de código por empresa, impedir vigências incompatíveis e exclusão de item em uso. Tela com dados reais e ação inicial útil.
+
+### Critério de aceite
+
+Criar catálogo em duas empresas fictícias com políticas diferentes; cadastrar VA, VT e benefício personalizado, versionar valor com vigência futura, inativar sem perder histórico. Negar acesso cruzado e alteração não autorizada. Comprovar cálculo exato em centavos e que nova política não altera registros anteriores.
+
+## 6. Etapa 6.3.2 — Vinculação individual
+
+### Objetivo
+
+Gerenciar benefícios de cada colaborador e vínculo empregatício, preservando histórico e regras da empresa.
+
+Permitir concessão individual e coletiva com prévia, seleção por empresa, departamento, cargo, unidade ou colaboradores autorizados; validar elegibilidade e vínculo vigente. Campos: benefício e versão da política, vínculo funcional, data de início/fim, situação (programado, ativo, suspenso, encerrado, conforme transições documentadas), quantidade, valor aplicado, parcela empresa, desconto/participação empregado, exceção e motivo quando autorizado. Distinguir valor concedido, custo da empresa, participação do empregado e outros custos previstos no contrato. Não presumir que toda cobrança do fornecedor é desconto do empregado.
+
+Permitir alteração programada, inclusão, exclusão, suspensão e reativação com vigência e histórico. Impedir concessões simultâneas duplicadas da mesma modalidade quando não expressamente permitidas; tratar recontratação e desligamento pelo vínculo correto. Mudança de política, cargo ou salário não altera automaticamente condições passadas. Sugerir revisão quando admissão, desligamento ou mudança funcional ocorrer; aplicar somente regra confirmada e auditada. Não cancelar benefício automaticamente sem política aplicável e validação quando necessária.
+
+Dependentes: coletar somente identificadores e vínculo familiar indispensáveis à gestão do benefício; não coletar diagnósticos, prontuários ou dados desnecessários. Dados de dependentes e saúde têm acesso estrito, sem IA. Permitir inclusão/exclusão com conferência, vigência e situação; não tornar dependente usuário do portal automaticamente.
+
+Preparar fila de pendências para inclusão/exclusão, mudança de valor, divergência e dados ausentes. O colaborador pode consultar a concessão e, se autorizado, solicitar correção ou atualização, sem aprovar a própria alteração. Antes do 6.6, usar fluxo simples de solicitação integrado ao domínio existente, sem criar central de chamados paralela.
+
+### Critério de aceite
+
+Conceder benefícios individuais e em lote a colaboradores fictícios, aplicar exceção autorizada, vincular dependente mínimo e alterar vigência. Testar duplicidade, ineligibilidade, conflito de intervalo, desligamento, recontratação, tentativa de acesso a colega e empresa diferente. Comprovar que o colaborador não consegue alterar valores ou aprovar solicitação própria.
+
+## 7. Etapa 6.3.3 — Controle mensal e integração com DP
+
+### Objetivo
+
+Criar uma rotina mensal completa, conferível, reprocessável e exportável para o departamento pessoal ou escritório contábil.
+
+Implementar painel por competência com colaboradores elegíveis, inclusões, exclusões, alterações, suspensões, pendências, divergências e totais. Gerar prévia com política/vínculo vigentes e lançamentos manuais confirmados. Quando houver vigência parcial, não assumir proporcionalidade: aplicar regra explícita aprovada pela empresa/DP ou registrar pendência para ajuste manual. Considerar recontratação, desligamento, benefícios com períodos distintos, alterações futuras e exceções; não usar automaticamente calendário de férias ainda não implementado em 6.4. Permitir ajuste justificado antes de fechar, revisão por responsável e conferência de totais.
+
+Estados sugeridos: rascunho, em conferência, fechado, reaberto para retificação. Fechamento transacional, com snapshot imutável da versão das regras, vínculo, período e valores necessários; repetir comando não duplica linhas nem gera novo débito. Definir unicidade por empresa e competência (e versões de retificação). Impedir concorrência de fechamento ou atualização inconsistente. Reabertura somente por permissão específica, motivo, trilha auditada e revisão que preserve versão anterior, sem sobrescrever exportações já enviadas ao DP. Diferenciar previsto, confirmado e efetivamente informado à contabilidade; não chamar de pago sem evidência.
+
+Exportação CSV em pt-BR, compatível com leitura contábil; XLSX apenas se houver biblioteca segura já adotada. Campos configuráveis e mínimos: competência, matrícula ou identificador acordado, código do benefício, valor concedido, custo empresa, desconto empregado, vigência, inclusão/exclusão e situação. CPF somente quando indispensável e autorizado. Exportar relatório sintético e detalhado de movimentações, com totais reconciliados. Proteger contra injeção de fórmulas CSV, escopo indevido e downloads públicos. Registrar versão, responsável, data e destinatário/canal quando efetivamente enviado. Não enviar automaticamente por e-mail anexos pessoais; usar acesso autenticado ou processo autorizado, sem disparos reais em testes. Não presumir formato de integração de um software contábil específico.
+
+Conciliação: aceitar valores informados pelo fornecedor/DP por entrada manual ou arquivo estruturado com prévia, sem executar pagamento. Exibir divergências de quantidade e valores, justificar ajustes e registrar resolução. Não criar contas a pagar/receber da consultoria nem duplicar o financeiro 5D; custos de benefícios da empresa cliente são domínio distinto.
+
+### Critério de aceite
+
+Simular duas competências consecutivas em duas empresas fictícias, com admissão, inclusão, alteração de valor, desconto, vigência parcial, desligamento, coparticipação e pendência. Demonstrar prévia sem alteração de registros fechados, conferência, fechamento idempotente, concorrência controlada, exportação com totais exatos, divergência reconciliada e retificação que preserva versão original. Negar exportação e fechamento por perfil não autorizado e por outra empresa.
+
+## 8. Etapa 6.3.4 — Portal e indicadores
+
+### Objetivo
+
+Entregar valor contínuo aos colaboradores, empresas, DP e consultores RGA com consulta e acompanhamento mensal.
+
+Portal da empresa: menu Benefícios com catálogo, colaboradores vinculados, movimentações, fechamento mensal, exportações, pendências e indicadores reais. Filtros por competência, categoria, unidade, departamento, situação e vínculo, sempre respeitando autorização. Exibir custo da empresa, valor concedido, participação empregado, quantidade de beneficiários distintos e evolução mensal. Documentar métrica, denominador, arredondamento, data de referência, fonte e distinção entre valores previstos e fechados. Não somar o mesmo custo duas vezes ou inferir custos ausentes. Não divulgar recortes pessoais ou de saúde indevidos; aplicar agregação e proteção de grupos pequenos quando pertinente.
+
+Portal colaborador: Meus benefícios, valores e condições individuais autorizados, vigência, situação, histórico próprio, orientações e solicitação de correção quando disponível. Visualização mobile-first. Não mostrar custos internos da empresa ou informações de colegas/dependentes de terceiros.
+
+Administração RGA: visão de empresas autorizadas, competências pendentes, prazos operacionais, alterações a conferir e histórico de entrega ao DP. Indicadores de serviço recorrente para consultor, sem misturar dados entre empresas nem duplicar faturamento comercial. Utilizar tarefas, eventos e notificações existentes somente com escopo seguro. Lembretes opcionais configuráveis, idempotentes e sem dados pessoais no corpo. Não adicionar scheduler ou infraestrutura externa sem justificativa.
+
+### Critério de aceite
+
+Realizar uma jornada mensal completa pela interface em desktop e celular: cadastrar benefício, conceder a colaborador, conferir alteração, fechar competência, exportar para DP e consultar o histórico individual. Conferir indicadores contra linhas fechadas, filtros, permissões e visualização individual. Todos os botões disponíveis executam ação real; estado vazio tem orientação e ação autorizada.
+
+## 9. Segurança, LGPD e limites legais
+
+Aplicar minimização, finalidade, responsabilidades RGA/cliente, base legal, retenção e exportação. Não presumir consentimento de recrutamento como autorização de gestão funcional. Não classificar pessoas por condição de saúde, dependentes ou uso de benefícios. Não enviar documentos ou dados de benefícios a IA. Nenhum diagnóstico ou informação médica desnecessária. Restringir dados pessoais, remuneratórios e dependentes, logs sem PII, auditoria de alterações e exportações. R2 privado se arquivos indispensáveis; o módulo 6.5 cuidará da gestão documental abrangente.
+
+Regras brasileiras de benefícios, convenções coletivas, participação do empregado e tratamento em folha devem ser confirmadas com a empresa e DP/contabilidade; verificar legislação vigente e documentação oficial quando necessário. Não declarar conformidade jurídica automática. Não executar cobrança, pagamento ou desconto em folha. Sem alterações de IAM, DNS, segredos, infraestrutura ou produção sem autorização.
+
+## 10. Testes, integração e entrega
+
+Utilizar PostgreSQL descartável e dados fictícios: duas empresas no mesmo tenant e segunda organização, usuários RGA, cliente, DP, gestor e colaborador. Testar CRUD, versionamento, valores exatos (incluindo arredondamento), vigência, elegibilidade, dependentes, concessão em lote, alterações funcionais, duplicidade, concorrência, fechamento, reabertura, conciliação, exportação segura, isolamento e titularidade. Testar IDOR, escalada de privilégio, adulteração de IDs, cache, downloads, filtros e tentativa de acesso ATS por usuário externo. Regressão dos módulos 5, 6.1 e 6.2. Testes de navegação desktop e celular, sem dados reais ou mensagens reais.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, avaliar backup/restore antes de homologação, nunca testar contra Neon real. Coordenar arquivos compartilhados com agentes em andamento; não sobrescrever entregas paralelas. Não implementar antecipadamente férias, folha, holerites, central de atendimento completa ou assinaturas. Preparar interfaces estáveis para 6.4, 6.5, 6.6, 6.9 e 6.10.
+
+Quatro etapas/commits rastreáveis:
+6.3.1 Catálogo de benefícios;
+6.3.2 Vinculação individual;
+6.3.3 Controle mensal;
+6.3.4 Portal e indicadores.
+
+Criar docs/rga-modulo-6-3-arquitetura.md e docs/rga-modulo-6-3-aceite.md com referências e licenças, modelos, permissões, fórmulas, vigências, fluxo de fechamento, formato de exportação, integração DP, migrações, evidências, resultados dos testes, bloqueios e decisões. Atualizar plano diretor e matriz de aceite preservando todos os prompts e checklist. PR para homolog depois de integração e testes; não fazer deploy em produção. Não marcar etapas como homologadas sem evidências na revisão publicada e aceite correspondente.
+
+Resultado esperado: empresa administra benefícios mensalmente, colaborador consulta suas concessões, DP recebe dados conferidos e RGA acompanha pendências da carteira. A rotina deve ser funcional sem depender de planilhas paralelas para o controle de benefícios, mantendo a contabilidade como fonte oficial de folha e descontos.
+
+Iniciar após verificar dependências 6.1 e 6.2; executar as quatro etapas sequencialmente. Registrar bloqueios reais, sem atalhos de segurança nem botões inoperantes.
+```
