@@ -10,7 +10,7 @@ import { NewsletterEditor } from '@/components/newsletter-editor';
 import { RefreshWhileSending } from '@/components/newsletter-progress';
 import { canSendNewsletters, countAudience, previewNewsletter } from '@/server/newsletters';
 
-export const metadata = { title: 'Newsletter' };
+export const metadata = { title: 'Comunicado' };
 
 export default async function NewsletterPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,16 +29,16 @@ export default async function NewsletterPage({ params }: { params: Promise<{ id:
     return (
       <div className="t-reveal">
         <RefreshWhileSending sending={sending} />
-        <PageHeader title={newsletter.subject} subtitle={sending ? 'Going out now' : "Enviada"} />
+        <PageHeader title={newsletter.subject} subtitle={sending ? 'Processando envio' : 'Envio processado'} />
         <div className="mx-6 mt-4 flex max-w-3xl flex-col gap-6 pb-8">
           <div className={`${surface} p-5`}>
-            <DitherBar value={done} max={Math.max(1, newsletter.recipientCount)} label={`${done} of ${newsletter.recipientCount} sent`} />
+            <DitherBar value={done} max={Math.max(1, newsletter.recipientCount)} label={`${done} de ${newsletter.recipientCount} processado(s)`} />
             <dl className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               {[
-                ['Candidates', newsletter.recipientCount],
-                ['Delivered to', of('SENT')],
-                ['Didn’t go', of('FAILED')],
-                ['Unsubscribed since', of('SKIPPED')],
+                ['Destinatários', newsletter.recipientCount],
+                ['Aceitos pelo provedor', of('SENT')],
+                ['Falhas', of('FAILED')],
+                ['Ignorados', of('SKIPPED')],
               ].map(([label, value]) => (
                 <div key={label as string}>
                   <dt className="text-xs text-ink-2">{label}</dt>
@@ -48,7 +48,7 @@ export default async function NewsletterPage({ params }: { params: Promise<{ id:
             </dl>
             <p className="mt-4 text-xs text-ink-2">
               {sending ? (
-                'Sending in batches; this page updates as it goes.'
+                canSendNewsletters() ? 'Envio em lotes. Os totais são atualizados nesta página.' : 'Envio pausado. Peça ao administrador para restabelecer o transporte de e-mail.'
               ) : newsletter.sentAt ? (
                 <>
                   Concluído <LocalTime date={newsletter.sentAt.toISOString()} options={{ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }} />.
@@ -76,7 +76,7 @@ export default async function NewsletterPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="t-reveal">
-      <PageHeader title={newsletter ? 'Edit newsletter' : "Novo comunicado"} subtitle="Comunicados sobre vagas abertas para candidatos" />
+      <PageHeader title={newsletter ? 'Editar comunicado' : "Novo comunicado"} subtitle="Comunicados sobre vagas abertas para candidatos" />
       <div className="mx-6 mt-4 pb-8">
         <NewsletterEditor
           initial={{ id: newsletter?.id ?? null, subject: newsletter?.subject ?? '', body: newsletter?.body ?? '', postingIds: newsletter?.postingIds ?? [] }}

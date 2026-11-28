@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, Mail, Plus, Search } from 'lucide-react';
 import { RgaJobs, RgaTalents, RgaPipeline, RgaInterviews, RgaSearch } from '@/components/ui/rga-icons';
 import type { loadDashboardPage } from '@/app/(app)/page-loaders';
 import { ApprovalQueue } from '@/components/approval-queue';
@@ -22,6 +22,7 @@ export function DashboardScreen({ data }: { data: Awaited<ReturnType<typeof load
     { label: 'Buscar profissionais', hint: 'Pesquisar no banco de talentos', href: '/contacts/busca', icon: RgaSearch },
     { label: 'Acompanhar o funil', hint: 'Gerenciar etapas e candidatos', href: '/pipeline', icon: RgaPipeline },
     { label: 'Agenda de entrevistas', hint: 'Consultar os compromissos', href: '/interviews', icon: RgaInterviews },
+    { label: 'Comunicados', hint: 'Preparar divulgações de vagas', href: '/newsletters', icon: Mail },
   ];
   const max = Math.max(1, ...data.stageSummary.map((stage) => stage.count));
   const colors = ['#1581c9', '#307fb3', '#6c336e', '#9a629c', '#f9c82b'];

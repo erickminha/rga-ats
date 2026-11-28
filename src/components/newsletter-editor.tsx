@@ -97,7 +97,7 @@ export function NewsletterEditor({
             value={body}
             onChange={(e) => edit(setBody)(e.target.value)}
             rows={10}
-            placeholder={'Hi {{first_name}},\n\nWe’re hiring again, and thought of you. Here’s what’s open right now.'}
+            placeholder={'Olá, {{first_name}}!\n\nConfira as novas vagas e compartilhe com quem pode se interessar.'}
             className={textareaClass}
           />
           <span className="text-xs text-ink-3">
@@ -123,13 +123,13 @@ export function NewsletterEditor({
 
         <div className="flex flex-col gap-3 border-t border-line pt-6">
           {!canSend ? (
-            <p className="text-sm text-caution">O envio de e-mails está indisponível. Você pode salvar o comunicado como rascunho.</p>
+            <p className="text-sm text-caution">Envio indisponível. Peça ao administrador para configurar SMTP_URL ou RESEND_API_KEY e EMAIL_FROM. Você pode salvar o rascunho.</p>
           ) : !isAdmin ? (
             <p className="text-sm text-ink-2">Apenas administradores podem disparar o comunicado. Salve para que um administrador faça o envio.</p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={pending || (!dirty && !!id)} onClick={() => run(async () => void (await save()))} className={buttonClass({ variant: 'secondary' })}>
-              {id && !dirty ? "Salvo" : 'Save draft'}
+              {id && !dirty ? "Salvo" : 'Salvar rascunho'}
             </button>
             <button
               type="button"
@@ -139,7 +139,7 @@ export function NewsletterEditor({
                   const saved = await save();
                   if (!saved) return;
                   const res = await sendTestNewsletterAction(saved);
-                  setNote(res.ok ? { tone: 'ok', text: `A test copy is on its way to ${res.sentTo}.` } : { tone: 'error', text: res.error });
+                  setNote(res.ok ? { tone: 'ok', text: `O provedor aceitou o envio de teste para ${res.sentTo}.` } : { tone: 'error', text: res.error });
                 })
               }
               className={buttonClass({ variant: 'tonal' })}
@@ -163,7 +163,7 @@ export function NewsletterEditor({
                   }
                   className={buttonClass({ variant: 'primary' })}
                 >
-                  {pending ? "Enviando…" : `Yes, send to ${audience.toLocaleString()}`}
+                  {pending ? "Enviando…" : `Confirmar envio para ${audience.toLocaleString('pt-BR')}`}
                 </button>
                 <button type="button" disabled={pending} onClick={() => setConfirming(false)} className={buttonClass({ variant: 'ghost' })}>
                   Cancelar
@@ -176,7 +176,7 @@ export function NewsletterEditor({
                 onClick={() => setConfirming(true)}
                 className={buttonClass({ variant: 'primary' })}
               >
-                Enviar para {audience.toLocaleString()} {audience === 1 ? 'candidate' : "candidatos"}
+                Enviar para {audience.toLocaleString()} {audience === 1 ? 'candidato' : "candidatos"}
               </button>
             )}
           </div>

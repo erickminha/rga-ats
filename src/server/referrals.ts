@@ -20,24 +20,24 @@ export type SubmitReferralInput = {
  * submitter can track pipeline status.
  */
 export async function submitReferral(ctx: SessionContext, input: SubmitReferralInput) {
-  if (!ctx.userId) throw new Error('Sign in to submit a referral');
+  if (!ctx.userId) throw new Error('Entre para registrar uma indicação.');
   const email = input.email.toLowerCase().trim();
   const name = capName(input.name.trim());
-  if (!name) throw new Error('Name is required');
-  if (!email || !email.includes('@')) throw new Error('A valid email is required');
+  if (!name) throw new Error('Informe o nome da pessoa indicada.');
+  if (!email || !email.includes('@')) throw new Error('Informe um e-mail válido.');
 
   const referrer = await db.user.findFirst({
     where: { id: ctx.userId, orgId: ctx.orgId },
     select: { id: true, name: true },
   });
-  if (!referrer) throw new Error('Referrer not found');
+  if (!referrer) throw new Error('Responsável pela indicação indisponível.');
 
   const result = await db.$transaction(async (tx) => {
     if (input.postingId) {
       const posting = await tx.posting.findFirst({
         where: { id: input.postingId, orgId: ctx.orgId },
       });
-      if (!posting) throw new Error('Posting not found');
+      if (!posting) throw new Error('A vaga selecionada não está disponível.');
     }
 
     const stages = await tx.stage.findMany({
@@ -48,7 +48,7 @@ export async function submitReferral(ctx: SessionContext, input: SubmitReferralI
       stages.find((s) => s.type === 'LEAD') ??
       stages.find((s) => s.type === 'APPLICANT') ??
       stages[0];
-    if (!stage) throw new Error('No pipeline stages configured');
+    if (!stage) throw new Error('Peça ao administrador para configurar as etapas do funil.');
 
     let contact = await tx.contact.findFirst({
       where: { orgId: ctx.orgId, emails: { has: email } },
