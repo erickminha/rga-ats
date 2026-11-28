@@ -9,3 +9,14 @@ Consultar [ADR de evolução metodológica do DISC](rga-disc-evolucao-metodologi
 ## Questionário nativo por profissional
 
 A Central DISC oferece convites individuais, prazo, renovação, revogação, salvamento parcial, revisão e PDF privado. A autorização do banco é verificada durante o preenchimento, a revisão e o acesso ao relatório. A retirada do consentimento remove as avaliações independentes. A referência do instrumento, os vetores e a configuração aprovada estão na [auditoria da chave histórica](rga-disc-chave-historica.md).
+
+## Evidências locais
+
+O PostgreSQL 16 descartável recebeu todas as migrações com o procedimento do projeto. A suíte completa executou 1.111 testes em 106 arquivos após a introdução do convite independente. A reexecução focada posterior verificou 15 testes em dois arquivos, incluindo a comparação entre a chave documentada e as somas do script histórico. Prisma, TypeScript e build passaram na revisão do código.
+
+No Chromium, a equipe gerou um convite pelo banco de talentos em 1440 × 900. A pessoa fictícia abriu o link em 390 × 844, salvou o primeiro valor, recarregou o questionário e terminou os dez grupos. A equipe concluiu a revisão, conferiu D=40, I=30, S=20 e C=10 e abriu o PDF autenticado. A sessão anônima foi redirecionada para entrada sem obter o PDF. O teste de banco confirmou a remoção da avaliação após retirada de consentimento, sem participação artificial.
+
+- [Questionário em celular](evidencias-disc-nativo/questionario-mobile.png)
+- [Avaliação revisada em desktop](evidencias-disc-nativo/resultado-desktop.png)
+
+A conferência na revisão publicada e o transporte real por Resend ou WhatsApp aguardam homologação da RGA.
