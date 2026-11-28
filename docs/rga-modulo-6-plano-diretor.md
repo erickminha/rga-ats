@@ -1746,3 +1746,163 @@ Resultado esperado: a RGA oferece acompanhamento contínuo de desempenho e desen
 
 Iniciar após conferir as dependências, avançar sequencialmente pelas quatro etapas e registrar bloqueios reais sem duplicar serviços existentes, mascarar ausência de validação ou entregar funcionalidades inoperantes.
 ```
+
+
+### Prompt 6.9 — Treinamento e People Analytics
+
+Prompt oficial para planejamento, execução e avaliação de capacitações, integrado ao desenvolvimento profissional e aos indicadores gerenciais de RH.
+
+```text
+# MISSÃO CODEX — Módulo 6.9 | Treinamento e People Analytics
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-9-treinamento-people-analytics
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md, prompts 6.1–6.8, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md, prisma/schema.prisma e documentação efetivamente entregue pelos agentes anteriores. Conferir PRs concorrentes, serviços, modelos e testes reais antes de alterar o código.
+
+Dependências: identidade, autorização e estrutura funcional 6.1–6.2; benefícios 6.3; férias 6.4; documentos privados 6.5; comunicação e tarefas 6.6; agregados protegidos de clima 6.7; competências, avaliações e PDI 6.8. Reutilizar serviços existentes e fontes de verdade. Não presumir que planejamento seja implementação. Registrar dependências ausentes, coordenar integração e não simular dados reais nem contornar permissões.
+
+## 2. Objetivo estratégico e limites
+
+Criar uma operação de treinamento e desenvolvimento recorrente: diagnóstico de necessidades, plano anual de capacitação, orçamento, execução de turmas, avaliação de resultados e relatório gerencial mensal ou trimestral. A RGA atua como parceira da empresa na identificação de lacunas, organização de ações, acompanhamento e revisão de resultados.
+
+People Analytics consolida informações operacionais autorizadas, com fórmulas transparentes e possibilidade de conferência. Não construir LMS completo, hospedagem de vídeo, SCORM, marketplace de cursos, folha, vigilância de produtividade, previsão individual de desligamento ou pontuação algorítmica de pessoas. Não antecipar assinatura, faturamento e cobrança do 6.10.
+
+## 3. Referências técnicas e arquitetura
+
+- https://github.com/frappe/lms — estudar catálogo, cursos, batches, inscrições, conclusão, certificados e testes correspondentes na revisão efetivamente consultada.
+- https://github.com/frappe/hrms — investigar Training Program, Training Event, Training Result e Training Feedback, além dos relatórios de quadro funcional, quando disponíveis.
+- RGA ATS — reutilizar identidade funcional, PDI, competências, tarefas, documentos, comunicação, auditoria e relatórios existentes.
+
+Registrar commits, caminhos reais, licenças e atribuições; conferir compatibilidade AGPL/GPL antes de qualquer reaproveitamento. Não instalar Frappe ou outra stack paralela. Preservar Next.js/React/TypeScript, Prisma/Neon, Cloud Run/Cloud Build, R2 privado e Resend. Interface pt-BR, mobile-first e acessível. Não depender de IA externa para calcular indicadores, recomendar pessoas ou executar treinamento.
+
+## 4. Modelo de domínio e autorização transversal
+
+Auditar modelos existentes e propor equivalentes a HrTrainingNeed, HrTrainingPlan/Version, HrTrainingPlanItem, HrTrainingCourse/Version, HrTrainingSession, HrTrainingEnrollment, HrTrainingAttendance, HrTrainingCost, HrTrainingCertificate, HrTrainingEvaluation/Response, HrTrainingFollowUp e HrMetricDefinition/Version. Adaptar nomes à arquitetura existente; evitar tabelas redundantes e snapshots desnecessários.
+
+Vincular registros a orgId, clientCompanyId e vínculo funcional quando aplicável. Integridade referencial entre empresa, plano, turma, participante e PDI. Aplicar autorização no servidor em páginas, ações, APIs, arquivos, relatórios, cache, exportações e jobs: membership ativo, escopo da empresa, carteira RGA, papel, equipe e titularidade. Colaborador consulta seus treinamentos, inscrições, certificados e avaliações permitidas; gestor vê equipe autorizada; RH cliente e consultor atribuído acessam somente informações necessárias. Recrutamento, comercial e DP não ganham acesso irrestrito a avaliações ou PDI.
+
+Datas civis e timezone configurável por empresa, padrão America/Sao_Paulo. Preservar histórico de lotação, vínculo, catálogo, critérios, carga horária, custos e versões aplicáveis. Usar valores monetários decimais, moeda definida e regras explícitas de arredondamento. Não armazenar dados sensíveis desnecessários ou enviar informações funcionais a IA externa por padrão.
+
+## 5. Etapa 6.9.1 — Levantamento de necessidades e planejamento
+
+### Objetivo
+
+Transformar demandas organizacionais e lacunas de desenvolvimento verificáveis em um plano de capacitação executável e aprovado.
+
+Criar levantamento de necessidades de treinamento (LNT) por empresa, unidade, departamento, cargo e público autorizado. Fontes: competências esperadas versus demonstradas com escalas comparáveis, avaliações publicadas, ações de PDI, demandas de gestores/colaboradores, objetivos organizacionais e capacitações obrigatórias informadas pelo RH. Clima somente como diagnóstico agregado autorizado; nunca identificar respondentes ou converter respostas anônimas em necessidades individuais.
+
+Campos: necessidade, origem e referência autorizada, objetivo de aprendizagem, público, justificativa, prioridade, prazo, responsável, modalidade, estimativa de participantes, carga horária, orçamento e status. Permitir demanda sem avaliação prévia. Prioridade configurável e revisada por pessoa responsável, sem classificar automaticamente empregados. Deduplicar necessidades relacionadas preservando rastreabilidade de cada origem.
+
+Plano anual/semestral ou personalizado com ações, calendário, custos previstos, responsáveis, indicadores de sucesso, revisão, aprovação e versões. Estados: rascunho, em revisão, aprovado, em execução, concluído, cancelado. Comparar planejado e realizado sem sobrescrever orçamento original. Integrar tarefa de acompanhamento e PDI por referência estável; não gerar ciclos de avaliação duplicados.
+
+### Critério de aceite
+
+Criar LNT em duas empresas fictícias a partir de competência, PDI e demanda manual; consolidar necessidades semelhantes, priorizar, aprovar plano e alterar prazo/orçamento com histórico. Conferir totais previstos, autorizações e vínculo com objetivo de desenvolvimento. Negar leitura cruzada e uso de resposta individual anônima. Demonstrar fluxo desktop e mobile.
+
+## 6. Etapa 6.9.2 — Gestão de treinamentos
+
+### Objetivo
+
+Operacionalizar o ciclo de capacitação sem depender de plataforma completa de ensino.
+
+Catálogo de ações internas e externas: título, descrição, objetivos, conteúdo programático, modalidade presencial/remota/híbrida, fornecedor/instrutor, requisitos, carga horária prevista, custos, validade quando aplicável, público e versões. Biblioteca RGA copiável por empresa sem compartilhar dados funcionais. Links externos opcionais, sem afirmar integração ou conclusão automática com provedores não conectados.
+
+Turmas com capacidade, datas, sessões, instrutor, local/link, responsáveis, inscrições, lista de espera e cancelamento. Permitir indicação pelo gestor, inscrição do colaborador e aprovação conforme política. Validar elegibilidade, vínculo ativo, capacidade, conflitos e duplicidade. Concorrência de inscrições não pode ultrapassar vagas. Estados de turma e inscrição claros e transições auditadas.
+
+Registrar presença por sessão, horas efetivamente realizadas, conclusão, desistência, ausência e justificativa necessária; não converter ausência em sanção automática. Correções com autoria, motivo e histórico. Consolidar custos previstos e realizados por ação, turma e competência; distinguir custos diretos, rateio documentado e valores não informados. Não gerar pagamento, recebível ou lançamento fiscal.
+
+Certificados internos com identificador único, participante, ação e versão, carga horária efetiva elegível, data, emissor e estado. Emitir somente após critérios de conclusão aprovados; revogar/reemitir com histórico, sem duplicidade. Certificados externos como documentos recebidos e conferidos, sem afirmar autenticidade não verificada. R2 privado conforme 6.5; verificação autenticada e controlada, sem índice público de dados pessoais. Certificado interno não equivale a credencial legal, assinatura certificada ou comprovação automática de treinamento regulamentar. Capacitações obrigatórias podem ter validade e alertas configurados pelo responsável; verificar requisitos legais específicos antes de declarar conformidade.
+
+Notificações por portal/Resend com links autenticados, idempotência, destinatários autorizados e mínimo de dados. Tarefas de inscrição, presença e vencimento reutilizam serviço existente. Sem mensagens reais nos testes.
+
+### Critério de aceite
+
+Executar curso e turma fictícios: inscrição, aprovação, espera, presença parcial e integral, custos, encerramento e certificado verificável. Testar capacidade concorrente, inscrição repetida, cancelamento, correção, reemissão e revogação. Conferir horas e custos com fixtures conhecidas; negar certificado sem conclusão ou acesso por pessoa de outra empresa. Demonstrar portal do colaborador e exportação autorizada.
+
+## 7. Etapa 6.9.3 — Avaliação de capacitação e histórico
+
+### Objetivo
+
+Medir resultados reais de aprendizagem e aplicação profissional, sem confundir presença com eficácia.
+
+Implementar modelos versionados de avaliação de reação, aprendizagem e aplicação no trabalho. Referência conceitual: níveis de Kirkpatrick, sem presumir que todos os treinamentos exigem todos os níveis. Reutilizar motor de questionários quando compatível com finalidade e autorização; preservar separação de clima e desempenho.
+
+Reação: satisfação, relevância, instrutor, condições e comentários opcionais. Explicitar identificação ou anonimato; se anonimato prometido, aplicar controles reais do 6.7. Aprendizagem: avaliação pré/pós, atividade prática, evidência ou verificação do instrutor; critérios definidos previamente, escala, versão e comparabilidade. Não atribuir zero a avaliação ausente nem estimar ganho sem pares válidos. Aplicação: checkpoints configuráveis (ex.: 30/60/90 dias), autoavaliação, gestor autorizado, evidências observáveis, barreiras e próximos passos. Não declarar impacto causal ou ROI sem metodologia e dados adequados; resultados organizacionais podem ser documentados como associação ou observação.
+
+Histórico individual com cursos, situação, horas, certificados, avaliações liberadas, competências relacionadas e PDI associado. Conclusão pode atualizar ação de PDI conforme regra pactuada e idempotente, mas não alterar automaticamente competência ou nota de desempenho. Distinguir participação, conclusão, aprendizado e aplicação. Permitir revisão humana de evidências e plano de reforço.
+
+Painel de T&D: adesão, conclusão, horas realizadas, investimento, avaliação de reação, aprendizagem comparável, aplicação e pendências; denominadores, completude e período visíveis. Relatório por turma/ação e empresa com proteção de grupos pequenos e comentários. Notificações sem notas ou conteúdo confidencial.
+
+### Critério de aceite
+
+Simular ação com reação, pré/pós e checkpoint de aplicação, incluindo respostas faltantes e escalas incompatíveis. Validar cálculos conhecidos, histórico, certificado e vínculo PDI; confirmar que concluir curso não altera automaticamente desempenho. Testar correção, prazo, anonimato quando prometido e acesso de gestor/colaborador. Demonstrar relatório de resultados com limites metodológicos explícitos.
+
+## 8. Etapa 6.9.4 — People Analytics
+
+### Objetivo
+
+Oferecer painel gerencial reconciliável que consolide dados existentes e sustente a reunião periódica da RGA com cada empresa.
+
+Criar catálogo versionado de métricas com definição, fórmula, fonte, unidade, granularidade, data de referência, filtros, regras de inclusão/exclusão, tratamento de ausentes, denominador, responsável e limitações. Consultar fontes reais autorizadas; não criar outra base funcional independente. Usar histórico efetivo para métricas temporais; não reconstruir passado com estado atual quando não há dados suficientes.
+
+Indicadores mínimos:
+- Quadro funcional: vínculos ativos na data de referência, admissões e desligamentos efetivos no período, por unidade/departamento permitido. Definir se a unidade é pessoa ou vínculo; evitar dupla contagem.
+- Turnover: oferecer definição documentada de desligamentos / quadro médio do período x 100 e, se necessário, indicador de movimentação ((admissões + desligamentos)/2) / quadro médio x 100, com rótulos distintos. Definir quadro médio (por exemplo média diária ou média abertura/fechamento quando explicitamente indicada). Denominador zero = indisponível, não zero. Distinguir desligamentos voluntários/involuntários apenas quando motivo confiável e autorizado.
+- Benefícios: custo realizado por competência, por tipo e por vínculo elegível, distinguindo valores previstos, realizados e coparticipação. Reconciliar com fechamento 6.3.
+- Férias: períodos, solicitações, férias programadas/realizadas e pendências de planejamento conforme 6.4; não expor razões médicas, diagnósticos ou dados de afastamento sensíveis.
+- Desempenho: completude de ciclos, resultados publicados comparáveis quando autorizados e evolução de PDIs; não misturar escalas ou gerar ranking de pessoas.
+- Clima: somente agregados aprovados do 6.7, com regras de supressão originais preservadas.
+- Capacitação: necessidades priorizadas, execução do plano, inscrições, concluintes, taxa de conclusão, horas realizadas, custos e avaliações disponíveis; definir denominadores, desistências, unidades e período de cada indicador.
+
+Filtros por período, empresa e recortes autorizados. RH cliente vê sua empresa; RGA vê carteira atribuída com autorização; gestor vê equipe quando permitido. Comparações históricas apenas quando metodologia, população e escala permitirem; mostrar mudanças de versão. Não combinar empresas ou publicar benchmarking identificável sem autorização e metodologia.
+
+Privacidade: limiar mínimo configurável e conservador para métricas sensíveis, supressão complementar, proteção contra inferência por subtração de totais e combinação de filtros; limitar dimensões e drill-down. Indicadores operacionais estritamente necessários podem ter regras de acesso diferentes de agregados confidenciais. Nunca reidentificar clima anônimo. Proibir ranking individual de risco, inferências psicológicas, monitoramento contínuo e decisões de emprego automatizadas.
+
+Dashboard com gráficos e tabelas acessíveis, filtros, período, atualização, fonte e detalhes metodológicos. Exibir zero somente quando comprovado; distinguir sem dados, módulo indisponível, dado incompleto e recorte suprimido. Consultas paginadas e agregações eficientes; medir performance com dados sintéticos representativos. Se cache necessário, incluir organização, empresa, autorização, filtros e versão da métrica na chave, com invalidação e proteção contra vazamento.
+
+Exportar relatório mensal/trimestral e dados agregados em formatos suportados pela aplicação, com escopo, versão de métricas, período, data de geração, limitações e trilha de auditoria. Exportação deve respeitar a mesma supressão do painel; não incluir linhas individuais escondidas. Permitir plano de ação gerencial ligado a indicadores por tarefas existentes; não gerar cobrança. Preparar integração 6.10 para evidenciar entregas e serviços prestados.
+
+### Critério de aceite
+
+Criar fixtures com admissões, desligamentos, transferências, benefícios fechados, férias, avaliações, PDI, clima e treinamentos em duas empresas no mesmo tenant e outra organização. Conferir cada fórmula manualmente, períodos de fronteira, quadro médio, valores faltantes, denominador zero e versões. Reconciliar painel/exportação com fontes autorizadas. Testar supressão, filtros combinados, subtração, cache, IDOR, exportação e mudança de gestor. Medir consultas com volume sintético e registrar resultados reais. Não declarar métricas de dependência ausente como implementadas.
+
+## 9. Interfaces e serviço recorrente
+
+Administração RGA: Gestão de RH > Treinamento e People Analytics; carteira, LNT, planos, catálogo, turmas, orçamento, avaliações, indicadores e relatórios. Portal empresa: planejamento, solicitações, aprovação, execução e painel gerencial conforme perfil. Gestor: necessidades e acompanhamento da equipe autorizada. Colaborador: Meus treinamentos, inscrições, presença, avaliações e certificados.
+
+Fluxos completos com CRUD, filtros, paginação, estados de carregamento/vazio/erro e confirmação do backend. Não criar botões mortos, gráficos com dados fictícios em ambiente real ou páginas de módulos futuros. Serviços recorrentes: revisão do LNT, planejamento anual, acompanhamento mensal de execução, análise de indicadores, reunião gerencial e revisão de ações. Registrar entregáveis efetivos, responsáveis, datas e evidências; limites e frequência dependem do contrato. 6.10 receberá insumos, sem duplicação de contratos ou cobrança.
+
+## 10. LGPD e governança
+
+Documentar finalidade, base legal aplicável, responsabilidades, retenção, acesso, correção e exportação. Minimizar dados pessoais e evitar conteúdo sensível em notificações, logs, URLs, analytics e evidências públicas. Não usar atributos protegidos ou proxies discriminatórios para recomendar capacitação ou decidir emprego. Garantir acessibilidade e alternativas razoáveis de participação. Nenhuma pontuação automática de perfil ou previsão individual. Não declarar conformidade regulamentar sem revisão do responsável qualificado. Preservar histórico exigível, revogação de acesso e legal hold quando aplicável.
+
+## 11. Testes, integração e entrega
+
+PostgreSQL descartável e dados fictícios. Testar papéis RGA, RH cliente, gestor, instrutor autorizado, colaborador e usuários ATS/DP/comercial sem permissão. Cobrir LNT, aprovação, versões, integração PDI, turma, inscrições concorrentes, presença, custos, certificados, avaliações, fórmulas, datas, dados faltantes, filtros, supressão, exportação, isolamento, cache, jobs, notificações e arquivos privados. Regressão ATS, módulo 5 e 6.1–6.8; navegador desktop/mobile. Nenhum envio real ou dado de empregado real.
+
+Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Migrações aditivas, revisão de integridade, backup/restore antes da homologação. Não testar em Neon real nem alterar IAM, DNS, segredos, infraestrutura ou fazer deploy sem autorização. Coordenar schema, auth, navegação, tarefas, documentos, questionários, PDI, relatórios e Resend com agentes paralelos.
+
+Quatro etapas/commits rastreáveis:
+6.9.1 LNT e planejamento;
+6.9.2 Gestão de treinamentos;
+6.9.3 Avaliação de capacitação;
+6.9.4 People Analytics.
+
+Criar docs/rga-modulo-6-9-arquitetura.md e docs/rga-modulo-6-9-aceite.md com modelos, matriz de permissões, fórmulas e fontes, fluxos, versões, certificados, integrações, licenças, migrações, resultados de testes, evidências, riscos e bloqueios. Atualizar plano diretor e matriz de aceite preservando todos os prompts e as 40 etapas. PR para homolog após integração coordenada e testes. Não marcar homologado sem evidências da revisão publicada e aceite correspondente.
+
+Resultado esperado: RGA entrega gestão contínua de capacitação e inteligência gerencial baseada em dados reais, conectando necessidades, plano, execução, aprendizagem, aplicação, PDI e indicadores de RH. A empresa recebe relatórios verificáveis e ações de melhoria; o 6.10 recebe evidências dos serviços recorrentes, sem cobrança automática ou dependência artificial do cliente.
+
+Iniciar após conferir dependências, executar as quatro etapas em sequência e registrar bloqueios reais, sem duplicar serviços, inventar indicadores ou entregar fluxos inoperantes.
+```
