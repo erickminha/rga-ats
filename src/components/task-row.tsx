@@ -16,6 +16,7 @@ export function TaskRow({
     title: string;
     dueAt: string | null;
     completed: boolean;
+    cancelled?: boolean;
     assigneeName: string | null;
     opportunityId: string | null;
     contactName: string | null;
@@ -27,6 +28,7 @@ export function TaskRow({
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-3">
       <Checkbox
+        disabled={task.cancelled}
         checked={completed}
         onChange={() =>
           runOptimistic(
@@ -39,7 +41,7 @@ export function TaskRow({
         aria-label={`${completed ? 'Reabrir' : 'Concluir'} tarefa ${task.title}`}
       />
       <div className="min-w-0 flex-1">
-        <p className={cn('break-words text-sm', completed && 'text-ink-2 line-through')}>{task.title}</p>
+        <p className={cn('break-words text-sm', (completed || task.cancelled) && 'text-ink-2 line-through')}>{task.title}</p>
         {task.contactName && task.opportunityId ? (
           <CandidateLink
             id={task.opportunityId}

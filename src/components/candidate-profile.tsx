@@ -130,7 +130,7 @@ export async function CandidateProfile({ id }: { id: string }) {
           include: { panelists: { orderBy: { name: 'asc' } } },
         },
         feedback: { orderBy: { createdAt: 'desc' }, include: { author: true, interview: true } },
-        tasks: { orderBy: [{ completedAt: 'asc' }, { dueAt: 'asc' }], include: { assignee: true } },
+        tasks: { where: { cancelledAt: null }, orderBy: [{ completedAt: 'asc' }, { dueAt: 'asc' }], include: { assignee: true } },
         offers: { orderBy: { createdAt: 'desc' } },
         transcripts: { orderBy: { createdAt: 'desc' }, include: { interview: true } },
       },

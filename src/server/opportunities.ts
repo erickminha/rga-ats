@@ -1,3 +1,4 @@
+import { addStageTasks } from '@/server/tasks';
 import { maybeAutoSendSchedulingLink } from '@/server/scheduling';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { dayBR, outcomeCategory } from '@/lib/i18n/pt-BR/recruiting';
@@ -214,6 +215,9 @@ export async function moveStage(
         to: toStage.name,
       },
     });
+    if (!correctHire && !current.confidential && !opportunity.contact.retentionHold && updated.status !== 'ARCHIVED') {
+      await addStageTasks(tx, ctx, current.id, toStage.id, current.ownerId ?? opportunity.posting?.ownerId ?? null);
+    }
     return { updated, destination: toStage };
   });
   if (invalidate) invalidatePipelineCounts(ctx.orgId);
