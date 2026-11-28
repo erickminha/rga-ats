@@ -25,6 +25,7 @@ const menu = [
   { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
+  { href: '/pareceres', label: 'Central de pareceres', short: 'Pareceres', icon: RgaReports, group: 'ACOMPANHAMENTO' },
   { href: '/tasks', label: 'Tarefas', short: 'Tarefas', icon: RgaTasks, group: 'ACOMPANHAMENTO' },
   { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'ACOMPANHAMENTO' },
   { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'FERRAMENTAS' },

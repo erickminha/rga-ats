@@ -14,6 +14,7 @@ export async function saveAssessmentAction(id: string, part: AssessmentPart, for
   await saveRecruitingAssessment(ctx, id, part, form);
   revalidatePath(`/candidates/${id}`);
   revalidatePath('/postings/[id]', 'page');
+  if (part === 'opinion') revalidatePath('/pareceres');
 }
 
 export async function presentFinalistsAction(id: string, form: FormData) {
@@ -34,6 +35,7 @@ export async function recordFinalistsSendAction(id: string, recordId: string) {
   await recordShortlistSend(await requireSession(), id, recordId);
   revalidatePath(`/postings/${id}`);
   revalidatePath('/pipeline/operacao');
+  revalidatePath('/pareceres');
 }
 
 export async function revokeFinalistsAction(id: string) {
@@ -41,6 +43,7 @@ export async function revokeFinalistsAction(id: string) {
   const revoked = await revokeRecruitingShares(ctx, 'shortlist', id);
   revalidatePath(`/postings/${id}`);
   revalidatePath('/pipeline/operacao');
+  revalidatePath('/pareceres');
   return revoked;
 }
 

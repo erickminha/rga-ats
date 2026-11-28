@@ -28,10 +28,10 @@ export function OpinionTemplateForm({ template }: { template?: OpinionTemplate }
   </form>;
 }
 
-export function OpinionEditor({ id, templates, content, prefill, revision, issued, author, finalized, ai, referenceOptions = [] }: {
+export function OpinionEditor({ id, templates, content, prefill, revision, issued, author, finalized, ai, referenceOptions = [], expanded = false }: {
   id: string; templates: OpinionTemplate[]; content: Record<string, string>; prefill: Record<string, string>;
   revision: string; issued: { version: number; date: string }[]; author: string | null; finalized: boolean; ai: boolean;
-  referenceOptions?: { id: string; text: string }[];
+  referenceOptions?: { id: string; text: string }[]; expanded?: boolean;
 }) {
   const [fields, setFields] = useState(content);
   const [template, setTemplate] = useState(templates[0]?.id);
@@ -40,7 +40,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
   const [message, setMessage] = useState('');
   const [suggestion, setSuggestion] = useState<{ key: OpinionField; text: string }>();
   const update = (key: string, value: string) => setFields((old) => ({ ...old, [key]: value }));
-  return <details className={`${surface} p-4`}>
+  return <details id="parecer" open={expanded || undefined} className={`${surface} p-4`}>
     <summary className="cursor-pointer font-medium">Parecer · {finalized ? 'Finalizado' : 'Rascunho'}</summary>
     {author && <p className="mt-2 text-sm">Responsável pela última edição — {author}</p>}
     {revision && <p className="text-sm">Última alteração — {new Date(revision).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>}
