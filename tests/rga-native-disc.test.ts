@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { dimensions, discProfile, groups, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
@@ -8,6 +9,18 @@ describe('Instrumento DISC nativo', () => {
     expect(groups).toHaveLength(10);
     expect(scoreDisc(answers, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
     expect(provisionalKey.version).toBe('rga-posicional-provisoria-1');
+  });
+
+  it('confere configuração documentada, faixas históricas divergentes e empates com vetores fictícios', () => {
+    const doc = readFileSync(new URL('../docs/rga-disc-chave-historica.md', import.meta.url), 'utf8');
+    const key = JSON.parse(doc.split('```json\n')[1].split('\n```')[0]);
+    const tied = groups.map((_, index) => index % 2 === 0 ? [4, 3, 2, 1] : [3, 4, 2, 1]);
+    expect(scoreDisc(tied, key)).toEqual({ D: 35, I: 35, S: 20, C: 10 });
+    expect(discProfile(scoreDisc(tied, key))).toContain('D, I');
+    const presentation = answers.flat();
+    const contiguous = dimensions.map((_, index) => presentation.slice(index * 10, (index + 1) * 10).reduce((a, b) => a + b, 0));
+    expect(contiguous).toEqual([27, 23, 27, 23]);
+    expect(scoreDisc(answers, key)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
   });
 
   it('recusa avaliação incompleta, duplicidade, valor inválido e chave adulterada', () => {
