@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client';
+import type { SharePayload } from '@/lib/share-token';
 import { randomUUID } from 'node:crypto';
 import { textRecord } from '@/lib/i18n/pt-BR/assessment';
 import { db } from '@/lib/db';
@@ -75,4 +77,75 @@ export async function assistOpinionSection(ctx: SessionContext, id: string, sect
     throw new Error('O fornecedor não retornou um trecho válido.');
   }
   return result.text;
+}
+
+
+export const opinionStatuses = { pendente: 'Pendentes de emissão', rascunho: 'Rascunhos', emitido: 'Emitidos' } as const;
+
+export async function listProfessionalOpinions(ctx: SessionContext, filters: {
+  query: string; status: keyof typeof opinionStatuses | ''; page: number; postingId: string; clientId: string; ownerId: string;
+}) {
+  requireRecruitingAccess(ctx);
+  const { orgId } = ctx;
+  const pageSize = 25;
+  const draft = { recruitingAssessment: { opinionDraftAt: { not: null }, opinionFinalizedAt: null } } satisfies Prisma.OpportunityWhereInput;
+  const issued = { recruitingAssessment: { opinionFinalizedAt: { not: null } } } satisfies Prisma.OpportunityWhereInput;
+  const finalist = { status: 'ACTIVE', stage: finalistStage(orgId) } satisfies Prisma.OpportunityWhereInput;
+  const pendingScope = { AND: [{ OR: [draft, finalist] }, { NOT: issued }] } satisfies Prisma.OpportunityWhereInput;
+  const search = { contains: filters.query, mode: 'insensitive' as const };
+  const scope: Prisma.OpportunityWhereInput = {
+    orgId, confidential: false, contact: { orgId, isAnonymized: false, retentionHold: false },
+    posting: { orgId, ...(filters.clientId ? { clientCompany: { id: filters.clientId, orgId } } : {}) },
+    ...(filters.postingId ? { postingId: filters.postingId } : {}),
+    AND: [
+      ...(filters.query ? [{ OR: [{ contact: { name: search } }, { posting: { title: search } },
+        { posting: { clientCompany: { orgId, name: search } } }] }] : []),
+      ...(filters.ownerId ? [{ OR: [{ ownerId: filters.ownerId, owner: { orgId } },
+        { ownerId: null, posting: { ownerId: filters.ownerId, owner: { orgId } } }] }] : []),
+    ],
+  };
+  const statuses = { pendente: pendingScope, rascunho: draft, emitido: issued };
+  const where = { AND: [scope, filters.status ? statuses[filters.status] : { OR: [finalist, draft, issued] }] };
+  const [rows, total, pending, postings, clients, owners] = await Promise.all([
+    db.opportunity.findMany({
+      where, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (filters.page - 1) * pageSize, take: pageSize,
+      select: { id: true, contact: { select: { name: true } }, owner: { select: { name: true, orgId: true } },
+        posting: { select: { id: true, title: true, clientCompany: { select: { name: true, orgId: true } },
+          owner: { select: { name: true, orgId: true } } } },
+        recruitingAssessment: { select: { opinionDraftAt: true, opinionFinalizedAt: true,
+          opinionVersions: { orderBy: { version: 'desc' }, take: 1, select: { version: true, issuedAt: true } } } },
+      },
+    }),
+    db.opportunity.count({ where }),
+    db.opportunity.count({ where: { AND: [scope, pendingScope] } }),
+    db.posting.findMany({ where: { orgId }, select: { id: true, title: true }, orderBy: { title: 'asc' } }),
+    db.clientCompany.findMany({ where: { orgId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    db.user.findMany({ where: { orgId, deactivatedAt: null }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+  ]);
+  const history = new Map<string, { id: string; sentAt: Date; revokedAt: Date | null; channel: string }[]>();
+  const byCandidate = new Map(rows.map(row => [row.id, row.posting?.id]));
+  if (rows.length) {
+    const sends = await db.shareLink.findMany({
+      where: { orgId, scope: 'shortlist', sentAt: { not: null },
+        targetId: { in: Array.from(new Set(rows.flatMap(row => row.posting ? [row.posting.id] : []))) },
+        OR: rows.map(row => ({ selection: { path: ['candidates'], array_contains: [{ id: row.id }] } })),
+      },
+      select: { code: true, targetId: true, sentAt: true, revokedAt: true, selection: true },
+      orderBy: [{ sentAt: 'desc' }, { code: 'desc' }],
+    });
+    for (const send of sends) {
+      const selection = send.selection as SharePayload['selection'];
+      for (const candidate of selection?.candidates ?? []) {
+        if (byCandidate.get(candidate.id) !== send.targetId || !send.sentAt || (!candidate.opinionHash && !candidate.opinionPdfHash)) continue;
+        const records = history.get(candidate.id) ?? [];
+        records.push({ id: send.code, sentAt: send.sentAt, revokedAt: send.revokedAt,
+          channel: [candidate.opinionHash && 'Síntese', candidate.opinionPdfHash && 'PDF'].filter(Boolean).join(' e ') });
+        history.set(candidate.id, records);
+      }
+    }
+  }
+  return { rows: rows.map(row => ({ ...row, owner: row.owner?.orgId === orgId ? row.owner : null,
+    posting: row.posting ? { ...row.posting, owner: row.posting.owner?.orgId === orgId ? row.posting.owner : null,
+      clientCompany: row.posting.clientCompany?.orgId === orgId ? row.posting.clientCompany : null } : null,
+  })), total, pending, pageSize, postings, clients, owners, history };
 }
