@@ -644,3 +644,147 @@ O produto estará preparado para receber os nove módulos seguintes sem necessid
 
 Inicie pela etapa 6.1.1 e avance sequencialmente pelas quatro etapas, preservando todas as entregas existentes.
 ```
+
+### Prompt 6.2 — Gestão de colaboradores
+
+Prompt oficial para execução após a fundação 6.1, preservando o módulo 5.
+
+```text
+# MISSÃO CODEX — Módulo 6.2 | Gestão de colaboradores RGA
+
+## 1. Identificação e dependências
+
+Repositório: https://github.com/erickminha/rga-ats
+Branch base: homolog atualizada no início da execução
+Branch sugerida: feat/rga-6-2-colaboradores
+Produto: RGA Gestão Integrada de RH
+
+Ler docs/rga-modulo-6-plano-diretor.md (incluindo o prompt 6.1), docs/rga-modulo-6-1-execucao.md, a arquitetura e o aceite efetivamente entregues pelo 6.1, docs/rga-plano-revisado.md, docs/rga-aceite-operacional.md e prisma/schema.prisma.
+
+Pré-requisito: fundação 6.1 com isolamento, convites, perfis e portais funcionais. Se ainda não estiver integrada, coordenar a dependência; não criar uma autenticação paralela, duplicar modelos propostos ou liberar dados reais. O módulo 5 deve permanecer funcional. Conferir PRs e branches em andamento e as interfaces efetivamente entregues, especialmente 5D/5E (contratação, garantia e admissão). Não presumir que uma entrega planejada já exista.
+
+## 2. Objetivo e limites
+
+Construir o cadastro funcional central de cada empresa cliente, sua estrutura organizacional e o histórico de vínculos. Permitir cadastrar, importar, consultar e manter colaboradores pelo portal autorizado e pela RGA, inclusive aproveitar contratações confirmadas no ATS.
+
+Este cadastro será a referência para benefícios (6.3), férias (6.4), holerites (6.5), cultura e atendimento (6.6), clima (6.7), desempenho (6.8), treinamento (6.9) e assinaturas (6.10). Não antecipar esses módulos. Não implementar folha de pagamento, ponto eletrônico, cálculo trabalhista, eSocial ou emissão fiscal. A contabilidade/DP continua responsável pelos dados oficiais.
+
+## 3. Referências de implementação
+
+Analisar:
+- https://github.com/horilla/horilla-hr — employee/models.py, serviços, formulários e fluxos de cadastro, hierarquia, admissão e desligamento.
+- https://github.com/frappe/hrms — modelos e serviços de ciclo de vida funcional, transferências, promoções e histórico de empregados. Conferir se os modelos mestres de Employee, Department e Designation residem no ERPNext; quando necessário, consultar https://github.com/frappe/erpnext, sem presumir que HRMS os implementa diretamente.
+
+Registrar commits fixados, arquivos realmente lidos, licenças e decisões. Horilla e Frappe são referências de produto e regras de negócio; não instalar seus ambientes Python/Django/Frappe nem importar código sem verificar licença e compatibilidade com AGPL-3.0. Preservar atribuições quando houver reutilização.
+
+Manter Next.js, React, TypeScript, Prisma, Neon, Cloud Run, Cloud Build, R2 privado, Resend e autenticação do 6.1. Reaproveitar os componentes existentes, português brasileiro e mobile-first.
+
+## 4. Modelo de domínio e autorização
+
+Estender HrEmployee (ou equivalente efetivamente implementado no 6.1), sem duplicar User, Contact, ClientCompany, Organization, HrMembership ou cadastro admissional do 5E. HrEmployee representa identidade funcional, não é sinônimo de usuário com login nem de candidato do ATS. Um empregado pode existir sem acesso ao portal; convite não é admissão.
+
+Separar identidade funcional de vínculo empregatício quando necessário para recontratação, múltiplos vínculos legítimos e preservação de histórico. Propor modelos para vínculo, unidade, departamento, cargo, lotação, relação de gestão, histórico de eventos, histórico remuneratório e importação, ajustando nomes ao schema existente. Não reutilizar automaticamente Department do ATS como departamento do cliente. Usar integridade referencial e restrições que impeçam associações entre empresas/organizações; índices por orgId, clientCompanyId, situação e identificadores funcionais. Migrações aditivas, sem apagar ou recadastrar registros existentes.
+
+Autorização no servidor para cada operação: organização, empresa, vínculo/membership ativo, papel, escopo de gestor e titularidade. Consultor RGA somente empresas atribuídas, conforme 6.1. Administrador cliente com escopo próprio; gestor apenas equipe autorizada; DP/contabilidade com atribuições explícitas; colaborador apenas seu próprio registro e campos editáveis. Recrutador ou comercial não ganha acesso funcional/remuneratório automaticamente. Acesso a remuneração é permissão distinta; não retornar valores por padrão em listagem, pesquisa, organograma, API, exportação ou cache. Não usar dados reais em teste.
+
+## 5. Etapa 6.2.1 — Cadastro funcional
+
+### Objetivo
+
+Completar o cadastro mínimo do 6.1 e disponibilizar CRUD funcional em portal da empresa e administração RGA, com visualização individual no portal do colaborador.
+
+Campos essenciais: nome, matrícula interna, identificação da empresa, contato, data efetiva de admissão, tipo de vínculo, jornada de referência, situação funcional, cargo, departamento, unidade e gestor (as relações estruturais são completadas na etapa 6.2.2). CPF, outros documentos e dados adicionais apenas se necessários à finalidade e autorizados; não exigir campos sensíveis sem necessidade. Validar CPF quando utilizado, apresentar mascarado e nunca incluí-lo em logs. Remuneração em acesso restrito, valor monetário exato (Decimal ou centavos), moeda e vigência. Não calcular encargos ou folha. Permitir parametrização de tipos de vínculo e situação sem impor classificação jurídica automática.
+
+Implementar lista paginada, pesquisa, filtros por situação e estrutura disponível, cadastro, edição autorizada, detalhe e histórico inicial. Tratar estados vazios, validações, duplicidade e erros de persistência com mensagens em pt-BR. Matrícula única conforme regra da empresa; CPF/e-mail não são chaves globais de vínculo. Não associar perfis apenas por nome. Não permitir remoção silenciosa de histórico. Convites e alterações de acesso devem usar o serviço do 6.1, sem obrigar todos os colaboradores a criar conta.
+
+Separar campos autodeclarados que o colaborador pode atualizar dos campos funcionais administrados por RH/DP. Não publicar salário ou documentos no organograma.
+
+### Critério de aceite
+
+Criar, consultar e editar registros em duas empresas fictícias; comprovar prevenção de matrícula duplicada no escopo correto, ausência de vazamento remuneratório e rejeição de edição indevida. Colaborador sem conta é administrável; colaborador com conta vê somente os próprios dados permitidos.
+
+## 6. Etapa 6.2.2 — Estrutura organizacional
+
+### Objetivo
+
+Disponibilizar gestão de unidades, departamentos, cargos e relações de liderança por empresa cliente.
+
+Implementar cadastro, edição, hierarquia e inativação de estruturas; cargo e departamento são entidades distintas. Permitir unidade, departamento superior, cargo de referência, gestor e lotação funcional com vigência quando aplicável. Não remover estrutura em uso; orientar transferência/inativação. Validar referências, impedir ciclos (inclusive concorrentes), auto-supervisão, associações cruzadas e gestores inativos. Separar a hierarquia exibida no organograma da autorização efetiva: mudar gestor não pode ampliar acesso sem regra explícita e auditável.
+
+Criar organograma navegável e responsivo, com alternativa acessível em lista/árvore, busca e filtros. Mostrar apenas nome, cargo, unidade e relações autorizadas, sem remuneração ou dados pessoais. Permitir visões de quadro por departamento, cargo, unidade e gestor com contagens reais. Reutilizar a camada de escopo do 6.1 e validar subordinados diretos/indiretos conforme política de acesso definida.
+
+### Critério de aceite
+
+Criar unidade, departamentos e cargos, lotar colaboradores, designar gestores, visualizar organograma e transferir lotação. Rejeitar ciclos e associações a outra empresa. Gestor não consulta equipe alheia nem consegue ampliar seu próprio escopo alterando IDs.
+
+## 7. Etapa 6.2.3 — Histórico funcional
+
+### Objetivo
+
+Manter trilha cronológica de eventos funcionais sem perder informações anteriores.
+
+Implementar eventos de admissão efetiva, promoção, mudança de cargo/lotação/gestor, alteração salarial autorizada, afastamento registrado, retorno, desligamento e recontratação. Eventos com data de vigência, autor, justificativa quando aplicável, antes/depois mínimos e referência ao vínculo. Não registrar informações médicas desnecessárias; controle completo de férias/afastamentos pertence ao 6.4.
+
+Alterações e histórico devem ser atômicos. Definir transições permitidas e rejeitar datas incoerentes; correções por evento retificador auditado, não reescrita silenciosa. Se houver eventos futuros, distinguir agendamento de efetivação e não aplicar antes da vigência; implementar somente o mecanismo necessário e testável. Separar aprovação de candidato, início efetivo e fim de vínculo. Quando houver 5E, reutilizar a admissão e sincronizar por referência estável/idempotente, sem criar duas fontes de verdade. Desligamento deve revogar acessos correspondentes através do 6.1, sem desativar outros vínculos legítimos, afetar ATS ou apagar histórico/documentos sujeitos a retenção. Recontratação preserva identidade, cria novo vínculo/histórico quando necessário e não reativa acesso indevidamente.
+
+Histórico em linha do tempo, com filtros, permissões por evento e remuneração restrita. Notificações e eventos de auditoria não contêm CPF, salário ou informações sensíveis em texto aberto.
+
+### Critério de aceite
+
+Executar admissão, mudança de gestor/lotação, alteração salarial, afastamento/retorno, desligamento e recontratação fictícios. Conferir estado atual, vigências, trilha histórica, revogação imediata do acesso pertinente e preservação dos demais vínculos/ATS. Testar concorrência e tentativa de alteração histórica indevida.
+
+## 8. Etapa 6.2.4 — Integração com ATS e importação
+
+### Objetivo
+
+Cadastrar colaboradores contratados pela RGA sem duplicar cadastros e facilitar implantação do produto para empresas com quadro existente.
+
+### Conversão do ATS
+
+Auditar o fluxo real de Opportunity, Posting, Contact, ClientCompany e registros de contratação/admissão do módulo 5. Disponibilizar ação explícita de converter contratado em colaborador somente após confirmação do início efetivo, identificação inequívoca da empresa e autorização/finalidade documentada. Aprovação ou oferta aceita isoladamente não significa admissão. Se a admissão 5E ainda não estiver pronta, não inventar contratação nem executar conversão real; preparar integração e documentar dependência.
+
+Prévia de dados necessários, empresa, cargo, matrícula a informar, data de início e campos ausentes. Não copiar automaticamente currículo, DISC, parecer, referências, notas privadas, expectativa salarial, consentimentos de recrutamento ou histórico seletivo. Reutilização de avaliação em 6.8 exige finalidade e autorização próprias. O colaborador e o cliente não recebem acesso ao Contact/Opportunity interno. Manter vínculo técnico de origem protegido e idempotente (mesma contratação não cria outro vínculo). Não usar nome isolado para deduplicação; conflitos são resolvidos por responsável autorizado, com evidência. Nenhum cadastro novo sem confirmação.
+
+### Importação em lote
+
+Disponibilizar modelo CSV em português brasileiro e, se houver leitor seguro já disponível, XLSX opcional. Colunas mínimas documentadas, validação de tipos, datas e matrícula, acentos e codificação; tratamento de CPF e salário somente quando necessários e autorizados. Prévia sem alterações, contagem de novos/atualizáveis/duplicados/inválidos/conflitos, erros por linha, seleção explícita de registros e confirmação. Não sobrescrever campos preenchidos ou remuneração silenciosamente; política de atualização e confirmação. Não inferir cargo/gestor/empresa por semelhança de nome; resolver por identificador estável ou revisão manual. Limites de arquivo, linhas e tempo; processamento em lotes transacionais e retomada idempotente se necessário. Auditoria de lote sem dados pessoais em logs. Proteger exportações de injeção de fórmulas CSV e downloads por autorização. Não enviar convites em massa automaticamente; usuário decide e confere destinatários por fluxo 6.1.
+
+### Critério de aceite
+
+Converter uma contratação fictícia vinculada à empresa correta; repetir sem duplicar; negar conversão de aprovado sem admissão, candidato de outra empresa e usuário não autorizado. Importar lote fictício com válidos, repetidos, erros e conflitos; prévia não modifica banco, confirmação importa apenas autorizados, reprocessamento não duplica. Exportar lista no escopo correto e preservar dados existentes.
+
+## 9. Interface e integração
+
+Menu Gestão de RH: Colaboradores e Estrutura organizacional; detalhe com dados funcionais e linha do tempo, remuneração apenas para perfis autorizados. Portal colaborador: Meu perfil funcional com campos próprios autorizados. Administração RGA: filtros por empresa atribuída e indicadores reais. Usar estados de carregamento, vazio, erro e confirmação; não criar botões mortos para benefícios, holerites ou módulos futuros. Não criar menus duplicados do 6.1.
+
+Preparar contratos de serviços e identificadores estáveis de vínculo/empresa para módulos 6.3–6.10; documentar quais campos são fonte de verdade. Não adicionar novas dependências ou infraestrutura sem justificativa. Integrar tarefas e eventos existentes apenas com escopo seguro; não criar segundo motor de tarefas.
+
+## 10. LGPD e segurança
+
+Minimização, finalidade, responsabilidade de tratamento RGA/cliente, base legal aplicável, retenção, exportação e desligamento. Nunca presumir que consentimento para recrutamento autoriza gestão funcional. Não enviar dados funcionais à IA; não usar atributos sensíveis para classificação de pessoas. Aplicar permissões em consultas, mutations, API, arquivos, exportações, cache, jobs e logs. Isolar dados remuneratórios; limitar acesso de suporte e registrar auditoria. R2 privado se houver documentos indispensáveis; módulo documental completo somente em 6.5. Sem informações pessoais em fixtures, screenshots, logs ou GitHub.
+
+## 11. Testes e critérios globais
+
+PostgreSQL descartável com dados fictícios, duas empresas no mesmo tenant e segunda organização. Testar cadastro, edição, matrícula, escopo, remuneração, hierarquia sem ciclos, gestor, eventos e vigências, desligamento/recontratação, conversão ATS, importação/preview/retomada e exportação. Incluir tentativas de IDOR, escalada por perfil, alteração de orgId/clientCompanyId, campos não autorizados, cache cruzado, download/exportação e acesso ao ATS por usuário externo. Testar regressão de recrutamento, portais 6.1, convites e recuperação de senha. Desktop e celular; toda operação importante deve funcionar pela interface. Executar:
+- npm ci
+- npx prisma validate
+- npm run typecheck
+- npm test
+- npm run build
+
+Não testar contra Neon real. Migrações aditivas, avaliar backup e restauração antes de qualquer migração de homologação. Sem mensagens reais, credenciais em código, mudança de IAM/DNS/segredos ou deploy em produção.
+
+## 12. Entrega e documentação
+
+Quatro commits/etapas rastreáveis:
+6.2.1 Cadastro funcional;
+6.2.2 Estrutura organizacional;
+6.2.3 Histórico funcional;
+6.2.4 Integração ATS e importação.
+
+Criar docs/rga-modulo-6-2-arquitetura.md e docs/rga-modulo-6-2-aceite.md, com referências e licenças, modelos, permissões, fluxos, migrações, evidências, resultados de testes, riscos, dependências e decisões. Documentar integração com 6.1 e 5E. Atualizar o plano diretor e matriz de aceite sem remover prompts ou etapas anteriores; marcar etapa somente com evidências e aceite correspondente. PR para homolog após testes e integração coordenada; não sobrepor trabalhos de outros agentes.
+
+Resultado esperado: cadastro funcional completo, hierarquia e organograma, histórico datado e auditado, acesso seguro por empresa e colaborador, importação em lote e aproveitamento autorizado de contratações. O módulo 6.3 poderá utilizar o vínculo funcional existente sem recadastrar empregados.
+
+Iniciar somente após conferir o 6.1. Avançar sequencialmente pelas quatro etapas e registrar qualquer bloqueio real sem mascarar funcionalidade incompleta.
+```
