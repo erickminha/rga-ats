@@ -55,24 +55,70 @@ export function discProfile(scores: Scores): string {
 }
 
 const tendencies = {
-  D: ['priorizar resultados e decisões', 'iniciativa', 'investigar como acolhe contrapontos'],
-  I: ['buscar interação e mobilização', 'comunicação', 'investigar como acompanha compromissos'],
-  S: ['valorizar continuidade e cooperação', 'constância', 'investigar a adaptação a mudanças'],
-  C: ['valorizar critérios e precisão', 'atenção à qualidade', 'investigar como decide com informação incompleta'],
+  D: {
+    preference: 'priorizar resultados e decisões',
+    strength: 'Tomar iniciativa diante de objetivos claros.',
+    development: 'Verificar como acolhe contrapontos antes de decidir.',
+    communication: 'trocas diretas e orientadas à decisão',
+    work: 'atividades com autonomia e metas explícitas',
+    question: 'Conte sobre uma decisão em que mudou de opinião após ouvir a equipe.',
+  },
+  I: {
+    preference: 'buscar interação e mobilização',
+    strength: 'Mobilizar pessoas em torno de uma proposta.',
+    development: 'Verificar como registra e acompanha compromissos.',
+    communication: 'conversas participativas e espaço para trocar ideias',
+    work: 'atividades com interlocução e articulação entre pessoas',
+    question: 'Conte como manteve o acompanhamento de um compromisso após mobilizar o grupo.',
+  },
+  S: {
+    preference: 'valorizar continuidade e cooperação',
+    strength: 'Dar continuidade aos acordos de trabalho da equipe.',
+    development: 'Verificar como ajusta o plano quando as prioridades mudam.',
+    communication: 'escuta, alinhamento e continuidade nas conversas',
+    work: 'atividades com cooperação e acordos de trabalho claros',
+    question: 'Conte como agiu quando uma mudança inesperada afetou a rotina da equipe.',
+  },
+  C: {
+    preference: 'valorizar critérios e precisão',
+    strength: 'Conferir detalhes e explicitar critérios de qualidade.',
+    development: 'Verificar como decide quando a informação está incompleta.',
+    communication: 'conversas precisas, com critérios e informações de apoio',
+    work: 'atividades com análise e critérios de qualidade definidos',
+    question: 'Conte como decidiu quando havia prazo curto e faltavam dados importantes.',
+  },
 };
 
 export function localDiscInterpretation(scores: Scores) {
   const profile = discProfile(scores);
   const ordered = [...dimensions].sort((a, b) => scores[b] - scores[a]);
-  const relevant = ordered.filter(d => scores[d] >= scores[ordered[1]]);
-  const expected = (relevant.length === 2 ? 'As respostas sugerem preferência por ' +
-    relevant.map(d => tendencies[d][0]).join(' e por ') + '.' :
-    'As pontuações próximas indicam tendências compartilhadas. Explore exemplos concretos em entrevista.').slice(0, 400);
-  return { profile, expected, detail: expected + ' São tendências autorrelatadas, a serem contextualizadas por evidências da entrevista.',
-    strengths: [...relevant.slice(0, 2).map(d => tendencies[d][1]), 'adaptar estratégias ao contexto, a verificar'],
-    attention: relevant.map(d => tendencies[d][2]).join(' e '),
-    environment: 'Explore os contextos em que a pessoa relata trabalhar melhor.',
-    interview: 'Solicite exemplos com contexto, ação e resultado para confirmar ou qualificar as tendências.' };
+  const relevant = ordered.filter(dimension => scores[dimension] >= scores[ordered[1]]);
+  const prominent = relevant.map(dimension => tendencies[dimension]);
+  const expected = 'As respostas sugerem preferência por ' +
+    prominent.map(tendency => tendency.preference).join(', ') + '.';
+  const tied = prominent.length > 2 || scores[ordered[0]] === scores[ordered[1]];
+  const detail = 'O relato sugere preferência por ' +
+    prominent.map(tendency => tendency.communication).join(', ') +
+    '. Explore exemplos que ajudem a contextualizar essas preferências de comunicação.';
+  const strengths = prominent.length === 2
+    ? [...prominent.map(tendency => tendency.strength), 'Alternar entre as preferências identificadas conforme a situação, a explorar em entrevista.']
+    : [
+        'Explorar situações em que as preferências autorrelatadas favoreceram o trabalho.',
+        'Identificar contribuições recorrentes nas experiências profissionais relatadas.',
+        'Investigar como a pessoa adapta seu modo de atuar a diferentes contextos.',
+      ];
+  return {
+    profile,
+    expected,
+    detail,
+    strengths,
+    attention: prominent.map(tendency => tendency.development).join(' '),
+    environment: 'Explore de que forma a pessoa relata atuar em ' +
+      prominent.map(tendency => tendency.work).join(', ') + '.',
+    interview: (tied ? 'Explore as dimensões empatadas com o mesmo peso. ' : '') +
+      prominent.map(tendency => tendency.question).join(' ') +
+      ' Peça contexto, ação e resultado.',
+  };
 }
 
 export function validatedDiscInterpretation(value: unknown) {

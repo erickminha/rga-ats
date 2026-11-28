@@ -31,6 +31,19 @@ describe('Instrumento DISC nativo', () => {
     expect(discProfile({ D: 25, I: 25, S: 25, C: 25 })).toContain('equilibrado');
   });
 
+  it('contextualiza comunicação, trabalho e entrevista sem alterar o perfil calculado', () => {
+    const result = localDiscInterpretation({ D: 40, I: 30, S: 20, C: 10 });
+    expect(result.profile).toBe('D/I');
+    expect(result.detail).toContain('trocas diretas');
+    expect(result.environment).toContain('autonomia');
+    expect(result.interview).toContain('mudou de opinião');
+
+    const tied = localDiscInterpretation({ D: 25, I: 25, S: 25, C: 25 });
+    expect(tied.profile).toContain('equilibrado');
+    expect(tied.interview).toContain('dimensões empatadas');
+    expect(validatedDiscInterpretation(tied)).not.toBeNull();
+  });
+
   it('valida a interpretação estruturada e os limites do texto', () => {
     const valid = localDiscInterpretation({ D: 40, I: 30, S: 20, C: 10 });
     expect(validatedDiscInterpretation(valid)?.strengths).toHaveLength(3);

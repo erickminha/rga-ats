@@ -156,7 +156,7 @@ async function interpret(ctx: SessionContext, scores: Scores, methodology: strin
   if (!simulation) {
     const config = await discAiConfiguration(orgId);
     for (const { provider, model } of config.providers) {
-      const cacheKey = fingerprint(JSON.stringify(['disc-interpretation-1', methodology, scores, provider, model]));
+      const cacheKey = fingerprint(JSON.stringify(['disc-interpretation-2', methodology, scores, provider, model]));
       const previous = await db.nativeDisc.findFirst({
         where: { simulation: false, opportunity: { orgId, ...available }, results: { path: ['cacheKey'], equals: cacheKey } },
         orderBy: { createdAt: 'desc' }, select: { results: true },
