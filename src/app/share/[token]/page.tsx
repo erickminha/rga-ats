@@ -104,6 +104,15 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
     .filter((s) => s.count > 0);
   const stageMax = Math.max(...byStage.map((s) => s.count), 1);
 
+  const byPosting = new Map<string, { active: number; hired: number }>();
+  for (const opportunity of opportunities) {
+    if (!opportunity.postingId) continue;
+    const counts = byPosting.get(opportunity.postingId) ?? { active: 0, hired: 0 };
+    if (opportunity.status === 'ACTIVE') counts.active++;
+    if (opportunity.status === 'HIRED') counts.hired++;
+    byPosting.set(opportunity.postingId, counts);
+  }
+
   const stats = [
     { label: 'Candidatos', value: opportunities.length },
     { label: 'Em processo', value: active.length },
@@ -129,12 +138,27 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         ))}
       </div>
 
+      {payload.scope === 'client' ? (
+        <section className="mt-8 rounded-card bg-surface p-5">
+          <h2 className={sectionLabel}>Vagas acompanhadas</h2>
+          <ul className="mt-3 divide-y divide-line">
+            {postings.map((posting) => {
+              const counts = byPosting.get(posting.id);
+              return <li key={posting.id} className="flex flex-wrap justify-between gap-1 py-2 text-sm">
+                <span className="min-w-0 break-words font-medium">{posting.title}</span>
+                <span className="text-ink-2">{counts?.active ?? 0} em processo · {counts?.hired ?? 0} contratado(s)</span>
+              </li>;
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {byStage.length ? (
         <section className="mt-8 rounded-card bg-surface p-5">
           <h2 className={`mb-4 ${sectionLabel}`}>Funil ativo</h2>
           <div className="flex flex-col gap-3">
             {byStage.map((s) => (
-              <div key={s.name} className="grid grid-cols-[140px_1fr_32px] items-center gap-3">
+              <div key={s.name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] sm:grid-cols-[140px_1fr_32px] items-center gap-3">
                 <span className="truncate text-sm">{s.name}</span>
                 <DitherBar value={s.count} max={stageMax} label={`${s.name}: ${s.count}`} />
                 <span className="text-right text-xs tabular-nums text-ink-2">{s.count}</span>

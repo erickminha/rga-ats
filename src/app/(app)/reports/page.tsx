@@ -122,7 +122,7 @@ export default async function ReportsPage({
       : Promise.resolve([]),
     interviewerLoad(ctx.orgId),
     recruiterProductivity(ctx.orgId),
-    db.offer.groupBy({ by: ['status'], where: { orgId: ctx.orgId }, _count: true }),
+    db.offer.groupBy({ by: ['status'], where: { orgId: ctx.orgId, sentAt: { not: null } }, _count: true }),
     avgDaysToHireFor(ctx.orgId),
     isAdmin
       ? Promise.all([
@@ -152,19 +152,6 @@ export default async function ReportsPage({
 
   const [totalOpportunities, hired, archived, openPostings] = totals;
 
-  if (totalOpportunities === 0) {
-    return (
-      <div>
-        <PageHeader title="Relatórios" subtitle="Funil, origens e resultados" />
-        <EmptyState
-          icon={BarChart3}
-          title="Nenhum dado para o relatório"
-          description="Os relatórios são atualizados conforme as candidaturas avançam pelo funil."
-        />
-      </div>
-    );
-  }
-
   const stageData = stages.map((s) => ({
     name: s.name,
     count: stageCounts.find((c) => c.stageId === s.id)?._count ?? 0,
@@ -188,7 +175,7 @@ export default async function ReportsPage({
   const reasonsById = new Map(archiveReasons.map((reason) => [reason.id, reason]));
   for (const group of archiveCounts) archiveCategories[outcomeCategory(reasonsById.get(group.archiveReasonId ?? ''))] += group._count;
   const stats = [
-    { label: "Candidatos", value: String(totalOpportunities) },
+    { label: "Participações", value: String(totalOpportunities) },
     { label: "Em andamento", value: String(totalOpportunities - hired - archived) },
     { label: "Contratados", value: String(hired) },
     ...Object.entries(archiveCategories).map(([key, count]) => ({
@@ -196,8 +183,8 @@ export default async function ReportsPage({
     })),
     { label: "Vagas abertas", value: String(openPostings) },
     { label: "Média de dias até contratação", value: avgDaysToHire !== null ? String(avgDaysToHire) : '—' },
-    { label: "Propostas enviadas", value: String(offerTotal) },
-    { label: "Aceite de propostas", value: acceptanceRate !== null ? `${acceptanceRate}%` : '—' },
+    { label: "Ofertas enviadas a candidatos", value: String(offerTotal) },
+    { label: "Aceite de ofertas a candidatos", value: acceptanceRate !== null ? `${acceptanceRate}%` : '—' },
   ];
 
   const dimLabel = { posting: 'Vaga', department: 'Departamento', owner: 'Responsável' } as const;
@@ -213,13 +200,18 @@ export default async function ReportsPage({
               Criar relatório
             </a>
             {isAdmin ? <a href="/api/reports/export" className={btnSecondary}>
-              Exportar CSV
+              Exportar participações (CSV)
             </a> : null}
           </>
         }
       />
 
       <div className="mx-6 mt-4 flex flex-col gap-8 pb-8">
+        {totalOpportunities === 0 ? <EmptyState
+          icon={BarChart3}
+          title="Nenhuma participação no funil"
+          description="Os resultados serão preenchidos conforme a equipe registra participações."
+        /> : null}
         <SavedReports
           reports={savedReports.map((r) => ({
             id: r.id,

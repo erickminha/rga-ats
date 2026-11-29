@@ -1,3 +1,4 @@
+import { referralRelationships } from '@/lib/i18n/pt-BR/referrals';
 import { UserPlus } from 'lucide-react';
 import type { loadReferralsPage } from '@/app/(app)/page-loaders';
 import { PageHeader } from '@/components/page-header';
@@ -39,7 +40,7 @@ export function ReferralsScreen({ data }: { data: Awaited<ReturnType<typeof load
           />
         ) : (
           <section>
-            <SectionHeader title="Enviada" />
+            <SectionHeader title="Indicações registradas" />
             <div className={`${surface} divide-y divide-line overflow-hidden`}>
               {data.referrals.map((r) => (
                 <a
@@ -65,7 +66,7 @@ export function ReferralsScreen({ data }: { data: Awaited<ReturnType<typeof load
                     </div>
                     <p className="mt-2 text-xs text-ink-2">
                       Indicada por {r.referrerName}
-                      {r.relationship ? ` · ${r.relationship.replace(/-/g, ' ')}` : ''}
+                      {r.relationship ? ` · ${Object.hasOwn(referralRelationships, r.relationship) ? referralRelationships[r.relationship] : r.relationship}` : ''}
                       {' · '}
                       <LocalTime date={r.createdAt} options={{ month: 'short', day: 'numeric' }} />
                     </p>
