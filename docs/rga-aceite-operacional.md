@@ -84,3 +84,7 @@ A revisão mais recente da jornada, a situação por funcionalidade, as evidênc
 | Resend, WhatsApp e agendamento em homologação | Pendente de validação externa | Simulação do provedor, link de encaminhamento de teste e operação recorrente local. |
 
 Relatório, inventário e evidências em [Fechamento 5D](rga-fechamento-5d-comercial.md).
+
+## Consolidação do módulo 5
+
+A [matriz consolidada do módulo 5](rga-fechamento-modulo-5.md) registra os PRs reunidos, a evidência local, as migrações e as verificações ainda necessárias na revisão publicada. A aplicação do DISC na Central por profissional usa a [chave confirmada nos cabeçalhos e no formulário](rga-disc-chave-historica.md).

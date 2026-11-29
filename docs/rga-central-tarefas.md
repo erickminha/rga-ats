@@ -1,4 +1,7 @@
-# Central de tarefas — versão básica
+# Central de tarefas
+
+## Entrega inicial do PR #41
+
 A rota /tasks permite cadastrar tarefa geral ou vinculada a uma participação ativa recente, escolher responsável e prazo, pesquisar por título, filtrar situação/responsável, acompanhar contadores, editar, concluir e reabrir. Mantém tarefas de candidatos e participações pausadas. Usa a tabela Task existente, sem migração nem dados fictícios. Prazos são datas de calendário em Brasília; a gravação mantém UTC à meia-noite para compatibilidade. Não inclui alertas automáticos, recorrência ou prioridade, nem gera tarefas reais por conta própria. Testes de unidade e integração incluídos; validar build e execução autenticada antes do aceite.
 
 ## Operação da Central de Tarefas

@@ -377,8 +377,9 @@ export async function sendEmailAction(_prev: FormState, formData: FormData): Pro
 
   if (!subject || !body) return { error: 'Preencha o assunto e a mensagem.' };
 
-  const scheduledAt = scheduledAtRaw ? brasiliaDateTime(scheduledAtRaw) : null;
-  if (scheduledAtRaw && (!scheduledAt || +scheduledAt <= Date.now())) {
+  const explicitZone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(scheduledAtRaw);
+  const scheduledAt = explicitZone ? new Date(scheduledAtRaw) : brasiliaDateTime(scheduledAtRaw);
+  if (scheduledAtRaw && (!scheduledAt || !Number.isFinite(+scheduledAt) || +scheduledAt <= Date.now())) {
     return { error: 'Informe uma data futura no horário de Brasília ou deixe o agendamento em branco.' };
   }
 
