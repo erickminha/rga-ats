@@ -56,19 +56,23 @@ Níveis usados nesta revisão. **1** ausente, **2** parcial, **3** implementada 
 
 - Neon do projeto `rga-ats` com PostgreSQL 18, branch `homolog` disponível e janela de recuperação de seis horas. A consulta também confirmou a existência de branches de backup da homologação. Nenhuma consulta a cadastros ou escrita foi executada no Neon.
 - Bucket R2 `rga-ats-homolog` com domínio público `r2.dev` desativado, sem domínios personalizados e regra de descarte de uploads multipart incompletos após sete dias.
-- A conferência em Cloud Run depende do acesso à revisão implantada e ao Cloud Scheduler. Permanecem pendentes a identidade do serviço para Sheets e Drive, os agendamentos de sincronização e notificações, a disponibilidade do ClamAV e a entrega real por Resend com destinatário autorizado. A pipeline local usou arquivos e credenciais apenas de teste.
+- A conferência em Cloud Run depende do acesso à revisão implantada e ao Cloud Scheduler. O proxy do ambiente de testes bloqueou a conexão HTTPS ao endereço proposto de homologação. Permanecem pendentes a identidade do serviço para Sheets e Drive, os agendamentos de sincronização e notificações, a disponibilidade do ClamAV e a entrega real por Resend com destinatário autorizado. A execução local usou arquivos e credenciais apenas de teste.
 
 ## Verificação da integração
 
-A jornada no Chromium usou desktop de 1440 × 900, celular de 390 × 844, duas organizações fictícias e PostgreSQL 16 descartável. Pelo navegador, o roteiro cadastrou a empresa, gerou proposta e contrato em PDF, publicou a vaga e sua arte, registrou candidatura móvel com origem, fez triagem e agendou entrevista. O DISC independente foi parcialmente salvo e retomado no celular, produziu os escores 40/30/20/10, passou por revisão humana e foi reaproveitado com autorização no parecer. O roteiro emitiu a versão do parecer, apresentou um finalista no portal do cliente e registrou aprovação, contratação e início efetivo separadamente.
+A jornada no Chromium usou o build de produção executado localmente por HTTPS, desktop de 1440 × 900, celular de 390 × 844, duas organizações fictícias e PostgreSQL 16 descartável. Pelo navegador, o roteiro cadastrou a empresa, gerou proposta e contrato em PDF, publicou a vaga e sua arte, registrou candidatura móvel com origem, fez triagem e agendou entrevista. O DISC independente foi parcialmente salvo e retomado no celular, produziu os escores 40/30/20/10, passou por revisão humana e foi reaproveitado com autorização no parecer. O roteiro emitiu a versão do parecer, apresentou um finalista no portal do cliente e registrou aprovação, contratação e início efetivo separadamente.
 
 Na sequência, a equipe de teste conferiu um documento privado, registrou pagamento parcial e quitação, cobrança e nota fiscal, abriu a reposição sem nova cobrança e gerou as avaliações de 30, 45, 60 e 90 dias. A devolutiva do gestor e a autoavaliação de um ciclo foram enviadas de links distintos no celular e apareceram no relatório individual. O roteiro confirmou a recusa de acesso aos PDFs comerciais, admissionais e DISC por outra organização. Uma segunda passagem usou o build de produção executado localmente e abriu as 16 entradas pelos menus de desktop e celular, incluindo o menu Mais.
+
+Em uma organização fictícia ainda sem cadastros operacionais, a auditoria no celular abriu o banco de talentos a partir do DISC e o formulário de candidatura a partir da Central de Comunicação. Também conferiu as ações iniciais de pareceres, admissão, comercial e tarefas.
+
+O ensaio local do build exercitou o cliente S3 por HTTPS com três gravações assinadas e duas leituras, além de três trocas pelo protocolo `INSTREAM` do ClamAV. O armazenamento e o scanner eram simulados. A validação dos serviços reais permanece na matriz de aceite.
 
 - [Tela financeira em desktop](evidencias-modulo-5/financeiro-desktop.png)
 - [Admissão e desempenho em celular](evidencias-modulo-5/admissao-e-desempenho-celular.png)
 - [Evidências da Central DISC](evidencias-disc-nativo/)
 
-O PostgreSQL 16 da jornada recebeu 57 migrações. O ensaio de backup usou `pg_dump -Fc` e `pg_restore --exit-on-error` em outro banco descartável. Origem e destino registraram os mesmos totais para migrações (57), organizações fictícias (2), contratos (5), DISC revisados (3), admissões efetivas (3), documentos conferidos (3), ciclos de desempenho (8) e ciclos com as duas devolutivas (1). A checagem valida a restauração do banco e dos metadados. A restauração dos objetos do R2 continua no roteiro operacional.
+O PostgreSQL 16 da jornada recebeu 57 migrações. O ensaio de backup usou `pg_dump -Fc` e `pg_restore --exit-on-error` em outro banco descartável. Origem e destino registraram os mesmos totais para migrações (57), organizações fictícias (2), contratos (7), DISC revisados (4), admissões efetivas (4), documentos conferidos (4), ciclos de desempenho (12) e ciclos com as duas devolutivas (2). A checagem valida a restauração do banco e dos metadados. A restauração dos objetos do R2 continua no roteiro operacional.
 
 Um segundo banco descartável partiu do esquema de `homolog` e recebeu um currículo com texto registrado, uma tarefa em andamento e um questionário DISC parcialmente respondido. As cinco novas migrações preservaram o texto, o vínculo da tarefa e o rascunho do questionário.
 

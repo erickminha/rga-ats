@@ -90,7 +90,10 @@ export default async function CommunicationPage({ searchParams }: { searchParams
       <section className={surface + ' grid content-start gap-3 p-4'}>
         <h2 className="font-semibold">Participações</h2>
         <p className="text-sm">{total} resultado(s)</p>
-        {!results.length && <p className="text-sm">Cadastre uma candidatura ou ajuste a pesquisa.</p>}
+        {!results.length && <div className="grid gap-2 text-sm">
+          <p>Nenhuma participação encontrada. Ajuste a pesquisa ou cadastre uma candidatura.</p>
+          <Link href="/contacts/new?mode=application" className="underline">Cadastrar candidatura</Link>
+        </div>}
         {results.map(row => <Link key={row.id} href={address(page, row.id) + '#mensagens'} aria-current={selected?.id === row.id ? 'page' : undefined}
           className="block break-words rounded-field border border-line p-2 text-sm aria-[current=page]:border-brand">
           <strong>{row.contact.name}</strong><br />{row.posting?.orgId === orgId ? row.posting.title : 'Sem vaga'}

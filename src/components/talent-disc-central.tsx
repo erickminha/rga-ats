@@ -82,7 +82,7 @@ export async function TalentDiscCentral({ctx, params}: {ctx: SessionContext; par
   const realAvailable = realDiscAvailable();
   return <main className="grid gap-4 p-5">
     <PageHeader title="Central DISC" subtitle="Avaliações por profissional, sem necessidade de vínculo com vaga."/>
-    <div className="flex flex-wrap gap-4 text-sm"><Link className="font-medium underline" href="/disc">Banco de talentos</Link><Link className="underline" href="/disc?modo=vagas">Avaliações nativas por vaga</Link></div>
+    <div className="flex flex-wrap gap-4 text-sm"><Link className="font-medium underline" href="/disc">Avaliações por profissional</Link><Link className="underline" href="/disc?modo=vagas">Avaliações nativas por vaga</Link></div>
     <p className="text-sm">As avaliações nativas calculam as pontuações ao receber as respostas e passam por revisão humana. A central também registra avaliações externas autorizadas.</p>
     {params.aviso && <p role="status" className="rga-card p-3">{params.aviso.slice(0,250)}</p>}
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -99,7 +99,10 @@ export async function TalentDiscCentral({ctx, params}: {ctx: SessionContext; par
         <label className="grid text-sm">Situação<select name="estado" defaultValue={status} className={field}><option value="">Todos</option>{Object.entries({ ...states, ...nativeStates }).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
         <button className={btn}>Buscar</button>
       </form>
-      {contacts.length===0 && <p>Nenhum profissional autorizado corresponde à busca.</p>}
+      {!contacts.length && (eligible ? <p>Nenhum profissional autorizado corresponde à busca.</p> : <div className="grid gap-2 text-sm">
+        <p>Cadastre um profissional ou registre a autorização vigente na ficha de um contato.</p>
+        <Link href="/contacts" className="underline">Abrir banco de talentos</Link>
+      </div>)}
       <p className="text-sm">Até 40 resultados. Refine pelo nome para localizar qualquer profissional.</p>
       <div className="grid gap-2 sm:grid-cols-2">{contacts.map(c=><Link key={c.id} className="rounded-lg border border-line p-3 break-words" href={'/disc?'+new URLSearchParams({profissional:c.id,busca:q,estado:status})+'#avaliacoes'}><strong>{c.name}</strong><p className="text-sm">{c.headline || 'Cargo não informado'} · {c._count.talentDiscs + c._count.independentDiscs} registro(s)</p></Link>)}</div>
     </section>
