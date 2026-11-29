@@ -34,9 +34,9 @@ import { Badge, Chip, SectionHeader, StatusDot } from '@/components/ui/primitive
 export type { ReviewMeeting } from '@/server/notetakers/review';
 
 const REASON_LABEL: Record<AttachOption['reason'], string> = {
-  email: 'Email in meeting',
-  name: 'Name in meeting',
-  time: 'Same time',
+  email: 'E-mail na reunião',
+  name: 'Nome na reunião',
+  time: 'Horário próximo',
 };
 
 const PROFILE = 'profile';
@@ -82,16 +82,16 @@ function Confirmation({ done }: { done: Done }) {
       <p className="min-w-0 flex-1 text-sm text-ink">
         {to ? (
           <>
-            {done.linked ? 'A teammate had already attached this recording to ' : 'Attached to '}
+            {done.linked ? 'A gravação já estava anexada a ' : 'Gravação anexada a '}
             <Link href={`/candidates/${to.opportunityId}`} className="font-medium underline-offset-2 hover:underline">
               {to.contactName}
             </Link>
             {to.interviewTitle ? <span className="text-ink-2"> · {to.interviewTitle}</span> : <span className="text-ink-2"> · perfil</span>}
           </>
         ) : (
-          'Attached.'
+          'Gravação anexada.'
         )}
-        <span className="block truncate text-xs text-ink-2">{done.meeting.title || 'Untitled meeting'}</span>
+        <span className="block truncate text-xs text-ink-2">{done.meeting.title || 'Reunião sem título'}</span>
       </p>
       {to ? (
         <Link href={`/candidates/${to.opportunityId}`} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
@@ -102,8 +102,6 @@ function Confirmation({ done }: { done: Done }) {
   );
 }
 
-const COUNT_WORDS = ['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-
 export function SameNameNotes({ warnings }: { warnings: SameNameWarning[] }) {
   if (!warnings.length) return null;
   return (
@@ -111,7 +109,7 @@ export function SameNameNotes({ warnings }: { warnings: SameNameWarning[] }) {
       {warnings.map((w) => (
         <p key={w.name.toLowerCase()} className="flex items-start gap-2 text-xs text-ink-2">
           <StatusDot tone="caution" className="mt-[5px]" />
-          {COUNT_WORDS[w.count] ?? w.count} candidatos com o nome {w.name} . Confira o e-mail e a vaga.
+          {w.count} candidatos com o nome {w.name}. Confira o e-mail e a vaga.
         </p>
       ))}
     </div>
@@ -124,7 +122,7 @@ function PersonLines({ person }: { person: PersonTarget }) {
     <div className="min-w-0">
       <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-medium text-ink">{person.name}</span>
-        <span className="truncate text-xs text-ink-2">{person.email ?? 'No email on file'}</span>
+        <span className="truncate text-xs text-ink-2">{person.email ?? 'Sem e-mail cadastrado'}</span>
       </p>
       <p className="mt-0.5 truncate text-xs text-ink-2">
         {person.role ?? "Sem vaga vinculada"}
@@ -132,11 +130,11 @@ function PersonLines({ person }: { person: PersonTarget }) {
         {' · '}
         {person.interview ? (
           <>
-            {person.interview.when === 'next' ? "Próxima" : 'Last'}: {person.interview.title},{' '}
+            {person.interview.when === 'next' ? "Próxima" : 'Última'}: {person.interview.title},{' '}
             <LocalTime date={person.interview.startAt} options={{ month: 'short', day: 'numeric' }} />
           </>
         ) : (
-          'No interviews'
+          'Sem entrevistas'
         )}
       </p>
     </div>
@@ -174,7 +172,7 @@ function TargetPicker({ person, value, onChange }: { person: PersonTarget; value
             onChange={(opportunityId) => onChange({ opportunityId, interviewId: '' })}
             options={person.applications.map((a) => ({
               value: a.opportunityId,
-              label: `${a.postingTitle ?? "Sem vaga vinculada"}${a.archived ? ' (archived)' : ''}`,
+              label: `${a.postingTitle ?? "Sem vaga vinculada"}${a.archived ? ' (encerrada)' : ''}`,
             }))}
           />
         </Field>
@@ -185,7 +183,7 @@ function TargetPicker({ person, value, onChange }: { person: PersonTarget; value
           onChange={(v) => onChange({ opportunityId: app.opportunityId, interviewId: v === PROFILE ? '' : v })}
           options={[
             ...app.interviews.map((iv) => ({ value: iv.id, label: `${iv.title} · ${fmt(iv.startAt)}` })),
-            { value: PROFILE, label: 'Their profile, without an interview' },
+            { value: PROFILE, label: 'Ficha do candidato, sem entrevista' },
           ]}
         />
       </Field>
@@ -264,7 +262,7 @@ function ReviewCard({ meeting, onAttached }: { meeting: ReviewMeeting; onAttache
                   <div className="min-w-0 flex-1">
                     <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
                       <span className="font-medium text-ink">{o.candidate.name}</span>
-                      <span className="truncate text-xs text-ink-2">{o.candidate.email ?? 'No email on file'}</span>
+                      <span className="truncate text-xs text-ink-2">{o.candidate.email ?? 'Sem e-mail cadastrado'}</span>
                     </p>
                     <p className="mt-0.5 truncate text-xs text-ink-2">
                       {o.candidate.postingTitle ?? "Sem vaga vinculada"} · {o.interviewTitle} ·{' '}
@@ -291,9 +289,9 @@ function ReviewCard({ meeting, onAttached }: { meeting: ReviewMeeting; onAttache
         {meeting.peopleNamed.map((group) => (
           <div key={group.name.toLowerCase()} className="mt-2 flex flex-col gap-2">
             <p className="text-xs font-medium text-ink-2">
-              {group.alsoAbove ? 'Other people' : 'People'} com o nome {group.name}
+              {group.alsoAbove ? 'Outras pessoas' : 'Pessoas'} com o nome {group.name}
             </p>
-            <div role="radiogroup" aria-label={`People named ${group.name}`} className="flex flex-col gap-1">
+            <div role="radiogroup" aria-label={`Pessoas com o nome ${group.name}`} className="flex flex-col gap-1">
               {group.people.map((p) => (
                 <div key={p.contactId} className="flex flex-col gap-2">
                   <ChoiceRow name={radio} value={p.contactId} checked={choice === `p:${p.contactId}`} onSelect={() => setChoice(`p:${p.contactId}`)}>

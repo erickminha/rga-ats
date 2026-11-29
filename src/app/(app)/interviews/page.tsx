@@ -1,13 +1,15 @@
 import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { Suspense } from 'react';
 import { loadInterviewsPage } from '@/app/(app)/page-loaders';
+import { canManageRecruiting, requireAuthenticatedSession } from '@/lib/session';
 import { PageSkeleton } from '@/components/page-skeleton';
 import { InterviewsScreen } from './screen';
 
 export const metadata = { title: navigation.interviews };
 
 async function InterviewsContent() {
-  return <InterviewsScreen data={await loadInterviewsPage()} />;
+  const [data, ctx] = await Promise.all([loadInterviewsPage(), requireAuthenticatedSession()]);
+  return <InterviewsScreen data={data} canSchedule={canManageRecruiting(ctx)} />;
 }
 
 // The header + skeleton stream immediately; the data follows in the same response.

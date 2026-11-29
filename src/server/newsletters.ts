@@ -1,10 +1,9 @@
-import nodemailer from 'nodemailer';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { actorOf, emitEvent } from '@/server/events';
 import { readBrand } from '@/lib/brand';
 import type { SessionContext } from '@/lib/session';
-import { emailDeliveryError, renderTemplate } from '@/server/email';
+import { configuredEmailTransport, emailDeliveryError, emailTransportConfigured, renderTemplate } from '@/server/email';
 import {
   renderNewsletterHtml,
   renderNewsletterText,
@@ -26,9 +25,7 @@ import {
  * next run right away while copies are left.
  * Batches are claimed with FOR UPDATE SKIP LOCKED, so two runs never take
  * the same rows. Each copy carries a signed unsubscribe link and RFC 8058
- * one-click unsubscribe headers. Delivery goes through SMTP_URL like every
- * other email; without it, a production server won't start a send (nothing
- * would leave it), and development marks copies sent.
+ * one-click unsubscribe headers. Delivery requires the configured SMTP or Resend transport.
  */
 
 export class NewsletterError extends Error {}
@@ -37,8 +34,8 @@ const BATCH = 25;
 /** A claimed copy not finished in this long was interrupted mid-send: failed, never resent. */
 const STALE_CLAIM_MS = 15 * 60_000;
 
-export const deliveryConfigured = () => !!process.env.SMTP_URL;
-export const canSendNewsletters = () => deliveryConfigured() || process.env.NODE_ENV !== 'production';
+export const deliveryConfigured = emailTransportConfigured;
+export const canSendNewsletters = deliveryConfigured;
 
 /** The contacts a newsletter goes to. */
 export function audienceWhere(orgId: string): Prisma.ContactWhereInput {
@@ -64,8 +61,8 @@ export type NewsletterInput = { subject: string; body: string; postingIds: strin
 function clean(input: NewsletterInput): NewsletterInput {
   const subject = input.subject.trim().slice(0, 200);
   const body = input.body.trim().slice(0, 20_000);
-  if (!subject) throw new NewsletterError('Add a subject.');
-  if (!body) throw new NewsletterError('Write the message.');
+  if (!subject) throw new NewsletterError('Informe um assunto.');
+  if (!body) throw new NewsletterError('Escreva a mensagem.');
   return { subject, body, postingIds: [...new Set(input.postingIds)].slice(0, 12) };
 }
 
@@ -82,15 +79,16 @@ export async function saveNewsletter(ctx: SessionContext, id: string | null, raw
   if (!id) {
     return db.newsletter.create({ data: { orgId: ctx.orgId, createdById: ctx.userId, ...input, postingIds } });
   }
-  const existing = await db.newsletter.findFirst({ where: { id, orgId: ctx.orgId } });
-  if (!existing) throw new NewsletterError('Newsletter not found.');
-  if (existing.status !== 'DRAFT') throw new NewsletterError('This newsletter has already been sent.');
-  return db.newsletter.update({ where: { id }, data: { ...input, postingIds } });
+  const updated = await db.newsletter.updateMany({
+    where: { id, orgId: ctx.orgId, status: 'DRAFT' }, data: { ...input, postingIds },
+  });
+  if (!updated.count) throw new NewsletterError('Rascunho indisponível para edição.');
+  return { id };
 }
 
 export async function deleteNewsletter(ctx: SessionContext, id: string) {
   const { count } = await db.newsletter.deleteMany({ where: { id, orgId: ctx.orgId, status: 'DRAFT' } });
-  if (!count) throw new NewsletterError('Only drafts can be deleted.');
+  if (!count) throw new NewsletterError('Apenas rascunhos podem ser excluídos.');
 }
 
 // ---------- rendering one copy ----------
@@ -141,11 +139,11 @@ function fromFor(orgName: string): string {
   return `"${orgName.replace(/["\\\r\n]/g, '').slice(0, 80)}" <${address}>`;
 }
 
-type Transport = ReturnType<typeof nodemailer.createTransport> | null;
+type Transport = ReturnType<typeof configuredEmailTransport>;
 
 async function deliverCopy(transport: Transport, n: NonNullable<Sendable>, baseUrl: string, to: string, contactId: string | null, name: string) {
   const content = contentFor(n, baseUrl, contactId, name);
-  if (!transport) return; // development without SMTP: recorded as sent
+  if (!transport) throw new NewsletterError('O envio de comunicados requer SMTP ou Resend.');
   await transport.sendMail({
     from: fromFor(n.org.name),
     to,
@@ -162,15 +160,15 @@ async function deliverCopy(transport: Transport, n: NonNullable<Sendable>, baseU
   });
 }
 
-const transportOrNull = (): Transport => (process.env.SMTP_URL ? nodemailer.createTransport(process.env.SMTP_URL) : null);
+const transportOrNull = (): Transport => canSendNewsletters() ? configuredEmailTransport() : null;
 
 /** A copy to the sender, to see it in a real inbox before everyone does. */
 export async function sendTestNewsletter(ctx: SessionContext, id: string, baseUrl: string) {
   const n = await loadSendable(id);
-  if (!n || n.orgId !== ctx.orgId) throw new NewsletterError('Newsletter not found.');
-  const me = await db.user.findUnique({ where: { id: ctx.userId ?? '' }, select: { email: true, name: true } });
-  if (!me?.email) throw new NewsletterError('Your account has no email address.');
-  if (!canSendNewsletters()) throw new NewsletterError('Email delivery isn’t set up on this server yet.');
+  if (!n || n.orgId !== ctx.orgId) throw new NewsletterError('Comunicado indisponível.');
+  const me = await db.user.findFirst({ where: { id: ctx.userId ?? '', orgId: ctx.orgId, deactivatedAt: null }, select: { email: true, name: true } });
+  if (!me?.email) throw new NewsletterError('Sua conta não tem endereço de e-mail.');
+  if (!canSendNewsletters()) throw new NewsletterError('O envio requer SMTP_URL ou RESEND_API_KEY e EMAIL_FROM.');
   await deliverCopy(transportOrNull(), n, baseUrl, me.email, null, me.name ?? '');
   return me.email;
 }
@@ -178,7 +176,7 @@ export async function sendTestNewsletter(ctx: SessionContext, id: string, baseUr
 /** The email as a reader would see it, from unsaved input: for the editor's preview. */
 export async function previewNewsletter(ctx: SessionContext, input: NewsletterInput, baseUrl: string): Promise<string> {
   const org = await db.organization.findUnique({ where: { id: ctx.orgId }, select: { name: true, slug: true, logoFileId: true, brand: true } });
-  if (!org) throw new NewsletterError('Organization not found.');
+  if (!org) throw new NewsletterError('Organização indisponível.');
   const ids = input.postingIds.slice(0, 12);
   const postings = await db.posting.findMany({
     where: { orgId: ctx.orgId, id: { in: ids }, state: 'PUBLISHED' },
@@ -198,15 +196,15 @@ export async function previewNewsletter(ctx: SessionContext, input: NewsletterIn
 
 /** Freeze the audience and start sending. Returns how many it's going to. */
 export async function startNewsletter(ctx: SessionContext, id: string, baseUrl: string): Promise<number> {
-  if (!canSendNewsletters()) throw new NewsletterError('Email delivery isn’t set up on this server yet.');
+  if (!canSendNewsletters()) throw new NewsletterError('O envio requer SMTP_URL ou RESEND_API_KEY e EMAIL_FROM.');
   const n = await db.newsletter.findFirst({ where: { id, orgId: ctx.orgId } });
-  if (!n) throw new NewsletterError('Newsletter not found.');
+  if (!n) throw new NewsletterError('Comunicado indisponível.');
   // Claim the draft: only one start can move it out of DRAFT
   const claimed = await db.newsletter.updateMany({
     where: { id, status: 'DRAFT' },
     data: { status: 'SENDING', sendStartedAt: new Date(), sentById: ctx.userId, baseUrl },
   });
-  if (!claimed.count) throw new NewsletterError('This newsletter has already been sent.');
+  if (!claimed.count) throw new NewsletterError('O comunicado já saiu do estado de rascunho.');
 
   let total = 0;
   let cursor: string | undefined;
@@ -269,6 +267,7 @@ export async function processNewsletters(budgetMs = 40_000): Promise<{ sent: num
 
   const sending = await db.newsletter.findMany({ where: { status: 'SENDING' }, select: { id: true }, orderBy: { sendStartedAt: 'asc' } });
   const transport = transportOrNull();
+  if (!transport) return { sent: 0, more: false };
   let sent = 0;
   for (const { id } of sending) {
     const n = await loadSendable(id);
