@@ -11,7 +11,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const file = await db.storedFile.findFirst({
-    where: { ...resumeAccess(ctx), id, deletePendingAt: null, AND: [
+    where: { ...resumeAccess(ctx), id, deletePendingAt: null, commercialContract: null, commercialInvoice: null, AND: [
       { OR: [{ contactId: null }, { contact: { orgId: ctx.orgId, isAnonymized: false } }] },
       { OR: [
         { resumeVersion: false },

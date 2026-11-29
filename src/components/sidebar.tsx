@@ -4,7 +4,7 @@ import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, MessagesSquare } from 'lucide-react';
+import { BriefcaseBusiness, LogOut, MessagesSquare } from 'lucide-react';
 import { RgaDashboard, RgaJobs, RgaPipeline, RgaTalents, RgaClients, RgaInterviews, RgaTasks, RgaReports, RgaReview, RgaReferrals, RgaSettings, RgaSearch, RgaMore, RgaDisc, RgaAi } from '@/components/ui/rga-icons';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -22,6 +22,7 @@ const menu = [
   { href: '/postings', label: 'Vagas', short: 'Vagas', icon: RgaJobs, group: 'OPERAÇÃO' },
   { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'OPERAÇÃO' },
   { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'OPERAÇÃO' },
+  { href: '/comercial', label: 'Comercial e financeiro', short: 'Comercial', icon: BriefcaseBusiness, group: 'OPERAÇÃO' },
   { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
@@ -40,6 +41,7 @@ export function Sidebar({
   signOutAction,
   aiEnabled = false,
   showClients = false,
+  commercialHref,
 }: {
   user: { name: string; email: string };
   org: { name: string; logoFileId: string | null };
@@ -47,9 +49,11 @@ export function Sidebar({
   /** Whether the ask box answers questions (AI on) or only searches. */
   aiEnabled?: boolean;
   showClients?: boolean;
+  commercialHref?: string;
 }) {
   const pathname = usePathname();
-  const nav = menu.filter((item) => item.href !== '/clients' || showClients);
+  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (item.href !== '/comercial' || commercialHref))
+    .map((item) => item.href === '/comercial' && commercialHref ? { ...item, href: commercialHref } : item);
   const [askOpen, setAskOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);

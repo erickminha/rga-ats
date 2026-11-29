@@ -322,8 +322,9 @@ export async function loadTasksPage(params: {situacao?:string; responsavel?:stri
   const q=(params.busca??'').trim().slice(0,120);
   const requested=Number(params.pagina??1);
   const page=Number.isSafeInteger(requested)&&requested>0?Math.min(requested,10000):1;
-  const scope:Prisma.TaskWhereInput={...taskScope(ctx.orgId),...(assignee?{assigneeId:assignee==='me'?ctx.userId:assignee}:{}),
-    ...(q?{AND:[{OR:[{title:{contains:q,mode:'insensitive'}},{description:{contains:q,mode:'insensitive'}}]}]}:{})};
+  const permitted=await taskScope(ctx);
+  const scope:Prisma.TaskWhereInput={...permitted,...(assignee?{assigneeId:assignee==='me'?ctx.userId:assignee}:{}),
+    ...(q?{AND:[...permitted.AND,{OR:[{title:{contains:q,mode:'insensitive'}},{description:{contains:q,mode:'insensitive'}}]}]}:{})};
   const pending:Prisma.TaskWhereInput={...scope,completedAt:null,cancelledAt:null};
   const late:Prisma.TaskWhereInput={...pending,dueAt:{lt:start}};
   const dueToday:Prisma.TaskWhereInput={...pending,dueAt:{gte:start,lt:tomorrow}};
@@ -332,7 +333,7 @@ export async function loadTasksPage(params: {situacao?:string; responsavel?:stri
   const selected=status==='all'?scope:status==='today'?dueToday:status==='overdue'?late:status==='completed'?completed:status==='cancelled'?cancelled:pending;
   const [tasks,total,pendingCount,todayCount,lateCount,doneCount,cancelledCount,staff,opportunities,snoozed,automation,stages]=await Promise.all([
     db.task.findMany({where:selected,orderBy:status==='completed'?[{completedAt:'desc'},{id:'desc'}]:[{completedAt:{sort:'asc',nulls:'first'}},{dueAt:{sort:'asc',nulls:'last'}},{createdAt:'asc'},{id:'asc'}],
-      skip:(page-1)*50,take:50,select:{id:true,title:true,dueAt:true,completedAt:true,assigneeId:true,opportunityId:true,
+      skip:(page-1)*50,take:50,select:{id:true,title:true,dueAt:true,completedAt:true,assigneeId:true,opportunityId:true,commercialDealId:true,
       description:true,priority:true,checklist:true,repeatDays:true,reminderDays:true,remindedAt:true,cancelledAt:true,createdAt:true,
       assignee:{select:{name:true}},opportunity:{select:{contact:{select:{name:true}},posting:{select:{title:true}}}}}}),
     db.task.count({where:selected}),db.task.count({where:pending}),db.task.count({where:dueToday}),db.task.count({where:late}),db.task.count({where:completed}),db.task.count({where:cancelled}),
@@ -365,7 +366,7 @@ export async function loadTasksPage(params: {situacao?:string; responsavel?:stri
     tasks:tasks.map(t=>({id:t.id,title:t.title,dueAt:t.dueAt?.toISOString()??null,completed:!!t.completedAt,
       completedAt:t.completedAt?.toISOString()??null,cancelled:!!t.cancelledAt,description:t.description,priority:t.priority,checklist:readTaskChecklist(t.checklist),
       repeatDays:t.repeatDays,reminderDays:t.reminderDays,remindedAt:t.remindedAt?.toISOString()??null,
-      history:history.get(t.id)??[],createdAt:t.createdAt.toISOString(),assigneeId:t.assigneeId,assigneeName:t.assignee?.name??null,opportunityId:t.opportunityId,
+      history:history.get(t.id)??[],createdAt:t.createdAt.toISOString(),assigneeId:t.assigneeId,assigneeName:t.assignee?.name??null,opportunityId:t.opportunityId,commercialDealId:t.commercialDealId,
       contactName:t.opportunity?.contact.name??null,postingTitle:t.opportunity?.posting?.title??null})),
     snoozed:snoozed.map(o=>({id:o.id,name:o.contact.name,snoozedUntil:o.snoozedUntil?.toISOString()??null}))};
 }

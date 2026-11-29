@@ -49,7 +49,7 @@ export function TasksScreen({data}:{data:Awaited<ReturnType<typeof loadTasksPage
                 <div className="px-4 flex flex-wrap gap-2 text-xs text-ink-2">
                   <span>{status==='overdue'?'Em atraso':status==='today'?'Vence hoje':status==='cancelled'?'Cancelada':t.completed?'Concluída':'Pendente'}</span>
                   <span>· Prioridade {taskPriorities[t.priority].toLowerCase()}</span>
-                  <span>· {t.postingTitle??(t.opportunityId?'Participação sem vaga':'Tarefa geral')}</span>
+                  <span>· {t.commercialDealId ? <Link className="underline" href={'/comercial/'+t.commercialDealId}>Oportunidade comercial</Link> : t.postingTitle??(t.opportunityId?'Participação sem vaga':'Tarefa geral')}</span>
                 </div>
                 <div className="grid gap-2 px-4 py-2 text-sm">
                   {t.description && <p className="whitespace-pre-wrap break-words">{t.description}</p>}

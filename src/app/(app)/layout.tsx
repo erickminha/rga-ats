@@ -10,6 +10,7 @@ import { Toaster } from '@/components/toaster';
 import { PersistOrgNav } from '@/components/persist-org-nav';
 import { DrawerHost } from '@/components/drawer-host';
 import { canViewClientCompanies } from '@/server/client-companies';
+import { commercialAccess } from '@/server/commercial/common';
 import { assistantConfigured } from '@/server/assistant-provider';
 
 export default async function AppLayout({
@@ -58,7 +59,8 @@ export default async function AppLayout({
   const org = fetched ?? fromJwt ?? fromCookie;
   if (org && !org.onboardedAt) redirect('/onboarding');
 
-  const showClients = await canViewClientCompanies(await requireSession());
+  const context = await requireSession();
+  const [showClients, access] = await Promise.all([canViewClientCompanies(context), commercialAccess(context)]);
 
   return (
     // DrawerHost holds the candidate drawer for every page, so it can open on
@@ -71,6 +73,7 @@ export default async function AppLayout({
         signOutAction={handleSignOut}
         aiEnabled={session.user.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantConfigured()}
         showClients={showClients}
+        commercialHref={showClients && access.commercial ? "/comercial" : showClients && access.finance ? "/comercial/financeiro" : undefined}
       />
       {fetched ? (
         <PersistOrgNav

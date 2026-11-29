@@ -25,6 +25,13 @@ enum OrgKind {
 }
 
 model Organization {
+  commercialGrants CommercialGrant[]
+  commercialCounters CommercialCounter[]
+  commercialDeals CommercialDeal[]
+  commercialRules CommercialPricingRule[]
+  commercialPlans CommercialPlan[]
+  commercialExpenses CommercialExpense[]
+  commercialTaxRates CommercialTaxRate[]
   id          String    @id @default(uuid())
   slug        String    @unique
   name        String
@@ -148,6 +155,7 @@ model ClientCompany {
   postings         Posting[]
   commercialContacts ClientCompanyContact[]
 
+  commercialDeals CommercialDeal[]
   @@unique([orgId, name])
   @@unique([orgId, cnpj])
   @@unique([orgId, externalSource, externalId])
@@ -165,6 +173,7 @@ model ClientCompanyContact {
   whatsapp        String?
   email           String?
 
+  commercialDeals CommercialDeal[]
   @@index([clientCompanyId])
 }
 
@@ -206,6 +215,8 @@ model User {
   referrals          Referral[]
   transcriptConnections TranscriptConnection[]
 
+  commercialGrant CommercialGrant?
+  commercialDeals CommercialDeal[]
   @@unique([orgId, email])
   // One Google account can sign in to several workspaces, as one user in each.
   @@unique([orgId, googleSub])
@@ -340,6 +351,8 @@ model Opportunity {
   transcripts      Transcript[]
   schedulingLinks  SchedulingLink[]
   referrals        Referral[]
+
+  commercialWarranty CommercialWarranty?
 
   // Pipeline lists (keyset on stageChangedAt, id). A stage tab is one ordered
   // range scan; the trailing snoozedUntil lets the tile counts run index-only.
@@ -508,6 +521,10 @@ model Posting {
   planSteps     InterviewPlanStep[]
   referrals     Referral[]
 
+  commercialContractJob CommercialContractJob?
+  commercialReplacements CommercialReplacement[]
+  commercialOriginalWarranties CommercialWarranty[]
+  commercialReceivables CommercialReceivable[]
   @@unique([orgId, slug])
   @@index([orgId, state])
   @@index([orgId, clientCompanyId])
@@ -813,6 +830,10 @@ model Task {
   completedAt   DateTime?
   createdAt     DateTime     @default(now())
 
+  commercialDealId String?
+  commercialDeal CommercialDeal? @relation(fields: [commercialDealId], references: [id], onDelete: Restrict)
+
+  @@index([commercialDealId])
   @@index([orgId, completedAt, dueAt])
   @@index([assigneeId])
   @@index([remindedAt, dueAt])
@@ -1048,6 +1069,8 @@ model WebhookDelivery {
 // ---------- Files (resumes, attachments) ----------
 
 model StoredFile {
+  commercialContract CommercialContract?
+  commercialInvoice CommercialInvoice?
   id        String       @id @default(uuid())
   orgId     String
   org       Organization @relation(fields: [orgId], references: [id])
@@ -1722,4 +1745,361 @@ model TalentDisc {
 
   @@index([orgId, contactId, createdAt])
   @@index([orgId, status])
+}
+
+// ---------- RGA commercial, financial and warranty ----------
+enum CommercialStage {
+  PROSPECTING
+  NEGOTIATION
+  SENT
+  REVIEW
+  ACCEPTED
+  REFUSED
+}
+
+enum CommercialProposalStatus {
+  DRAFT
+  SENT
+  REVIEW
+  ACCEPTED
+  REFUSED
+}
+
+enum CommercialFeeKind {
+  PERCENT
+  FIXED
+}
+
+enum CommercialMovementKind {
+  PAYMENT
+  DISCOUNT
+  CANCELLATION
+}
+
+enum CommercialContactKind {
+  EMAIL
+  WHATSAPP
+  NEGOTIATION
+  PROPOSAL_EMAIL
+}
+
+enum CommercialContactStatus {
+  PENDING
+  SUBMITTED
+  FAILED
+  OPENED
+  NOTED
+}
+
+enum CommercialInvoiceStatus {
+  ISSUED
+  CANCELLED
+}
+
+model CommercialGrant {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  commercial Boolean @default(false)
+  finance Boolean @default(false)
+
+  @@index([orgId])
+}
+
+model CommercialCounter {
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  kind String
+  value Int
+
+  @@id([orgId, kind])
+}
+
+model CommercialDeal {
+  id String @id @default(uuid())
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  companyId String
+  company ClientCompany @relation(fields: [companyId], references: [id])
+  contactId String?
+  contact ClientCompanyContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id])
+  title String
+  stage CommercialStage @default(PROSPECTING)
+  expectedCloseAt DateTime? @db.Date
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  proposals CommercialProposal[]
+  tasks Task[]
+
+  @@index([orgId, stage, updatedAt])
+  @@index([companyId])
+}
+
+model CommercialPricingRule {
+  id String @id @default(uuid())
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  name String
+  feeKind CommercialFeeKind
+  fee Decimal @db.Decimal(16, 2)
+  minimum Decimal @db.Decimal(16, 2)
+  discount Decimal @db.Decimal(16, 2)
+  cancelRate Decimal @db.Decimal(5, 2)
+  interviewCancelRate Decimal @db.Decimal(5, 2)
+  warrantyDays Int
+  terms String
+  active Boolean @default(true)
+
+  @@unique([orgId, name])
+}
+
+model CommercialPlan {
+  id String @id @default(uuid())
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  name String
+  monthlyFee Decimal @db.Decimal(16, 2)
+  vacancyLimit Int
+  excessFee Decimal @db.Decimal(16, 2)
+  carryover Boolean
+  autoRenew Boolean
+  terms String
+  startsAt DateTime @db.Date
+  endsAt DateTime? @db.Date
+  active Boolean @default(true)
+
+  @@unique([orgId, name])
+}
+
+model CommercialProposal {
+  id String @id @default(uuid())
+  dealId String
+  deal CommercialDeal @relation(fields: [dealId], references: [id])
+  number Int
+  version Int @default(1)
+  status CommercialProposalStatus @default(DRAFT)
+  companyName String
+  cnpj String?
+  clientContact String
+  clientEmail String?
+  roleTitle String
+  vacancyCount Int
+  salary Decimal @db.Decimal(16, 2)
+  feeKind CommercialFeeKind
+  fee Decimal @db.Decimal(16, 2)
+  minimum Decimal @db.Decimal(16, 2)
+  discount Decimal @db.Decimal(16, 2)
+  total Decimal @db.Decimal(16, 2)
+  presentationDays Int
+  finalistCount Int
+  warrantyDays Int
+  cancelRate Decimal @db.Decimal(5, 2)
+  interviewCancelRate Decimal @db.Decimal(5, 2)
+  paymentTerms String
+  validUntil DateTime @db.Date
+  notes String
+  planTerms Json?
+  acceptedAt DateTime?
+  acceptedBy String?
+  acceptanceEvidence String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  contract CommercialContract?
+
+  @@unique([dealId, number, version])
+  @@index([dealId, status])
+}
+
+model CommercialContract {
+  id String @id @default(uuid())
+  proposalId String @unique
+  proposal CommercialProposal @relation(fields: [proposalId], references: [id])
+  orgId String
+  number Int
+  subject String
+  startsAt DateTime @db.Date
+  endsAt DateTime @db.Date
+  originalEndsAt DateTime @db.Date
+  total Decimal @db.Decimal(16, 2)
+  paymentTerms String
+  installments Int
+  firstDueAt DateTime @db.Date
+  warrantyDays Int
+  warrantyReplacementFee Decimal @db.Decimal(16, 2)
+  expiredReplacementFee Decimal @db.Decimal(16, 2)
+  cancelRate Decimal @db.Decimal(5, 2)
+  interviewCancelRate Decimal @db.Decimal(5, 2)
+  cancellationTerms String
+  responsibilities String
+  acceptedAt DateTime @db.Date
+  acceptedBy String
+  acceptanceEvidence String
+  planTerms Json?
+  documentId String? @unique
+  document StoredFile? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  cancelledAt DateTime? @db.Date
+  cancellationReason String?
+  createdAt DateTime @default(now())
+  jobs CommercialContractJob[]
+  periods CommercialPlanPeriod[]
+  receivables CommercialReceivable[]
+  invoices CommercialInvoice[]
+  warranties CommercialWarranty[]
+
+  @@unique([orgId, number])
+  @@index([orgId, startsAt])
+}
+
+model CommercialPlanPeriod {
+  id String @id @default(uuid())
+  contractId String
+  contract CommercialContract @relation(fields: [contractId], references: [id])
+  startsAt DateTime @db.Date
+  endsAt DateTime @db.Date
+  allowance Int
+  used Int @default(0)
+  excess Int @default(0)
+  jobs CommercialContractJob[]
+
+  @@unique([contractId, startsAt])
+}
+
+model CommercialContractJob {
+  id String @id @default(uuid())
+  contractId String
+  contract CommercialContract @relation(fields: [contractId], references: [id])
+  postingId String @unique
+  posting Posting @relation(fields: [postingId], references: [id])
+  periodId String?
+  period CommercialPlanPeriod? @relation(fields: [periodId], references: [id])
+  units Int
+  isReplacement Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([contractId])
+}
+
+model CommercialReceivable {
+  id String @id @default(uuid())
+  contractId String
+  contract CommercialContract @relation(fields: [contractId], references: [id])
+  postingId String?
+  posting Posting? @relation(fields: [postingId], references: [id])
+  source String
+  label String
+  dueAt DateTime @db.Date
+  amount Decimal @db.Decimal(16, 2)
+  balance Decimal @db.Decimal(16, 2)
+  createdAt DateTime @default(now())
+  movements CommercialMovement[]
+  contacts CommercialContactAttempt[]
+
+  @@unique([contractId, source])
+  @@index([contractId, dueAt])
+}
+
+model CommercialMovement {
+  id String @id @default(uuid())
+  receivableId String
+  receivable CommercialReceivable @relation(fields: [receivableId], references: [id])
+  kind CommercialMovementKind
+  amount Decimal @db.Decimal(16, 2)
+  occurredAt DateTime @db.Date
+  note String
+  actorId String
+  requestId String
+
+  @@unique([receivableId, requestId])
+  @@index([occurredAt, kind])
+}
+
+model CommercialContactAttempt {
+  id String @id @default(uuid())
+  orgId String
+  receivableId String?
+  receivable CommercialReceivable? @relation(fields: [receivableId], references: [id])
+  proposalId String?
+  requestId String
+  kind CommercialContactKind
+  status CommercialContactStatus
+  destination String?
+  message String
+  actorId String
+  providerId String?
+  createdAt DateTime @default(now())
+
+  @@index([receivableId, createdAt])
+  @@index([orgId, proposalId])
+  @@unique([orgId, requestId])
+}
+
+model CommercialInvoice {
+  id String @id @default(uuid())
+  contractId String
+  contract CommercialContract @relation(fields: [contractId], references: [id])
+  number String
+  issuedAt DateTime @db.Date
+  amount Decimal @db.Decimal(16, 2)
+  status CommercialInvoiceStatus @default(ISSUED)
+  documentId String @unique
+  document StoredFile @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  @@unique([contractId, number])
+  @@index([issuedAt, status])
+}
+
+model CommercialExpense {
+  id String @id @default(uuid())
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  companyId String?
+  description String
+  amount Decimal @db.Decimal(16, 2)
+  occurredAt DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@index([orgId, occurredAt])
+}
+
+model CommercialTaxRate {
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id])
+  startsAt DateTime @db.Date
+  rate Decimal @db.Decimal(5, 2)
+
+  @@id([orgId, startsAt])
+}
+
+model CommercialWarranty {
+  id String @id @default(uuid())
+  contractId String
+  contract CommercialContract @relation(fields: [contractId], references: [id])
+  opportunityId String @unique
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id])
+  originalPostingId String
+  originalPosting Posting @relation(fields: [originalPostingId], references: [id])
+  startsAt DateTime @db.Date
+  endsAt DateTime @db.Date
+  createdAt DateTime @default(now())
+  replacements CommercialReplacement[]
+
+  @@index([contractId, endsAt])
+}
+
+model CommercialReplacement {
+  id String @id @default(uuid())
+  warrantyId String
+  warranty CommercialWarranty @relation(fields: [warrantyId], references: [id])
+  postingId String?
+  posting Posting? @relation(fields: [postingId], references: [id])
+  reason String
+  requestedAt DateTime @db.Date
+  charge Decimal @db.Decimal(16, 2)
+  chargeReason String
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([warrantyId, requestedAt])
 }

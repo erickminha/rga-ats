@@ -1,3 +1,4 @@
+import { commercialAccess } from '@/server/commercial/common';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { actorOf, emitEvent } from '@/server/events';
@@ -40,40 +41,58 @@ function taskData(input: TaskInput, before?: { checklist: unknown; repeatDays: n
     checklist: taskChecklist(details.checklist, readTaskChecklist(before?.checklist)), repeatDays, reminderDays };
 }
 
-export function taskScope(orgId: string) {
+function eligibleTask(orgId: string) {
   return { orgId, OR: [{ opportunityId: null }, { opportunity: { orgId, confidential: false,
     contact: { orgId, isAnonymized: false, retentionHold: false } } }] } satisfies Prisma.TaskWhereInput;
 }
 
-async function taskAudit(tx: Prisma.TransactionClient, ctx: SessionContext,
-  task: { id: string; title: string; opportunityId: string | null }, verb: string, extra: Prisma.InputJsonObject = {}) {
-  return emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb, subjectType: task.opportunityId ? 'opportunity' : 'task',
-    subjectId: task.opportunityId ?? task.id, payload: { taskId: task.id, title: task.title, ...extra } });
+export function recruitingTaskScope(orgId: string) {
+  return { ...eligibleTask(orgId), commercialDealId: null } satisfies Prisma.TaskWhereInput;
 }
 
-async function lockTask(tx: Prisma.TransactionClient, ctx: SessionContext, taskId: string) {
+export async function taskScope(ctx: SessionContext) {
+  const { orgId } = ctx;
+  return { ...eligibleTask(orgId),
+    AND: (await commercialAccess(ctx)).commercial
+      ? [{ OR: [{ commercialDealId: null }, { commercialDeal: { orgId } }] }]
+      : [{ commercialDealId: null }] } satisfies Prisma.TaskWhereInput;
+}
+
+async function taskAudit(tx: Prisma.TransactionClient, ctx: SessionContext,
+  task: { id: string; title: string; opportunityId: string | null; commercialDealId: string | null }, verb: string, extra: Prisma.InputJsonObject = {}) {
+  return emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb, subjectType: task.commercialDealId ? 'commercial_deal' : task.opportunityId ? 'opportunity' : 'task',
+    subjectId: task.commercialDealId ?? task.opportunityId ?? task.id, payload: { taskId: task.id, title: task.title, ...extra } });
+}
+
+async function lockTask(tx: Prisma.TransactionClient, ctx: SessionContext, taskId: string, scope: Prisma.TaskWhereInput) {
   await tx.$queryRaw`SELECT id FROM "Task" WHERE id = ${taskId} AND "orgId" = ${ctx.orgId} FOR UPDATE`;
-  const task = await tx.task.findFirst({ where: { id: taskId, ...taskScope(ctx.orgId) } });
+  const task = await tx.task.findFirst({ where: { id: taskId, ...scope } });
   if (!task || task.cancelledAt) throw new Error('Tarefa indisponível.');
   return task;
 }
 
-async function validateAssignee(tx: Prisma.TransactionClient, orgId: string, assigneeId?: string) {
-  if (assigneeId && !await tx.user.findFirst({ where: { id: assigneeId, orgId, deactivatedAt: null }, select: { id: true } })) {
+async function validateAssignee(tx: Prisma.TransactionClient, orgId: string, assigneeId?: string, commercial = false) {
+  const grant = commercial ? { OR: [{ accessRole: { in: ['SUPER_ADMIN', 'ADMIN'] as ('SUPER_ADMIN' | 'ADMIN')[] } },
+    { accessRole: 'TEAM_MEMBER' as const, commercialGrant: { orgId, commercial: true } }] } : {};
+  if (assigneeId && !await tx.user.findFirst({ where: { id: assigneeId, orgId, deactivatedAt: null, ...grant }, select: { id: true } })) {
     throw new Error('Responsável indisponível.');
   }
 }
 
-export async function createTask(ctx: SessionContext, input: TaskInput & { opportunityId?: string }) {
+export async function createTask(ctx: SessionContext, input: TaskInput & { opportunityId?: string; commercialDealId?: string }) {
   requireRecruitingAccess(ctx);
   const data = taskData(input);
+  if (input.commercialDealId && (input.opportunityId || !(await commercialAccess(ctx)).commercial)) throw new Error('Tarefa comercial indisponível.');
   return db.$transaction(async tx => {
+    if (input.commercialDealId && !await tx.commercialDeal.findFirst({ where: { id: input.commercialDealId, orgId: ctx.orgId }, select: { id: true } })) {
+      throw new Error('Oportunidade comercial indisponível.');
+    }
     if (input.opportunityId && !await tx.opportunity.findFirst({
       where: { id: input.opportunityId, orgId: ctx.orgId, confidential: false,
         contact: { orgId: ctx.orgId, isAnonymized: false, retentionHold: false } }, select: { id: true },
     })) throw new Error('Participação indisponível.');
-    await validateAssignee(tx, ctx.orgId, input.assigneeId);
-    const task = await tx.task.create({ data: { ...data, orgId: ctx.orgId, opportunityId: input.opportunityId,
+    await validateAssignee(tx, ctx.orgId, input.assigneeId, !!input.commercialDealId);
+    const task = await tx.task.create({ data: { ...data, orgId: ctx.orgId, opportunityId: input.opportunityId, commercialDealId: input.commercialDealId,
       assigneeId: input.assigneeId ?? ctx.userId, creatorId: ctx.userId } });
     await taskAudit(tx, ctx, task, 'task.created');
     return task;
@@ -82,9 +101,10 @@ export async function createTask(ctx: SessionContext, input: TaskInput & { oppor
 
 export async function updateTask(ctx: SessionContext, taskId: string, input: TaskInput) {
   requireRecruitingAccess(ctx);
+  const scope = await taskScope(ctx);
   return db.$transaction(async tx => {
-    const task = await lockTask(tx, ctx, taskId);
-    await validateAssignee(tx, ctx.orgId, input.assigneeId);
+    const task = await lockTask(tx, ctx, taskId, scope);
+    await validateAssignee(tx, ctx.orgId, input.assigneeId, !!task.commercialDealId);
     const data = taskData(input, task);
     const assigneeId = input.assigneeId ?? ctx.userId;
     const resetReminder = (data.dueAt?.getTime() ?? null) !== (task.dueAt?.getTime() ?? null) || assigneeId !== task.assigneeId ||
@@ -99,8 +119,9 @@ export async function updateTask(ctx: SessionContext, taskId: string, input: Tas
 export async function setTaskCompleted(ctx: SessionContext, taskId: string, completed: boolean) {
   requireRecruitingAccess(ctx);
   if (typeof completed !== 'boolean') throw new Error('Situação inválida.');
+  const scope = await taskScope(ctx);
   return db.$transaction(async tx => {
-    const task = await lockTask(tx, ctx, taskId);
+    const task = await lockTask(tx, ctx, taskId, scope);
     if (completed === !!task.completedAt) return task;
     const updated = await tx.task.update({ where: { id: task.id }, data: { completedAt: completed ? new Date() : null } });
     await taskAudit(tx, ctx, task, completed ? 'task.completed' : 'task.reopened');
@@ -110,7 +131,7 @@ export async function setTaskCompleted(ctx: SessionContext, taskId: string, comp
       const interval = task.repeatDays * dayMs;
       const periods = Math.max(1, Math.floor((today - +task.dueAt) / interval) + 1);
       const next = await tx.task.create({ data: {
-        orgId: task.orgId, opportunityId: task.opportunityId, assigneeId: task.assigneeId, creatorId: ctx.userId,
+        orgId: task.orgId, opportunityId: task.opportunityId, commercialDealId: task.commercialDealId, assigneeId: task.assigneeId, creatorId: ctx.userId,
         title: task.title, description: task.description, priority: task.priority,
         checklist: readTaskChecklist(task.checklist).map(item => ({ ...item, checked: false })),
         repeatDays: task.repeatDays, reminderDays: task.reminderDays, dueAt: new Date(+task.dueAt + periods * interval),
@@ -125,8 +146,9 @@ export async function setTaskCompleted(ctx: SessionContext, taskId: string, comp
 
 export async function cancelTask(ctx: SessionContext, taskId: string) {
   requireRecruitingAccess(ctx);
+  const scope = await taskScope(ctx);
   return db.$transaction(async tx => {
-    const task = await lockTask(tx, ctx, taskId);
+    const task = await lockTask(tx, ctx, taskId, scope);
     if (task.completedAt) throw new Error('Reabra a tarefa antes de cancelar.');
     const updated = await tx.task.update({ where: { id: task.id }, data: { cancelledAt: new Date() } });
     await taskAudit(tx, ctx, task, 'task.cancelled');
@@ -136,8 +158,9 @@ export async function cancelTask(ctx: SessionContext, taskId: string) {
 
 export async function setTaskChecklistItem(ctx: SessionContext, taskId: string, text: string, checked: boolean) {
   requireRecruitingAccess(ctx);
+  const scope = await taskScope(ctx);
   return db.$transaction(async tx => {
-    const task = await lockTask(tx, ctx, taskId);
+    const task = await lockTask(tx, ctx, taskId, scope);
     if (task.completedAt) throw new Error('Reabra a tarefa antes de alterar o checklist.');
     const checklist = readTaskChecklist(task.checklist);
     const item = checklist.find(row => row.text === text);
@@ -215,16 +238,25 @@ export async function processTaskReminders(now = new Date()) {
         WHERE o.id = t."opportunityId" AND o."orgId" = t."orgId" AND NOT o.confidential
           AND NOT c."isAnonymized" AND NOT c."retentionHold"
       ))
+      AND (t."commercialDealId" IS NULL OR EXISTS (
+        SELECT 1 FROM "CommercialDeal" d
+        WHERE d.id = t."commercialDealId" AND d."orgId" = t."orgId" AND (
+          u."accessRole" IN ('SUPER_ADMIN', 'ADMIN') OR (u."accessRole" = 'TEAM_MEMBER' AND EXISTS (
+            SELECT 1 FROM "CommercialGrant" g WHERE g."orgId" = u."orgId" AND g."userId" = u.id AND g.commercial
+          ))
+        )
+      ))
     ORDER BY t."dueAt" ASC, t.id ASC LIMIT 50
   `;
   let sent = 0;
   for (const row of rows) {
-    const task = await db.task.findFirst({ where: { id: row.id, ...taskScope(row.orgId), completedAt: null, cancelledAt: null, remindedAt: null },
-      include: { assignee: { select: { email: true, orgId: true, deactivatedAt: true } } } });
+    const task = await db.task.findFirst({ where: { id: row.id, ...eligibleTask(row.orgId), completedAt: null, cancelledAt: null, remindedAt: null },
+      include: { assignee: { select: { id: true, email: true, orgId: true, deactivatedAt: true, accessRole: true } } } });
     if (!task?.assignee || task.assignee.orgId !== row.orgId || task.assignee.deactivatedAt ||
       task.assignee.email.toLowerCase().endsWith('.invalid') || !task.dueAt || task.reminderDays == null ||
       +task.dueAt - task.reminderDays * dayMs > today) continue;
-    const claim = await db.task.updateMany({ where: { id: task.id, ...taskScope(row.orgId), completedAt: null, cancelledAt: null, remindedAt: null,
+    const scope = await taskScope({ orgId: row.orgId, userId: task.assignee.id, accessRole: task.assignee.accessRole });
+    const claim = await db.task.updateMany({ where: { id: task.id, ...scope, completedAt: null, cancelledAt: null, remindedAt: null,
       assigneeId: task.assigneeId, reminderDays: task.reminderDays, dueAt: task.dueAt }, data: { remindedAt: now } });
     if (!claim.count) continue;
     try {
@@ -236,7 +268,7 @@ export async function processTaskReminders(now = new Date()) {
     }
     await db.$transaction(async tx => {
       await emitEvent(tx, { orgId: row.orgId, actorType: 'system', verb: 'task.reminded',
-        subjectType: task.opportunityId ? 'opportunity' : 'task', subjectId: task.opportunityId ?? task.id, payload: { taskId: task.id } });
+        subjectType: task.commercialDealId ? 'commercial_deal' : task.opportunityId ? 'opportunity' : 'task', subjectId: task.commercialDealId ?? task.opportunityId ?? task.id, payload: { taskId: task.id } });
     });
     sent++;
   }
