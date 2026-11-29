@@ -1,5 +1,7 @@
 # Fechamento do módulo 5 do RGA ATS
 
+A [revisão definitiva do módulo 5](rga-fechamento-final-modulo-5.md) atualiza a sincronização do Texto CV, o Assistente RGA e os critérios de homologação deste registro.
+
 ## Integração
 
 A revisão reúne a auditoria, a Central DISC, as centrais de tarefas, pareceres e comunicação, o fluxo comercial do PR #55 e a admissão e desempenho do PR #62. A base de integração foi `homolog` em `e314cb2`. Os commits posteriores ao PR #42 nessa base documentavam o módulo 6. As alterações desse planejamento foram preservadas.

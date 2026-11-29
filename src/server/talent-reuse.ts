@@ -18,7 +18,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
       SELECT id, title FROM "Posting" WHERE id = ${postingId} AND "orgId" = ${ctx.orgId} AND state <> 'CLOSED' FOR SHARE
     `;
     if (!posting) throw new TalentProfileError('Vaga indisponível para receber candidatos.');
-    const stage = await tx.stage.findFirst({ where: { id: stageId, orgId: ctx.orgId, type: { not: 'HIRED' } } });
+    const stage = await tx.stage.findFirst({ where: { id: stageId, orgId: ctx.orgId, type: { not: 'HIRED' }, disabled: false, postingExclusions: { none: { postingId } } } });
     if (!stage) throw new TalentProfileError('Escolha uma etapa inicial anterior à contratação.');
     const result = { created: 0, alreadyLinked: 0, unavailable: 0, invalidFile: 0 };
     for (const person of [...people].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -28,6 +28,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
       }
       const contact = await tx.contact.findFirst({
         where: { id: person.id, orgId: ctx.orgId, isAnonymized: false, retentionHold: false,
+          opportunities: { none: { orgId: ctx.orgId, confidential: true } },
           consents: { some: { orgId: ctx.orgId, purpose: 'PROFILE_STORAGE', withdrawnAt: null } } },
         select: { id: true, resumeFileId: true },
       });

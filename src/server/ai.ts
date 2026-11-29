@@ -1,5 +1,4 @@
-import { assistantProvider } from '@/server/assistant-provider';
-import { askOperationalQuestion, askProfessionalProfiles } from '@/server/rga-assistant';
+import { askOperationalQuestion, askProfessionalProfiles, type MiningResult } from '@/server/rga-assistant';
 import { lockIdentifiableContact } from '@/server/contact-lock';
 import { db } from '@/lib/db';
 import { actorOf, emitEvent } from '@/server/events';
@@ -94,101 +93,11 @@ export type CorpusSource = {
   snippet: string;
 };
 
-export type CorpusAnswer = { answer: string; sources: CorpusSource[] };
+export type CorpusAnswer = { answer: string; sources: CorpusSource[]; mining?: MiningResult };
 
-const STOPWORDS = new Set(
-  'a an and are as at be but by for from has have how i in is it of on or that the their them they this to was we what when where which who with you your'.split(' '),
-);
-
-function keywords(question: string): string[] {
-  return [
-    ...new Set(
-      question
-        .toLowerCase()
-        .replace(/[^a-z0-9\s-]/g, ' ')
-        .split(/\s+/)
-        .filter((w) => w.length > 2 && !STOPWORDS.has(w)),
-    ),
-  ].slice(0, 8);
-}
-
-function chunkAround(text: string, terms: string[], radius = 400): string {
-  const lower = text.toLowerCase();
-  const idx = terms.map((t) => lower.indexOf(t)).find((i) => i >= 0) ?? 0;
-  const start = Math.max(0, idx - radius);
-  return text.slice(start, idx + radius);
-}
-
-/**
- * Ask a question of everything the org knows: interview transcripts,
- * resume text, and notes. Keyword retrieval picks the most relevant
- * excerpts, then the model answers ONLY from those excerpts with the
- * matching candidates cited. Swap the retriever for embeddings behind
- * this same function when the corpus outgrows keyword search.
- */
 export async function askCorpus(ctx: SessionContext, question: string): Promise<CorpusAnswer> {
   requireRecruitingAccess(ctx);
-  const operational = await askOperationalQuestion(ctx, question);
-  if (operational) return operational;
-  if (ctx.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantProvider()) return askProfessionalProfiles(ctx, question);
-  if (!aiConfigured()) throw new AiUnavailableError('not_configured');
-  const terms = keywords(question);
-  if (!terms.length) return { answer: 'Faça uma pergunta mais específica.', sources: [] };
-
-  const termFilter = (field: 'content' | 'resumeText' | 'body') =>
-    terms.map((t) => ({ [field]: { contains: t, mode: 'insensitive' as const } }));
-
-  const [transcripts, contacts, notes] = await Promise.all([
-    db.transcript.findMany({
-      where: { orgId: ctx.orgId, OR: termFilter('content') },
-      include: { opportunity: { include: { contact: true } } },
-      take: 6,
-    }),
-    db.contact.findMany({
-      where: { orgId: ctx.orgId, resumeText: { not: null }, OR: termFilter('resumeText') },
-      include: { opportunities: { orderBy: { createdAt: 'desc' }, take: 1 } },
-      take: 6,
-    }),
-    db.note.findMany({
-      where: { orgId: ctx.orgId, OR: termFilter('body') },
-      include: { opportunity: { include: { contact: true } } },
-      take: 4,
-    }),
-  ]);
-
-  const sources: CorpusSource[] = [
-    ...transcripts.map((t) => ({
-      kind: 'transcript' as const,
-      contactName: t.opportunity.contact.name,
-      opportunityId: t.opportunityId,
-      title: t.title,
-      snippet: chunkAround(t.content, terms),
-    })),
-    ...contacts.map((c) => ({
-      kind: 'resume' as const,
-      contactName: c.name,
-      opportunityId: c.opportunities[0]?.id ?? null,
-      title: 'Currículo',
-      snippet: chunkAround(c.resumeText ?? '', terms),
-    })),
-    ...notes.map((n) => ({
-      kind: 'note' as const,
-      contactName: n.opportunity.contact.name,
-      opportunityId: n.opportunityId,
-      title: 'Anotação',
-      snippet: chunkAround(n.body, terms),
-    })),
-  ].slice(0, 10);
-
-  if (!sources.length) {
-    return { answer: 'Nenhuma transcrição, currículo ou anotação corresponde à pergunta.', sources: [] };
-  }
-
-  const { answer } = await runAiTask('answer', {
-    question: question.slice(0, 1_000),
-    excerpts: sources.map((s, i) => ({ n: i + 1, contactName: s.contactName, kind: s.kind, title: s.title, text: s.snippet })),
-  });
-  return { answer: String(answer ?? '').trim().slice(0, 8_000), sources };
+  return await askOperationalQuestion(ctx, question) ?? await askProfessionalProfiles(ctx, question);
 }
 
 /**

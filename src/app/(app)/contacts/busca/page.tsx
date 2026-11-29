@@ -79,7 +79,6 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
           {selected && <label className="text-sm"><input type="checkbox" name="person" value={row.id} /> Selecionar para a vaga</label>}
         </div>
         <p className="text-sm">{[row.headline, row.location, profile.state, row.salaryExpectation !== null ? formatSalary(row.salaryExpectation) : null].filter(Boolean).join(' · ') || 'Perfil profissional não informado'}</p>
-        {row.summaryPreview && <p className="line-clamp-2 text-sm">{row.summaryPreview}</p>}
         {profile.skills && <p className="break-words text-sm">Competências: {profile.skills}</p>}
         <p className="text-xs text-ink-2">{row.hasResume ? 'Com currículo anexado' : 'Sem currículo anexado'} · Atualizado em {dateBR(row.updatedAt)}</p>
         {!row.hasResume && canManageRecruiting(ctx) && <OriginalResume contactId={row.id} />}
@@ -103,6 +102,7 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
     <PageHeader title="Busca no banco de talentos" subtitle={posting ? `Selecione candidatos para ${posting.title}` : 'Localize profissionais pelo perfil ou pelo texto do currículo.'} />
     <nav className="flex flex-wrap gap-3 text-sm">
       <Link className="underline" href="/contacts">Banco de talentos</Link>
+      <Link className="underline" href={'/contacts/mineracao' + (posting ? '?posting=' + posting.id : '')}>Mineração de talentos</Link>
       {posting && <Link className="underline" href={`/postings/${posting.id}`}>Voltar para a vaga</Link>}
       {fromPipeline && <Link className="underline" href={pipelineHref}>Voltar ao funil</Link>}
       {posting && <Link className="underline" href={`/contacts/new?${new URLSearchParams({ mode: 'application', posting: posting.id, ...(initialStage ? { stage: initialStage } : {}) })}`}>Cadastrar novo candidato</Link>}
@@ -136,6 +136,8 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
           <label className="grid gap-1 text-sm">Cidade <input name="city" className={inputClass} defaultValue={filters.city} /></label>
           <SelectFilter name="state" label="UF" value={filters.state} choices={Object.fromEntries(statesBR.map((uf) => [uf, uf]))} />
           <label className="grid gap-1 text-sm">Cargo ou área <input name="area" className={inputClass} defaultValue={filters.area} /></label>
+          <label className="grid gap-1 text-sm">Experiência <input name="experience" className={inputClass} defaultValue={filters.experience} /></label>
+          <label className="grid gap-1 text-sm">Formação <input name="education" className={inputClass} defaultValue={filters.education} /></label>
           <label className="grid gap-1 text-sm">Competência <input name="skill" className={inputClass} defaultValue={filters.skill} /></label>
           <label className="grid gap-1 text-sm">Pretensão até (R$) <input name="salary" list="talent-salary" placeholder="Ex.: 3.500,00" className={inputClass} defaultValue={filters.salary} />
             <datalist id="talent-salary"><option value="Não informado" /></datalist>

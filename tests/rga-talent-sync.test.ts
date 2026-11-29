@@ -134,3 +134,41 @@ it.skipIf(!hasDb)('encaminha IDs duplicados entre páginas para revisão sem cad
   ] });
   expect(await db.contact.count({ where: { orgId: org.id } })).toBe(0);
 });
+
+it.skipIf(!hasDb)('atualiza somente o Texto CV por arquivo único quando o ID da planilha é repetido', async () => {
+  const { enqueueTalentSync, processTalentSync } = await import('@/server/talent-sync-run');
+  const { org, admin } = await createOrg();
+  const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+  vi.stubEnv('AUTH_SECRET', 'chave-local');
+  vi.stubEnv('RGA_TALENT_SYNC_ORG_ID', org.id);
+  vi.stubEnv('RGA_TALENT_SYNC_ADMIN_ID', admin.id);
+  vi.stubEnv('RGA_TALENT_SHEET_ID', 'planilha-ficticia-1');
+  vi.stubEnv('RGA_GOOGLE_SERVICE_ACCOUNT', 'somente-teste');
+  const file = 'arquivo-ficticio-validado';
+  const source = [...header, 'Upload de Currículo', 'Texto CV'];
+  const person = await db.contact.create({ data: { orgId: org.id, name: 'Nome editado', location: 'Local editado no ATS' } });
+  await db.consentRecord.create({ data: { orgId: org.id, contactId: person.id, purpose: 'PROFILE_STORAGE' } });
+  await db.importRef.create({ data: { orgId: org.id, provider: 'planilha-rga', kind: 'contact', internalId: person.id,
+    externalId: 'rga-banco-de-talentos:id:origem-confirmada', snapshot: { resumeDriveFileId: file }, created: false } });
+  const lines = [source,
+    ['Nome da origem', 'origem-repetida', 'Manaus', 'https://drive.google.com/open?id=' + file, 'Inventário\n\nTexto de teste'],
+    ['Outra pessoa', 'origem-repetida', 'Manaus', 'https://drive.google.com/open?id=arquivo-ficticio-sem-referencia', 'Sem vínculo'],
+  ];
+  const makePage = () => ({ rows: lines, index: lines, end: 3, next: 4, sourceHash: 'identidades-estaveis' });
+  vi.mocked(readTalentSheetPage).mockImplementation(async () => makePage());
+  await enqueueTalentSync(org.id, 'manual', admin.id);
+  expect(await processTalentSync(org.id)).toMatchObject({ status: 'PARTIAL', processed: 0, cvImported: 1, unresolved: 1 });
+  expect(await db.talentCvText.findUniqueOrThrow({ where: { contactId: person.id } })).toMatchObject({ text: 'Inventário\n\nTexto de teste' });
+  expect(await db.contact.findUniqueOrThrow({ where: { id: person.id } })).toMatchObject({ name: 'Nome editado', location: 'Local editado no ATS' });
+  expect(await db.contact.count({ where: { orgId: org.id } })).toBe(1);
+  vi.mocked(readTalentSheetForImport).mockResolvedValue(lines);
+  lines[1][4] += '\nComplemento autorizado';
+  const preview = await syncTalentBatch(ctx, 'preview');
+  expect(preview).toMatchObject({ cvPending: 1, issues: [{ row: 3, reason: 'ambiguous_identity' }] });
+  lines[1][4] += '\nMudança após a prévia';
+  await expect(syncTalentBatch(ctx, 'confirm', preview.ticket!)).rejects.toThrow('prévia');
+  expect(await db.talentCvText.findUniqueOrThrow({ where: { contactId: person.id } })).toMatchObject({ text: 'Inventário\n\nTexto de teste' });
+  const fresh = await syncTalentBatch(ctx, 'preview');
+  expect(await syncTalentBatch(ctx, 'confirm', fresh.ticket!)).toMatchObject({ cvImported: 1 });
+  expect(await db.talentCvText.findUniqueOrThrow({ where: { contactId: person.id } })).toMatchObject({ text: lines[1][4] });
+});

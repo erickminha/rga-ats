@@ -63,8 +63,8 @@ async function readTalentIndex(token: string) {
   const { valueRanges } = await sheetValues(token, ':batchGet?' + params);
   if (!Array.isArray(valueRanges) || valueRanges.length !== 4) throw new Error('Índice da planilha incompatível.');
   const [[header], stamps, files, origins] = valueRanges.map(range => range.values ?? []);
-  if (!Array.isArray(header) || header[9] !== 'Upload de Currículo' || header[17] !== 'ID Origem' ||
-      header.lastIndexOf(header[9]) !== 9 || header.lastIndexOf(header[17]) !== 17 ||
+  if (!Array.isArray(header) || header[9] !== 'Upload de Currículo' || header[17] !== 'ID Origem' || header[18] !== 'Texto CV' ||
+      header.lastIndexOf(header[9]) !== 9 || header.lastIndexOf(header[17]) !== 17 || header.indexOf('Texto CV') !== 18 ||
       mappingSuggestion('talent', header).name === undefined) throw new Error('Cabeçalho da planilha incompatível.');
   const rows: string[][] = [header];
   const end = Math.max(stamps.length, files.length, origins.length);

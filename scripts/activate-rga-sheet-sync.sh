@@ -29,7 +29,7 @@ if ! gcloud iam service-accounts describe "$scheduler" --project "$project" >/de
 fi
 gcloud run services add-iam-policy-binding "$service" --project "$project" --region "$region" --member="serviceAccount:$scheduler" --role=roles/run.invoker --quiet >/dev/null
 gcloud run services update "$service" --project "$project" --region "$region" \
-  --update-env-vars="RGA_TALENT_SYNC_ORG_ID=$org,RGA_TALENT_SYNC_ADMIN_ID=$admin,RGA_TALENT_SHEET_ID=$sheet,RGA_TALENT_SYNC_DAILY=true,RGA_TALENT_DRIVE_ID_FROM=2026-11-24T16:48:53Z,RGA_SUMMARY_SOURCE=sheet,RGA_SUMMARY_AUTO=false,RGA_SUMMARY_ALLOW_GROQ=false,RGA_TALENT_SCHEDULER_EMAIL=$scheduler,RGA_TALENT_SCHEDULER_AUDIENCE=$origin" \
+  --update-env-vars="RGA_TALENT_SYNC_ORG_ID=$org,RGA_TALENT_SYNC_ADMIN_ID=$admin,RGA_TALENT_SHEET_ID=$sheet,RGA_TALENT_SYNC_DAILY=true,RGA_TALENT_DRIVE_ID_FROM=2026-11-24T16:48:53Z,RGA_TALENT_SCHEDULER_EMAIL=$scheduler,RGA_TALENT_SCHEDULER_AUDIENCE=$origin" \
   "${secret_args[@]}" --quiet
 
 configure_job() {

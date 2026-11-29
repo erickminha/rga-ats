@@ -3,12 +3,12 @@
 import { useState, useTransition } from 'react';
 import { driveResumeAction } from '@/app/(app)/contacts/[id]/curriculo-drive/actions';
 
-export function RgaDriveResume({ contactId, sheetMode = false }: { contactId: string; sheetMode?: boolean }) {
+export function RgaDriveResume({ contactId }: { contactId: string }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof driveResumeAction>>>();
   const [pending, start] = useTransition();
-  function run(ticket?: string, summarize = false) {
+  function run(ticket?: string) {
     start(async () => {
-      try { setState(await driveResumeAction(contactId, ticket, summarize)); }
+      try { setState(await driveResumeAction(contactId, ticket)); }
       catch { setState({ error: 'Falha de conexão. Consulte os documentos vinculados e gere outra prévia.' }); }
     });
   }
@@ -18,7 +18,6 @@ export function RgaDriveResume({ contactId, sheetMode = false }: { contactId: st
     {state?.preview && <div>
       <p>Versão {state.preview.version} na origem · {(state.preview.size / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB</p>
       <button type="button" className="underline" disabled={pending} onClick={() => run(state.preview?.ticket)}>Confirmar cópia privada do currículo</button>
-      {!sheetMode && <button type="button" className="ml-3 underline" disabled={pending} onClick={() => run(state.preview?.ticket, true)}>Copiar currículo e gerar resumo</button>}
     </div>}
     {state?.message && <p role="status">{state.message}</p>}
     {state?.error && <p role="alert">{state.error}</p>}

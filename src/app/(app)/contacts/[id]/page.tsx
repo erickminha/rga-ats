@@ -1,5 +1,4 @@
-import { TalentSummaryCard } from '@/components/talent-summary-card';
-import { getTalentCvText, getTalentSummary, usesSheetSummaries } from '@/server/talent-summary';
+import { getTalentCvText, getTalentSummary } from '@/server/talent-summary';
 import { OriginalResume } from '@/components/original-resume';
 import { talentSourceFields } from '@/server/talent-source-fields';
 import { ResumePreview } from '@/components/resume-preview';
@@ -61,7 +60,6 @@ export default async function TalentProfilePage({ params }: { params: Promise<{ 
     : person.consents.length ? 'Sem autorização vigente' : 'Não informado';
   const resumeFiles = files.filter((file) => file.resumeVersion || file.id === person.resumeFileId);
   const allowed = canManageRecruiting(ctx) && !person.retentionHold && storage === 'Autorizado';
-  const sheetMode = usesSheetSummaries(ctx.orgId);
   const [summary, cvText] = allowed ? await Promise.all([getTalentSummary(ctx, id), getTalentCvText(ctx, id)]) : [null, null];
 
   return <div className="mx-auto max-w-4xl px-4 pb-12 md:px-6">
@@ -75,14 +73,16 @@ export default async function TalentProfilePage({ params }: { params: Promise<{ 
       <Link className="underline" href={`/disc?profissional=${id}`}>Avaliações DISC</Link>
       {person.opportunities[0] && <Link className="underline" href={`/candidates/${person.opportunities[0].id}`}>Abrir participação mais recente</Link>}
     </nav>
-    {canManageRecruiting(ctx) && (sheetMode || cvText) && <section className="mb-4 rounded-card bg-surface p-4" aria-labelledby="texto-cv">
+    {canManageRecruiting(ctx) && <section className="mb-4 rounded-card bg-surface p-4" aria-labelledby="texto-cv">
       <h2 id="texto-cv" className="font-semibold">Texto CV</h2>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm">
         {cvText || (allowed ? 'Texto do currículo ainda não disponível.' : 'Autorização vigente necessária.')}
       </p>
     </section>}
-    {canManageRecruiting(ctx) && (!sheetMode || summary?.headline || summary?.reviewedText) &&
-      <TalentSummaryCard id={id} saved={summary} allowed={allowed} hasResume={resumeFiles.length > 0} sheetMode={sheetMode} />}
+    {summary && <details className="mb-4 rounded-card bg-surface p-4 text-sm">
+      <summary>Resumo profissional histórico</summary>
+      <p className="mt-2 whitespace-pre-wrap break-words">{summary.reviewedText || summary.headline}</p>
+    </details>}
     <DuplicatesBanner contactId={id} duplicates={duplicates.map((duplicate) => ({ id: duplicate.id, name: duplicate.name, email: duplicate.emails[0] ?? null }))} />
     <section className="mb-4 rounded-card bg-surface p-4">
       <h2 className="mb-3 font-semibold">Dados cadastrais e perfil profissional</h2>
@@ -100,7 +100,7 @@ export default async function TalentProfilePage({ params }: { params: Promise<{ 
     </section>
     <section id="curriculos" className="mb-4 rounded-card bg-surface p-4">
       <h2 className="mb-3 font-semibold">Currículos e documentos</h2>
-      {allowed && canManageRecruiting(ctx) && ctx.orgId === process.env.RGA_TALENT_SYNC_ORG_ID && process.env.RGA_RESUME_FOLDER_ID && <RgaDriveResume contactId={id} sheetMode={usesSheetSummaries(ctx.orgId)} />}
+      {allowed && canManageRecruiting(ctx) && ctx.orgId === process.env.RGA_TALENT_SYNC_ORG_ID && process.env.RGA_RESUME_FOLDER_ID && <RgaDriveResume contactId={id} />}
       {files.length === 0 && <p className="mb-3 text-sm">Nenhum documento anexado.</p>}
       <ul className="mb-4 grid gap-2">
         {files.map((file) => <li key={file.id} className="rounded-field border border-line p-3 text-sm">

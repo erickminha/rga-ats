@@ -1,4 +1,4 @@
-export const talentFilterKeys = ['q', 'city', 'state', 'area', 'skill', 'salary', 'availability', 'tag', 'resume', 'updated', 'history', 'active', 'eligibility'] as const;
+export const talentFilterKeys = ['q', 'city', 'state', 'area', 'skill', 'experience', 'education', 'salary', 'availability', 'tag', 'resume', 'updated', 'history', 'active', 'eligibility'] as const;
 
 export type TalentFilters = Partial<Record<typeof talentFilterKeys[number], string>>;
 

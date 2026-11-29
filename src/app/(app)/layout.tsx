@@ -11,7 +11,6 @@ import { PersistOrgNav } from '@/components/persist-org-nav';
 import { DrawerHost } from '@/components/drawer-host';
 import { canViewClientCompanies } from '@/server/client-companies';
 import { commercialAccess } from '@/server/commercial/common';
-import { assistantConfigured } from '@/server/assistant-provider';
 
 export default async function AppLayout({
   children,
@@ -71,7 +70,7 @@ export default async function AppLayout({
         user={{ name: session.user.name ?? '', email: session.user.email ?? '' }}
         org={{ name: org?.name ?? navigation.workspace, logoFileId: org?.logoFileId ?? null }}
         signOutAction={handleSignOut}
-        aiEnabled={session.user.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantConfigured()}
+        aiEnabled
         showClients={showClients}
         showAdmission={isAdmin(context)}
         commercialHref={showClients && access.commercial ? "/comercial" : showClients && access.finance ? "/comercial/financeiro" : undefined}

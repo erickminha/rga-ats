@@ -14,13 +14,7 @@ import { ThinkingStates } from '@/components/ui/motion';
 import { Bot } from '@/components/ui/bot';
 import { cn } from '@/lib/utils';
 
-/**
- * The sidebar's Search, as a prompt box: opens over any page (⌘K too).
- * With AI on, a question is answered from every transcript, resume and note,
- * with the candidates it came from; a "Search for …" row runs the keyword
- * search on /search. With AI off it's the keyword search alone.
- */
-
+// A busca global abre sobre a página atual. O Assistente RGA tem pré-seleção local.
 export function AskBox({
   open,
   onOpenChange,

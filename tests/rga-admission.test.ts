@@ -33,7 +33,7 @@ describe.skipIf(!hasDb)('Admissão, garantia e desempenho', () => {
     const deal = await saveDeal(ctx, form({ companyId: client.id, ownerId: admin.id, title: 'Seleção fictícia', stage: 'NEGOTIATION' }));
     const proposal = await saveProposal(ctx, form({
       dealId: deal.id, roleTitle: posting.title, clientContact: 'Pessoa fictícia', vacancyCount: '1',
-      salary: '2000', feeKind: 'FIXED', fee: '1000', minimum: '0', discount: '0',
+      salary: '2000', feeKind: 'PERCENT', fee: '50', minimum: '0', discount: '0',
       warrantyDays: '45', cancelRate: '0', interviewCancelRate: '0', validUntil: later, presentationDays: '7',
       finalistCount: '3', paymentTerms: 'Vencimento definido no instrumento',
     }));

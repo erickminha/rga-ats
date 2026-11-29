@@ -1,5 +1,7 @@
 'use client';
 
+import { MiningCandidates } from '@/components/mining-candidates';
+
 import { appLocale } from '@/lib/i18n';
 import { askError, searchBox } from '@/lib/i18n/pt-BR/navigation';
 import Link from 'next/link';
@@ -76,7 +78,16 @@ export function CorpusAnswerView({ result, onOpenSource }: { result: CorpusAnswe
   return (
     <>
       <StreamingText text={result.answer} className="whitespace-pre-wrap text-sm" />
-          {result.sources.length ? (
+          {result.mining && <div className="mt-4 grid gap-3">
+            <p className="break-words text-sm">Critérios usados · {[...result.mining.criteria.requirements, result.mining.criteria.city,
+              ...result.mining.criteria.states].filter(Boolean).join(' · ') || 'Nenhum'}</p>
+            <Link onClick={onOpenSource} className="text-sm underline" href={'/contacts/mineracao?' + new URLSearchParams({
+              requirements: result.mining.criteria.requirements.join('\n'), city: result.mining.criteria.city,
+              uf: result.mining.criteria.states[0] ?? '', run: 'yes',
+            })}>Revisar critérios, paginar e incluir no funil</Link>
+            <MiningCandidates result={result.mining} onOpenSource={onOpenSource} />
+          </div>}
+          {!result.mining && result.sources.length ? (
             <div className="mt-4">
               <p className={`${sectionLabel} mb-2`}>{searchBox.sources}</p>
               <div className="flex flex-col gap-2">

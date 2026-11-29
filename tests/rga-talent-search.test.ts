@@ -25,7 +25,7 @@ describe.skipIf(!hasDb)('busca e reaproveitamento no banco de talentos', () => {
     await db.contact.update({ where: { id: person.id }, data: { tags: ['CNH B'] } });
     const pool = await db.talentPool.create({ data: { orgId: org.id, name: 'Industrial fictício', kind: 'STATIC', members: { connect: { id: person.id } } } });
     const segment = await db.talentPool.create({ data: { orgId: org.id, name: 'Manaus fictício', kind: 'DYNAMIC', rules: { advanced: true, city: 'manaus', skill: 'mecanica' } } });
-    expect((await searchTalents(ctx, { q: 'TECNICO EM ELETRONICA', state: 'AM', salary: '4.000', tag: 'cnh b', availability: 'IMMEDIATE' }, { poolId: pool.id })).rows.map((c) => c.id)).toEqual([person.id]);
+    expect((await searchTalents(ctx, { q: 'TECNICO EM ELETRONICA' })).rows).toEqual([]);
     expect((await searchTalents(ctx, { q: '92987654321', eligibility: 'UNKNOWN' }, { poolId: segment.id })).rows.map((c) => c.id)).toEqual([person.id]);
 
     const mk = (slug: string) => db.posting.create({ data: { orgId: org.id, slug, title: 'Vaga fictícia' } });
@@ -33,6 +33,7 @@ describe.skipIf(!hasDb)('busca e reaproveitamento no banco de talentos', () => {
     const pick = { id: person.id, fileId: first };
     expect(await reuseTalents(ctx, a.id, stages[0].id, [pick])).toMatchObject({ created: 0, unavailable: 1 });
     await recordTalentPreference(ctx, person.id, true);
+    expect((await searchTalents(ctx, { q: 'TECNICO EM ELETRONICA', state: 'AM', salary: '4.000', tag: 'cnh b', availability: 'IMMEDIATE' }, { poolId: pool.id })).rows.map((c) => c.id)).toEqual([person.id]);
     const attempts = await Promise.all([
       reuseTalents(ctx, a.id, stages[0].id, [pick]),
       reuseTalents(ctx, a.id, stages[0].id, [pick]),

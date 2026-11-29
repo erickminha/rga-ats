@@ -126,7 +126,7 @@ export function Sidebar({
         </button>
         <button type="button" onClick={() => setAskOpen(true)} className="mx-3 mb-3 flex items-center gap-2.5 rounded-xl bg-[#6C336E] px-3 py-3 text-left text-white hover:bg-[#7b407d] focus-visible:ring-2 focus-visible:ring-[#F9C82B]">
           <RgaAi size={26} className="shrink-0" />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Assistente IA</span><span className="block text-xs text-white/85">{aiEnabled ? 'Consultar registros' : 'Busca disponível · IA não configurada'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Assistente RGA</span><span className="block text-xs text-white/85">{aiEnabled ? 'Consultar registros' : 'Busca disponível · IA não configurada'}</span></span>
         </button>
         <nav aria-label={navigation.main} className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
           {['OPERAÇÃO', 'ACOMPANHAMENTO', 'FERRAMENTAS'].map((group) => (
@@ -178,7 +178,7 @@ export function Sidebar({
               </Link>
             );
           })}
-          <button type="button" onClick={() => setAskOpen(true)} aria-label={aiEnabled ? 'Assistente IA' : 'Assistente IA — busca sem IA'} className="flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#6C336E] px-0.5 text-2xs font-bold text-white">
+          <button type="button" onClick={() => setAskOpen(true)} aria-label={aiEnabled ? 'Assistente RGA' : 'Busca do ATS'} className="flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#6C336E] px-0.5 text-2xs font-bold text-white">
             <RgaAi size={22} /> IA
           </button>
           <DropdownMenu.Root open={moreOpen} onOpenChange={setMoreOpen}>
