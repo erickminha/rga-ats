@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { type SessionContext } from '@/lib/session';
 import { audit, CommercialError, dateKey, documentNumber, orgContract, requireCommercial, requireValue, text, today, transaction } from './common';
 import { money, proposalPdf } from './documents';
-import { transitionProposal } from './deals';
+import { requireSalaryPercentage, transitionProposal } from './deals';
 
 function resendConfig() {
   const key = process.env.RESEND_API_KEY?.trim();
@@ -113,6 +113,7 @@ export async function sendProposal(ctx: SessionContext, form: FormData) {
     if (latest?.id !== id || proposal.status !== 'DRAFT' || proposal.validUntil < today()) {
       throw new CommercialError('Envie o rascunho mais recente de uma proposta válida.');
     }
+    requireSalaryPercentage(proposal);
     if (await tx.commercialContactAttempt.findFirst({ where: { orgId: ctx.orgId, proposalId: id, status: { in: ['PENDING', 'SUBMITTED'] } } })) {
       throw new CommercialError('A proposta já tem um envio registrado ou em andamento.');
     }

@@ -76,6 +76,36 @@ describe.skipIf(!hasDb)('Operação RGA 5D com PostgreSQL', () => {
     return { ctx, company, day, deal, proposalForm, contractForm, accept, stages };
   }
 
+  it('negocia um percentual por proposta avulsa e conserva o cálculo ao contratar', async () => {
+    const { ctx, proposalForm, contractForm, accept } = await scenario();
+    const rule = await saveRule(ctx, form({ ...pricing, fee: '45,50', name: 'Seleção técnica fictícia', active: 'on' }));
+
+    await expect(saveProposal(ctx, proposalForm({ ruleId: rule.id, selectedPercentage: '40,00' })))
+      .rejects.toThrow('percentual da regra mudou');
+    const preset = await saveProposal(ctx, proposalForm({ ruleId: rule.id, selectedPercentage: '45,50', fee: '' }));
+    expect(preset.fee.toFixed(2)).toBe('45.50');
+    expect(preset.total.toFixed(2)).toBe('910.01');
+
+    const negotiated = await saveProposal(ctx, proposalForm({
+      proposalId: preset.id, fee: '47,25', vacancyCount: '2', discount: '10,00',
+    }));
+    expect(negotiated.fee.toFixed(2)).toBe('47.25');
+    expect(negotiated.total.toFixed(2)).toBe('1880.03');
+    await expect(saveProposal(ctx, proposalForm({ feeKind: 'FIXED', fee: '800' }))).rejects.toThrow('propostas avulsas');
+
+    const legacy = await saveProposal(ctx, proposalForm());
+    await db.commercialProposal.update({ where: { id: legacy.id }, data: { feeKind: 'FIXED' } });
+    await expect(registerExternalSend(ctx, form({ proposalId: legacy.id, note: 'Envio fictício' })))
+      .rejects.toThrow('percentual sobre o salário');
+
+    await accept(negotiated.id);
+    await expect(convertContract(ctx, contractForm(negotiated.id, {
+      contractTotal: '200', adjustment: 'Valor negociado fora do cálculo',
+    }))).rejects.toThrow('valor calculado na proposta aceita');
+    const contract = await convertContract(ctx, contractForm(negotiated.id));
+    expect(contract.total.eq(negotiated.total)).toBe(true);
+  });
+
   it('converte uma versão aceita, mantém PDF privado, quita parcelas e registra nota, início e reposição', async () => {
     const { ctx, company, day, deal, proposalForm, contractForm, accept, stages } = await scenario();
     const other = await createOrg();

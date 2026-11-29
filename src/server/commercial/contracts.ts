@@ -33,6 +33,9 @@ export async function convertContract(ctx: SessionContext, form: FormData) {
     }), 'Selecione uma proposta aceita.');
     if (proposal.contract) return proposal.contract;
     const terms = planTerms(proposal.planTerms);
+    if (!terms && proposal.feeKind === 'PERCENT' && totalOverride && !totalOverride.eq(proposal.total)) {
+      throw new CommercialError('O contrato avulso usa o valor calculado na proposta aceita.');
+    }
     const total = totalOverride ?? proposal.total;
     if (totalOverride && !total.eq(proposal.total) && !adjustment) throw new CommercialError('Justifique o ajuste no valor contratado.');
     if (terms && schedule.length) throw new CommercialError('A cobrança de planos usa um vencimento por ciclo mensal.');

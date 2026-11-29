@@ -31,7 +31,7 @@ A auditoria corrigiu o acesso e a confirmação de envio dos Comunicados, os con
 - **Central comercial**. Oportunidades por empresa e responsável, etapas comerciais, previsão de fechamento, notas de negociação e atividades registradas na Central de Tarefas. A ficha da empresa abre a central já filtrada.
 - **Propostas**. Numeração por organização, revisão numerada, duplicação, identificação do cliente pelo cadastro da empresa, condições e PDF. A edição acontece em rascunhos. A numeração, os honorários e as condições de uma versão aceita permanecem no registro do aceite. Duplicar após um aceite abre uma nova oportunidade.
 - **Envio e aceite**. A Resend anexa o PDF da versão enviada e registra quando o provedor aceita a solicitação. Há registro de envio por outro canal, evidência de aceite e recusa. O aceite é um registro comercial.
-- **Contratos**. A conversão de uma proposta aceita registra objeto, vigência, condições de pagamento e cancelamento, responsabilidades, garantia e evidência do aceite do contrato. É possível justificar ajuste ao valor da proposta. O PDF do contrato inclui os termos originais e fica em armazenamento privado.
+- **Contratos**. A conversão de uma proposta aceita registra objeto, vigência, condições de pagamento e cancelamento, responsabilidades, garantia e evidência do aceite do contrato. O valor do recrutamento avulso vem da proposta aceita, com piso e desconto acordados. O ajuste justificado permanece disponível para planos e para a conversão de propostas históricas com valor fixo. O PDF do contrato inclui os termos originais e fica em armazenamento privado.
 - **Vagas**. Uma vaga da empresa pode ser vinculada ao contrato após ser cadastrada no fluxo existente. Uma requisição pode consumir mais de uma unidade. A alteração da empresa de uma vaga já contratada é bloqueada para preservar o histórico.
 - **Planos recorrentes**. O contrato congela mensalidade, franquia, excedente, condições de acúmulo e renovação. As condições do plano requerem aceite explícito. O histórico identifica franquia disponível, consumo e excedentes por ciclo. A renovação manual inclui evidência. A execução agendada respeita somente a renovação automática aceita.
 
@@ -51,7 +51,7 @@ A auditoria corrigiu o acesso e a confirmação de envio dos Comunicados, os con
 | Avançado | R$ 1.290 e 2 vagas por ciclo |
 | Premium | R$ 2.490 e 5 vagas por ciclo |
 
-A administração confirma e cadastra os valores, vigências e condições aplicáveis no espaço de trabalho. A seleção de uma regra copia o percentual ou valor fixo, piso antes do desconto, desconto e condições para a proposta. As regras e planos editados afetam seleções novas. Acúmulo e renovação começam desmarcados no cadastro de planos.
+A administração confirma e cadastra os valores, vigências e condições aplicáveis no espaço de trabalho. Na proposta avulsa, a lista suspensa mostra os percentuais das regras ativas. A opção **Outro percentual** permite informar a taxa negociada para aquela contratação. A regra selecionada copia também o piso antes do desconto, o desconto e as condições. O contrato avulso usa o cálculo da versão aceita, com o percentual e o salário de referência exibidos no PDF. As regras e planos editados afetam seleções novas. Acúmulo e renovação começam desmarcados no cadastro de planos.
 
 ## Financeiro, garantia e reposição
 
@@ -86,18 +86,21 @@ O percurso completo foi executado duas vezes em Chromium, em desktop com 1.440 �
 
 A contratação foi confirmada no funil. O 5D registrou início efetivo, garantia e reposição com vaga substituta e isenção contratual. No celular, o percurso começou pelo menu Mais opções e incluiu os mesmos lançamentos e downloads. Também foram verificados o filtro de oportunidades, a abertura da ficha, os indicadores e a largura do documento.
 
+A revisão dos honorários testou o seletor de 40% cadastrado na organização e a opção de negociar 47,25% no celular. Sobre R$ 2.000,00 por vaga, o contrato e o PDF registraram R$ 945,00. A proposta de plano mostrou R$ 690,00 de mensalidade no PDF. Os testes de servidor conferiram a versão aceita, recusaram a troca de valor na conversão e exigiram nova seleção quando o percentual da regra mudou enquanto o formulário estava aberto. A jornada completa também foi repetida em desktop com o novo seletor.
+
 | Verificação | Resultado |
 | --- | --- |
 | `npm ci` | Dependências instaladas e Prisma Client gerado. |
 | `npx prisma validate` e migrações | Schema válido e migrações aplicadas pelo comando de implantação do repositório em PostgreSQL descartável. |
 | `npm run typecheck` | Sem erros de TypeScript. |
-| `npm test` | 1.114 testes aprovados em 107 arquivos. A suíte 5D inclui conciliação, total exato, histórico de versão, recorrência, autorização, documentos e Resend simulada. |
+| `npm test` | 1.115 testes aprovados em 107 arquivos. A suíte 5D inclui conciliação, total exato, histórico de versão, recorrência, autorização, documentos e Resend simulada. |
 | `npm run build` | Build do Next.js concluído. |
 
 - [Financeiro em desktop](evidencias-5d/financeiro-desktop.png)
 - [Garantia e reposição em desktop](evidencias-5d/contrato-garantia-desktop.png)
 - [Financeiro no celular](evidencias-5d/financeiro-celular.png)
 - [Contrato e vaga substituta no celular](evidencias-5d/contrato-reposicao-celular.png)
+- [Percentual negociado na proposta em celular](evidencias-5d/proposta-percentual-celular.png)
 
 ## Dependências externas e pendências
 
