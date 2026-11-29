@@ -11,7 +11,7 @@ Base `homolog` no commit `0795e8f`. Implementação na branch `feat/rga-comercia
 | Vagas | Criação do rascunho com empresa associada e vínculo da vaga existente com o contrato. |
 | Banco de talentos | Lista, busca e entrada pela ficha. Currículos e sincronização ficam com a frente 5A–5C, com revalidação externa pendente. |
 | Funil e triagem | Lista, entrada na busca por candidatos, cadastro da participação, mudança para contratação e tela de revisão. |
-| Agenda | Abertura e estado inicial. Integração externa de calendários depende de configuração. |
+| Agenda | A Agenda mantém as transcrições pendentes visíveis no estado vazio e encaminha recrutadores ao agendamento pelo funil. Foram exercitados descarte, agendamento manual e acesso restrito no celular. Integração externa de calendários depende de configuração. |
 | Central de Tarefas | Cadastro de seguimento na oportunidade, projeção na central e testes de autorização e conclusão. |
 | Central DISC | Abertura e suíte da base. A asserção do teste foi corrigida para liberar o TypeScript. |
 | Pareceres | Entrada pelo candidato e seção de finalistas na vaga. A edição, exportação e o envio continuam cobertos pela frente 5B–5C e por cenários próprios. |
@@ -19,12 +19,12 @@ Base `homolog` no commit `0795e8f`. Implementação na branch `feat/rga-comercia
 | Indicações | Registro via formulário em português, persistência do vínculo de indicação, abertura da ficha e conferência na lista. |
 | Comunicação | Atalho do painel, rascunho persistido e ausência de transporte. O envio foi exercitado com provedor simulado. |
 | Configurações | Telas de organização, dados, e-mail e integrações. O 5D oferece configuração própria para regras, planos, impostos e permissões. |
-| Modelos de avaliação | Entrada administrativa de competências, pareceres e referências. |
+| Modelos de avaliação | Entrada administrativa de competências, pareceres e referências. Cadastro e persistência de um modelo de competências após recarregar. |
 | Administração de usuários | Página de equipe e configuração das permissões independentes de Comercial e Financeiro. |
 | Portal do candidato | Acesso externo com candidatura fictícia e token de teste. |
 | Portal do cliente | Acesso por link de compartilhamento de empresa e vaga fictícias. Os títulos e totais por vaga foram confirmados no celular. O retorno de um cliente pela shortlist ainda pede homologação. |
 
-Os problemas encontrados na branch de auditoria foram a ausência de entrada para Comunicados, a confirmação de envio em desenvolvimento sem transporte, mensagens mistas em inglês, a ausência de criação e exportação de relatórios no estado vazio, a inclusão de rascunhos no indicador de ofertas enviadas o rótulo e campos em inglês nas indicações e a ausência de uma lista de vagas no portal do cliente. O [PR de auditoria funcional](https://github.com/erickminha/rga-ats/pull/58) reúne o inventário detalhado, as causas, as correções e os percursos verificados.
+A auditoria corrigiu o acesso e a confirmação de envio dos Comunicados, os controles de relatório no estado vazio, a contagem de ofertas enviadas, a apresentação das vagas no portal do cliente e textos sem tradução. A Agenda passou a encaminhar para agendamento e manteve a fila de transcrições no estado vazio. O inventário, as causas e os percursos verificados estão no [PR de auditoria funcional](https://github.com/erickminha/rga-ats/pull/58).
 
 ## Operação comercial
 
