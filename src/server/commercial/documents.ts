@@ -92,13 +92,18 @@ type PlanTermsSource = ProposalDetails['planTerms'];
 
 export async function proposalPdf(proposal: ProposalDetails, orgName: string) {
   const number = documentNumber('PROP', proposal.number) + '-v' + proposal.version;
+  const feeRows: [string, string][] = proposal.planTerms ? [] : [
+    ['Honorários por vaga', proposal.feeKind === 'PERCENT'
+      ? proposal.fee.toFixed(2).replace('.', ',') + '% do salário de referência'
+      : money(proposal.fee)],
+    ['Valor mínimo', money(proposal.minimum)],
+  ];
   const rows: [string, string][] = [
     ['Empresa', proposal.companyName + (proposal.cnpj ? '  |  CNPJ ' + proposal.cnpj : '')],
     ['Responsável no cliente', proposal.clientContact],
     ['Cargo e quantidade', proposal.roleTitle + '  |  ' + proposal.vacancyCount + ' vaga(s)'],
     ['Salário de referência', money(proposal.salary)],
-    ['Honorários por vaga', proposal.feeKind === 'PERCENT' ? proposal.fee.toFixed(2).replace('.', ',') + '%' : money(proposal.fee)],
-    ['Valor mínimo', money(proposal.minimum)],
+    ...feeRows,
     ['Desconto', money(proposal.discount)],
     [proposal.planTerms ? 'Mensalidade proposta' : 'Valor total do serviço', money(proposal.total)],
     ['Prazo de apresentação', proposal.presentationDays + ' dia(s)'],
@@ -115,11 +120,15 @@ export async function proposalPdf(proposal: ProposalDetails, orgName: string) {
 
 async function contractPdf(contract: ContractDetails, orgName: string) {
   const number = documentNumber('CONT', contract.number);
+  const feeRows: [string, string][] = !contract.planTerms && contract.proposal.feeKind === 'PERCENT'
+    ? [['Honorários acordados por vaga', contract.proposal.fee.toFixed(2).replace('.', ',') + '% sobre ' + money(contract.proposal.salary)]]
+    : [];
   const rows: [string, string][] = [
     ['Empresa', contract.proposal.companyName + (contract.proposal.cnpj ? '  |  CNPJ ' + contract.proposal.cnpj : '')],
     ['Proposta aceita', documentNumber('PROP', contract.proposal.number) + ' · versão ' + contract.proposal.version],
     ['Objeto', contract.subject],
     ['Vigência inicial', localDate(contract.startsAt) + ' a ' + localDate(contract.originalEndsAt)],
+    ...feeRows,
     [contract.planTerms ? 'Mensalidade contratada' : 'Valor contratado', money(contract.total)],
     ['Forma de pagamento', contract.paymentTerms],
     [contract.planTerms ? 'Primeiro vencimento mensal' : 'Parcelas e primeiro vencimento',

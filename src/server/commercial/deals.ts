@@ -86,7 +86,10 @@ export async function saveRule(ctx: SessionContext, form: FormData) {
     terms: text(form, 'terms', 'condições especiais', 3000, true), active: form.get('active') === 'on',
   };
   return transaction(async tx => {
-    if (id) requireValue(await tx.commercialPricingRule.findFirst({ where: { id, orgId: ctx.orgId } }));
+    const previous = id ? requireValue(await tx.commercialPricingRule.findFirst({ where: { id, orgId: ctx.orgId } })) : null;
+    if (data.feeKind === 'FIXED' && previous?.feeKind !== 'FIXED') {
+      throw new CommercialError('Cadastre as regras de recrutamento como percentual sobre o salário.');
+    }
     const rule = id
       ? await tx.commercialPricingRule.update({ where: { id }, data })
       : await tx.commercialPricingRule.create({ data: { ...data, orgId: ctx.orgId } });
@@ -162,6 +165,10 @@ export async function saveProposal(ctx: SessionContext, form: FormData) {
     } })) throw new CommercialError('O envio desta versão já foi iniciado. Crie uma revisão.');
     const rule = ruleId ? requireValue(await tx.commercialPricingRule.findFirst({ where: { id: ruleId, orgId: ctx.orgId, active: true } }),
       'A regra comercial selecionada está indisponível.') : null;
+    if (rule && form.has('selectedPercentage') &&
+        !rule.fee.eq(decimal(form, 'selectedPercentage', 'percentual selecionado', '100'))) {
+      throw new CommercialError('O percentual da regra mudou. Recarregue a proposta e selecione a taxa novamente.');
+    }
     const price = rule ? {
       feeKind: rule.feeKind, fee: rule.fee, minimum: rule.minimum, discount: rule.discount, warrantyDays: rule.warrantyDays,
       cancelRate: rule.cancelRate, interviewCancelRate: rule.interviewCancelRate,
@@ -175,6 +182,7 @@ export async function saveProposal(ctx: SessionContext, form: FormData) {
         carryover: plan.carryover, autoRenew: plan.autoRenew, terms: plan.terms,
       } satisfies PlanTerms;
     }
+    requireSalaryPercentage({ feeKind: price.feeKind, planTerms: snapshot });
     const total = snapshot ? new Prisma.Decimal((snapshot as PlanTerms).monthlyFee).minus(price.discount)
       : calculatePrice({ ...price, salary, vacancyCount });
     if (total.lt(0)) throw new CommercialError('O desconto ultrapassa a mensalidade.');
@@ -191,7 +199,10 @@ export async function saveProposal(ctx: SessionContext, form: FormData) {
       ? await tx.commercialProposal.update({ where: { id }, data })
       : await tx.commercialProposal.create({ data: { ...data, dealId, number: await nextNumber(tx, ctx.orgId, 'proposal') } });
     await audit(tx, ctx, previous ? 'commercial_proposal.updated' : 'commercial_proposal.created', proposal.id,
-      { dealId, version: proposal.version, total: total.toFixed(2) });
+      {
+        dealId, version: proposal.version, total: total.toFixed(2),
+        ...(!snapshot ? { salaryPercentage: price.fee.toFixed(2) } : {}),
+      });
     return proposal;
   });
 }
@@ -237,6 +248,12 @@ export async function changeProposal(ctx: SessionContext, form: FormData) {
   });
 }
 
+export function requireSalaryPercentage({ feeKind, planTerms }: { feeKind: CommercialFeeKind; planTerms: unknown }) {
+  if (!planTerms && feeKind !== 'PERCENT') {
+    throw new CommercialError('Selecione um percentual sobre o salário para propostas avulsas.');
+  }
+}
+
 export async function transitionProposal(tx: Prisma.TransactionClient, ctx: SessionContext,
   proposal: NonNullable<Awaited<ReturnType<typeof db.commercialProposal.findFirst>>>, status: string, form?: FormData) {
   if (proposal.status === status) return proposal;
@@ -246,6 +263,7 @@ export async function transitionProposal(tx: Prisma.TransactionClient, ctx: Sess
     || (status === 'REVIEW' && proposal.status !== 'SENT')
     || ((status === 'ACCEPTED' || status === 'REFUSED') && !['SENT', 'REVIEW'].includes(proposal.status))
   ) throw new CommercialError('Esta transição não está disponível para a situação atual.');
+  if (status === 'SENT') requireSalaryPercentage(proposal);
   if (status === 'ACCEPTED' || status === 'SENT') {
     const latest = await tx.commercialProposal.findFirst({
       where: { dealId: proposal.dealId, number: proposal.number }, orderBy: { version: 'desc' }, select: { id: true },

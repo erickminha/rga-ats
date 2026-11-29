@@ -4,8 +4,8 @@ import { dateKey, documentNumber, planTerms, today } from '@/server/commercial/c
 import { localDate, money } from '@/server/commercial/documents';
 import { commercialResendAvailable } from '@/server/commercial/messages';
 import { ActionForm } from '../action-form';
-import { PricingFields } from '../pricing-fields';
-import { Check, Choice, DateField, Expand, FieldInput, Notes, Numeric, stages } from '../ui';
+import { ProposalPricing } from './proposal-pricing';
+import { Check, DateField, Expand, FieldInput, Notes, Numeric, stages } from '../ui';
 
 export function ProposalForm({ dealId, clientContact, rules, plans, proposal }: {
   dealId: string; clientContact: string; rules: CommercialPricingRule[]; plans: CommercialPlan[]; proposal?: CommercialProposal;
@@ -16,11 +16,20 @@ export function ProposalForm({ dealId, clientContact, rules, plans, proposal }: 
     <FieldInput label="Responsável no cliente" name="clientContact" defaultValue={proposal?.clientContact ?? clientContact} required />
     <Numeric label="Quantidade de vagas" name="vacancyCount" value={proposal?.vacancyCount ?? 1} integer />
     <Numeric label="Salário de referência (R$)" name="salary" value={proposal?.salary.toFixed(2)} />
-    <Choice label="Regra de precificação" name="ruleId" options={rules} empty="Condições preenchidas no formulário" />
-    <Choice label="Plano recorrente" name="planId" options={plans} empty={proposal?.planTerms ? 'Manter o plano atual' : 'Serviço avulso'} />
-    {proposal?.planTerms ? <Check label="Retirar plano e calcular serviço avulso" name="resetPlan" /> : null}
-    <p className="text-xs text-ink-2 sm:col-span-full">Uma regra selecionada preenche honorários, desconto, multa e garantia ao salvar. Um plano usa a mensalidade contratada como base.</p>
-    <PricingFields input={proposal} />
+    <ProposalPricing
+      key={proposal?.updatedAt.toISOString()}
+      rates={rules.filter(rule => rule.feeKind === 'PERCENT').map(rule => ({
+        id: rule.id, name: rule.name, percentage: rule.fee.toFixed(2).replace('.', ','),
+      }))}
+      plans={plans.map(({ id, name }) => ({ id, name }))}
+      currentPlan={Boolean(proposal?.planTerms)}
+      currentRate={proposal?.feeKind === 'PERCENT' && !proposal.planTerms ? proposal.fee.toFixed(2) : undefined}
+      conditions={proposal ? {
+        minimum: proposal.minimum.toFixed(2), discount: proposal.discount.toFixed(2),
+        cancelRate: proposal.cancelRate.toFixed(2), interviewCancelRate: proposal.interviewCancelRate.toFixed(2),
+        warrantyDays: proposal.warrantyDays,
+      } : undefined}
+    />
     <Numeric label="Prazo de apresentação em dias" name="presentationDays" value={proposal?.presentationDays} integer />
     <Numeric label="Quantidade de finalistas" name="finalistCount" value={proposal?.finalistCount} integer />
     <DateField label="Validade da proposta" name="validUntil" value={proposal ? dateKey(proposal.validUntil) : undefined} />
@@ -38,11 +47,13 @@ export function ProposalCard({ proposal, latest, dealAccepted, dealId, clientCon
   const number = documentNumber('PROP', proposal.number);
   const ResendAvailable = commercialResendAvailable();
   const terms = planTerms(proposal.planTerms);
+  const salaryFee = !terms && proposal.feeKind === 'PERCENT';
   return <article className="grid min-w-0 gap-3 rounded-lg border border-line p-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
         <h3 className="font-semibold">{number} · Versão {proposal.version}</h3>
         <p className="text-sm text-ink-2">{proposal.roleTitle} · {money(proposal.total)}{terms ? '/ciclo' : ''} · Válida até {localDate(proposal.validUntil)}</p>
+        {salaryFee ? <p className="text-sm text-ink-2">{proposal.fee.toFixed(2).replace('.', ',')}% sobre {money(proposal.salary)} por vaga</p> : null}
         <p className="break-words text-sm text-ink-2">Destinatário · {proposal.clientContact}{proposal.clientEmail ? ' · ' + proposal.clientEmail : ''}</p>
       </div>
       <span className={badge}>{proposal.status === 'DRAFT' ? 'Rascunho' : stages[proposal.status]}</span>
@@ -94,8 +105,10 @@ export function ProposalCard({ proposal, latest, dealAccepted, dealId, clientCon
           <Notes name="schedule" label="Cronograma personalizado (opcional)" optional />
           <p className="text-xs text-ink-2 sm:col-span-full">Uma parcela por linha no formato AAAA-MM-DD | valor. O cronograma substitui as parcelas mensais e precisa somar o total contratado.</p>
         </> : null}
-        <Numeric label="Valor contratado ajustado (R$)" name="contractTotal" optional />
-        <FieldInput label="Justificativa do ajuste de valor" name="adjustment" />
+        {!salaryFee ? <>
+          <Numeric label="Valor contratado ajustado (R$)" name="contractTotal" optional />
+          <FieldInput label="Justificativa do ajuste de valor" name="adjustment" />
+        </> : null}
         <Numeric label="Reposição durante a garantia (R$)" name="warrantyReplacementFee" value={0} />
         <Numeric label="Reposição após a garantia (R$)" name="expiredReplacementFee" value={0} />
         <Notes label="Condições de cancelamento" name="cancellationTerms" />

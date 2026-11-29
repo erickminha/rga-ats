@@ -4,18 +4,30 @@ import { PageHeader } from '@/components/page-header';
 import { db } from '@/lib/db';
 import { isAdmin, requireSession } from '@/lib/session';
 import { dateKey, today } from '@/server/commercial/common';
-import { PricingFields } from '../pricing-fields';
+import { PricingConditions } from '../pricing-fields';
 import { ActionForm } from '../action-form';
-import { Check, DateField, Expand, FieldInput, Notes, Numeric, section } from '../ui';
+import { Check, Choice, DateField, Expand, FieldInput, Notes, Numeric, section } from '../ui';
 
 export const metadata = { title: 'Configuração comercial' };
 
 function RuleForm({ rule }: { rule?: CommercialPricingRule }) {
   return <ActionForm command="saveRule" label="Salvar regra" fields={rule ? { id: rule.id } : undefined}>
     <FieldInput label="Nome da regra" name="name" defaultValue={rule?.name} required />
-    <PricingFields input={rule} />
+    {rule?.feeKind === 'FIXED' ? <Choice label="Tipo da regra histórica" name="feeKind" value={rule.feeKind} options={[
+      { id: 'FIXED', name: 'Valor fixo' }, { id: 'PERCENT', name: 'Percentual sobre o salário' },
+    ]} /> : <input type="hidden" name="feeKind" value="PERCENT" />}
+    <Numeric label={rule?.feeKind === 'FIXED' ? 'Honorários da regra (% ou R$)' : 'Percentual sobre o salário (%)'}
+      name="fee" value={rule?.fee.toFixed(2)} />
+    <PricingConditions input={rule ? {
+      minimum: rule.minimum.toFixed(2), discount: rule.discount.toFixed(2),
+      cancelRate: rule.cancelRate.toFixed(2), interviewCancelRate: rule.interviewCancelRate.toFixed(2),
+      warrantyDays: rule.warrantyDays,
+    } : undefined} />
     <Notes label="Condições especiais" name="terms" value={rule?.terms} optional />
-    <Check label="Regra disponível para novas propostas" name="active" checked={rule?.active ?? true} />
+    {rule?.feeKind === 'FIXED' ? <p className="text-sm text-ink-2 sm:col-span-full">
+      Converta a regra histórica em percentual para disponibilizá-la em novas propostas avulsas.
+    </p> : null}
+    <Check label="Regra ativa" name="active" checked={rule?.active ?? true} />
   </ActionForm>;
 }
 
@@ -49,7 +61,7 @@ export default async function CommercialSettings() {
     <div className="grid gap-4 px-4 pb-8 sm:px-6">
       <section className={section}>
         <h2 className="text-lg font-semibold">Precificação</h2>
-        <p className="text-sm text-ink-2">Cadastre os percentuais aprovados pela RGA. Novas regras passam a valer quando selecionadas em uma proposta.</p>
+        <p className="text-sm text-ink-2">Os percentuais das regras ativas aparecem na lista de honorários das propostas avulsas.</p>
         <Expand title="Nova regra"><RuleForm /></Expand>
         {rules.map(rule => <Expand key={rule.id} title={rule.name + (rule.active ? '' : ' · Inativa')}><RuleForm rule={rule} /></Expand>)}
       </section>

@@ -72,7 +72,7 @@ A revisão mais recente da jornada, a situação por funcionalidade, as evidênc
 
 | Funcionalidade | Situação | Evidência |
 | --- | --- | --- |
-| Empresa, oportunidade, proposta, PDF e aceite | Validada localmente | Percursos autenticados em desktop e celular com dados fictícios e proteção da versão aceita. |
+| Empresa, oportunidade, proposta, PDF e aceite | Validada localmente | Percursos autenticados em desktop e celular, seleção de percentual por proposta e cálculo preservado no contrato aceito. |
 | Contrato, PDF privado e vaga existente | Validada localmente | Download autenticado, cadastro da vaga pelo fluxo existente e vínculo sem cadastro duplicado. |
 | Contas a receber, pagamento parcial e quitação | Validada localmente | Lançamentos conciliados no PostgreSQL e exportação dos recebimentos. |
 | Nota fiscal registrada e PDF privado | Validada localmente | Upload e download em armazenamento local, com bloqueio na rota genérica de arquivos. |
