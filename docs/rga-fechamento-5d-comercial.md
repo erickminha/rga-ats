@@ -16,7 +16,7 @@ Base `homolog` no commit `0795e8f`. Implementação na branch `feat/rga-comercia
 | Central DISC | Abertura e suíte da base. A asserção do teste foi corrigida para liberar o TypeScript. |
 | Pareceres | Entrada pelo candidato e seção de finalistas na vaga. A edição, exportação e o envio continuam cobertos pela frente 5B–5C e por cenários próprios. |
 | Relatórios | Estado sem participações, construtor e CSV, além do contador com oferta fictícia em rascunho. |
-| Indicações | Lista e formulário abertos. O formulário completo deve ser repetido na homologação com perfil recrutador. |
+| Indicações | Registro via formulário em português, persistência do vínculo de indicação, abertura da ficha e conferência na lista. |
 | Comunicação | Atalho do painel, rascunho persistido e ausência de transporte. O envio foi exercitado com provedor simulado. |
 | Configurações | Telas de organização, dados, e-mail e integrações. O 5D oferece configuração própria para regras, planos, impostos e permissões. |
 | Modelos de avaliação | Entrada administrativa de competências, pareceres e referências. |
@@ -24,7 +24,7 @@ Base `homolog` no commit `0795e8f`. Implementação na branch `feat/rga-comercia
 | Portal do candidato | Acesso externo com candidatura fictícia e token de teste. |
 | Portal do cliente | Acesso por link de compartilhamento de empresa e vaga fictícias. Os títulos e totais por vaga foram confirmados no celular. O retorno de um cliente pela shortlist ainda pede homologação. |
 
-Os problemas encontrados na branch de auditoria foram a ausência de entrada para Comunicados, a confirmação de envio em desenvolvimento sem transporte, mensagens mistas em inglês, a ausência de criação e exportação de relatórios no estado vazio, a inclusão de rascunhos no indicador de ofertas enviadas o rótulo e campos em inglês nas indicações e a ausência de uma lista de vagas no portal do cliente. O [inventário detalhado da auditoria](https://github.com/erickminha/rga-ats/blob/feat/rga-auditoria-funcional/docs/rga-auditoria-funcional.md) descreve as causas, correções e percursos verificados.
+Os problemas encontrados na branch de auditoria foram a ausência de entrada para Comunicados, a confirmação de envio em desenvolvimento sem transporte, mensagens mistas em inglês, a ausência de criação e exportação de relatórios no estado vazio, a inclusão de rascunhos no indicador de ofertas enviadas o rótulo e campos em inglês nas indicações e a ausência de uma lista de vagas no portal do cliente. O [PR de auditoria funcional](https://github.com/erickminha/rga-ats/pull/58) reúne o inventário detalhado, as causas, as correções e os percursos verificados.
 
 ## Operação comercial
 
@@ -76,15 +76,15 @@ A administração confirma e cadastra os valores, vigências e condições aplic
 
 A migração `20261128160000_rga_commercial` adiciona as tabelas, índices, chaves e o vínculo opcional em `Task`. A migração `20261128161000_rga_commercial_warranty_origin` acrescenta a referência estável à vaga original e preenche a partir da participação quando a primeira migração já tem dados. As rotas comerciais e financeiras mantêm consultas por organização. O download genérico do ATS não atende arquivos comerciais ou fiscais.
 
-Pontos de integração com a frente 5A–5C. A migration do 5D deve ser preservada como incremento na hora de reconciliar `prisma/schema.prisma`. A integração na navegação fica em `layout.tsx` e `sidebar.tsx`, e a projeção das tarefas fica no trecho `loadTasksPage`. O cadastro e o vínculo de empresas preservam o caminho existente. As ações comerciais são próprias do módulo. A implementação aproveita a contratação gravada pelo funil sem alterar serviços DISC, sincronização, sessão ou ações globais. O PR #43 de auditoria inicial do DISC é uma revisão distinta.
+Pontos de integração com a frente 5A–5C. A migration do 5D deve ser preservada como incremento na hora de reconciliar `prisma/schema.prisma`. A integração na navegação fica em `layout.tsx` e `sidebar.tsx`, e a projeção das tarefas fica no trecho `loadTasksPage`. O cadastro e o vínculo de empresas preservam o caminho existente. As ações comerciais são próprias do módulo. A implementação aproveita a contratação gravada pelo funil sem alterar serviços DISC, sincronização, sessão ou ações globais. O PR #43 de auditoria inicial do DISC é uma revisão distinta. Em 29/11/2026, as duas branches integravam sem conflito com a `homolog` em `e314cb2`. Desde a base inicial, a `homolog` acrescentou apenas documentos de planejamento do módulo 6.
 
 ## Aceite local e evidências
 
 A aplicação foi executada em ambiente local, sem disparos reais, com bancos separados para a aplicação, a auditoria e as suítes. Os exemplos usam empresas, candidatos, contatos, PDFs e valores fictícios.
 
-O percurso no desktop cadastrou empresa com CNPJ, oportunidade, tarefa, proposta e contrato. A vaga foi cadastrada no fluxo existente e vinculada ao contrato de R$ 1.000,01. O pagamento de R$ 200,00 deixou R$ 800,01 em aberto. O segundo pagamento zerou o saldo. O PDF da nota foi baixado e comparado com o arquivo enviado. A rota genérica devolveu 404 para a nota e para o contrato. O CSV confirmou R$ 1.000,01 em caixa.
+O percurso completo foi executado duas vezes em Chromium, em desktop com 1.440 × 980 e no celular com 390 × 844, usando empresas e candidatos fictícios distintos. Cada execução cadastrou empresa com CNPJ, oportunidade, tarefa, proposta e contrato. A vaga foi cadastrada no fluxo existente e vinculada ao contrato de R$ 1.000,01. O pagamento de R$ 200,00 deixou R$ 800,01 em aberto. O segundo pagamento zerou o saldo. O PDF da nota foi baixado e comparado com o arquivo enviado. A rota genérica devolveu 404 para a nota e para o contrato. O CSV confirmou R$ 1.000,01 em caixa.
 
-A contratação foi confirmada no funil. O 5D registrou início efetivo, garantia e reposição com vaga substituta e isenção contratual. Em viewport de 390 × 844, foram verificados o filtro de oportunidades, a abertura da ficha, os indicadores e a largura do documento.
+A contratação foi confirmada no funil. O 5D registrou início efetivo, garantia e reposição com vaga substituta e isenção contratual. No celular, o percurso começou pelo menu Mais opções e incluiu os mesmos lançamentos e downloads. Também foram verificados o filtro de oportunidades, a abertura da ficha, os indicadores e a largura do documento.
 
 | Verificação | Resultado |
 | --- | --- |
@@ -97,6 +97,7 @@ A contratação foi confirmada no funil. O 5D registrou início efetivo, garanti
 - [Financeiro em desktop](evidencias-5d/financeiro-desktop.png)
 - [Garantia e reposição em desktop](evidencias-5d/contrato-garantia-desktop.png)
 - [Financeiro no celular](evidencias-5d/financeiro-celular.png)
+- [Contrato e vaga substituta no celular](evidencias-5d/contrato-reposicao-celular.png)
 
 ## Dependências externas e pendências
 

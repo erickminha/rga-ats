@@ -72,11 +72,11 @@ A revisão mais recente da jornada, a situação por funcionalidade, as evidênc
 
 | Funcionalidade | Situação | Evidência |
 | --- | --- | --- |
-| Empresa, oportunidade, proposta, PDF e aceite | Validada localmente | Percurso autenticado com dados fictícios e proteção da versão aceita. |
+| Empresa, oportunidade, proposta, PDF e aceite | Validada localmente | Percursos autenticados em desktop e celular com dados fictícios e proteção da versão aceita. |
 | Contrato, PDF privado e vaga existente | Validada localmente | Download autenticado, cadastro da vaga pelo fluxo existente e vínculo sem cadastro duplicado. |
 | Contas a receber, pagamento parcial e quitação | Validada localmente | Lançamentos conciliados no PostgreSQL e exportação dos recebimentos. |
 | Nota fiscal registrada e PDF privado | Validada localmente | Upload e download em armazenamento local, com bloqueio na rota genérica de arquivos. |
-| Contratação, início efetivo, garantia e reposição | Validada localmente | Participação do funil, prazo contratual e vaga substituta. |
+| Contratação, início efetivo, garantia e reposição | Validada localmente | Participação do funil, prazo contratual e vaga substituta exercitados em desktop e celular. |
 | Planos, renovação e histórico de franquia | Validada localmente no servidor | Suíte com ciclos, acúmulo, excedente, renovação aceita, multa e reprocessamento. |
 | Indicadores, filtros e CSV | Validada localmente | Indicadores em desktop e celular e CSV com valores de caixa. |
 | Isolamento e permissões Comercial/Financeiro | Validada localmente no servidor | Teste de acessos independentes, organização alheia, tarefas e documentos. |
