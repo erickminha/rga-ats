@@ -44,7 +44,7 @@ import {
   type CsvImportResult,
 } from '@/server/contacts';
 import { createTask, setTaskCompleted, snoozeOpportunity } from '@/server/tasks';
-import { taskDate } from '@/lib/task-dates';
+import { brasiliaDateTime, taskDate } from '@/lib/task-dates';
 import {
   createOffer,
   createRequisition,
@@ -230,11 +230,8 @@ export async function scheduleInterviewAction(
   const panelistIds = formData.getAll('panelistIds').map(String);
 
   if (!title) return { error: 'Informe o título da entrevista.' };
-  const startAt = new Date(startAtRaw + ':00-03:00');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startAtRaw) || !Number.isFinite(+startAt)
-    || new Date(+startAt - 3 * 3600_000).toISOString().slice(0, 16) !== startAtRaw) {
-    return { error: 'Informe uma data e um horário válidos em Brasília.' };
-  }
+  const startAt = brasiliaDateTime(startAtRaw);
+  if (!startAt) return { error: 'Informe uma data e um horário válidos em Brasília.' };
   if (panelistIds.length === 0) return { error: 'Selecione pelo menos um entrevistador.' };
 
   try {
@@ -380,10 +377,9 @@ export async function sendEmailAction(_prev: FormState, formData: FormData): Pro
 
   if (!subject || !body) return { error: 'Preencha o assunto e a mensagem.' };
 
-  let scheduledAt: Date | undefined;
-  if (scheduledAtRaw) {
-    scheduledAt = new Date(scheduledAtRaw);
-    if (Number.isNaN(scheduledAt.getTime())) return { error: 'Informe um horário válido para o envio.' };
+  const scheduledAt = scheduledAtRaw ? brasiliaDateTime(scheduledAtRaw) : null;
+  if (scheduledAtRaw && (!scheduledAt || +scheduledAt <= Date.now())) {
+    return { error: 'Informe uma data futura no horário de Brasília ou deixe o agendamento em branco.' };
   }
 
   // buildOpportunityVars doesn't scope by org — verify ownership first
@@ -398,21 +394,26 @@ export async function sendEmailAction(_prev: FormState, formData: FormData): Pro
   const { vars, toEmail, contactId } = await buildOpportunityVars(opportunityId);
   if (!toEmail) return { error: 'O contato não tem e-mail cadastrado.' };
 
-  await sendEmail({
-    orgId: ctx.orgId,
-    actorId: ctx.userId ?? undefined,
-    contactId,
-    opportunityId,
-    templateId,
-    toEmail,
-    subject,
-    body,
-    vars,
-    scheduledAt,
-  });
+  try {
+    const result = await sendEmail({
+      orgId: ctx.orgId,
+      actorId: ctx.userId ?? undefined,
+      contactId,
+      opportunityId,
+      templateId,
+      toEmail,
+      subject,
+      body,
+      vars,
+      scheduledAt: scheduledAt ?? undefined,
+    });
 
-  revalidatePath(`/candidates/${opportunityId}`);
-  revalidatePath('/comunicacao');
+    revalidatePath(`/candidates/${opportunityId}`);
+    revalidatePath('/comunicacao');
+    if (!result || result.status === 'FAILED') return { error: 'O envio falhou. Confira a integração e o histórico de e-mail.' };
+  } catch {
+    return { error: 'Não foi possível salvar ou enviar o e-mail.' };
+  }
 }
 
 export async function cancelEmailAction(messageId: string, opportunityId: string) {

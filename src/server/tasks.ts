@@ -72,8 +72,8 @@ async function lockTask(tx: Prisma.TransactionClient, ctx: SessionContext, taskI
 }
 
 async function validateAssignee(tx: Prisma.TransactionClient, orgId: string, assigneeId?: string, commercial = false) {
-  const grant = commercial ? { OR: [{ accessRole: { in: ['SUPER_ADMIN', 'ADMIN'] as ('SUPER_ADMIN' | 'ADMIN')[] } },
-    { accessRole: 'TEAM_MEMBER' as const, commercialGrant: { orgId, commercial: true } }] } : {};
+  const grant: Prisma.UserWhereInput = commercial ? { OR: [{ accessRole: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+    { accessRole: 'TEAM_MEMBER', commercialGrant: { orgId, commercial: true } }] } : {};
   if (assigneeId && !await tx.user.findFirst({ where: { id: assigneeId, orgId, deactivatedAt: null, ...grant }, select: { id: true } })) {
     throw new Error('Responsável indisponível.');
   }

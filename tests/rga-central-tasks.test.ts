@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {taskDate,taskDay,taskStatus,taskDateLabel} from '@/lib/task-dates';
+import {brasiliaDateTime,taskDate,taskDay,taskStatus,taskDateLabel} from '@/lib/task-dates';
 import {cancelTask,createTask,processTaskReminders,saveTaskAutomation,setTaskChecklistItem,setTaskCompleted,updateTask} from '@/server/tasks';
 import { moveStage } from '@/server/opportunities';
 import * as email from '@/server/email';
@@ -12,6 +12,8 @@ describe('Prazos de tarefas',()=>{
     expect(taskDay(new Date('2026-11-27T01:00:00Z'))).toBe('2026-11-26');
     expect(taskStatus('2026-11-26T00:00:00.000Z',false,'2026-11-26')).toBe('today');
     expect(taskStatus('2026-11-25T00:00:00.000Z',false,'2026-11-26')).toBe('overdue');
+    expect(brasiliaDateTime('2026-11-26T15:20')?.toISOString()).toBe('2026-11-26T18:20:00.000Z');
+    expect(brasiliaDateTime('2026-02-30T15:20')).toBeNull();
     expect(taskDateLabel(taskDate('2026-11-26').toISOString())).toBe('26/11/2026');
     expect(()=>taskDate('2026-02-30')).toThrow();
     expect(taskStatus(null,false,'2026-11-26')).toBe('pending');

@@ -29,21 +29,14 @@ import { ShareLinkButton } from '@/components/share-link-button';
 import { sectionLabel, surface } from '@/components/form-controls';
 import { buttonClass } from '@/components/ui/button';
 import { Orb } from '@/components/ui/orb';
-import { Badge, type Tone } from '@/components/ui/primitives';
+import { Badge } from '@/components/ui/primitives';
+import { PostingStateBadge, PostingStateMenu, PostingStateScope } from '@/components/posting-state-menu';
 import { removePostingLogoAction, uploadPostingLogoAction } from '@/app/org-actions';
 import { LogoUpload } from '@/components/logo-upload';
 import { RoleOwner } from '@/components/role-owner';
 import { MatchCriteriaEditor } from '@/components/match-criteria-editor';
 import { cleanCriteria } from '@/lib/match-criteria';
 import { aiConfigured } from '@/server/ai';
-
-const STATE_BADGES: Record<string, { label: string; tone: Tone }> = {
-  DRAFT: { label: 'Rascunho', tone: 'neutral' },
-  PENDING_APPROVAL: { label: 'Aguardando aprovação', tone: 'caution' },
-  PUBLISHED: { label: 'Publicada', tone: 'positive' },
-  INTERNAL: { label: 'Interna', tone: 'info' },
-  CLOSED: { label: 'Encerrada', tone: 'neutral' },
-};
 
 export default async function PostingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireSession();
@@ -134,7 +127,6 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
     summary[row.status === 'ARCHIVED' ? outcomeCategory(byReason.get(row.archiveReasonId ?? '')) : row.status] += row._count;
   }
   const labels = { ACTIVE: 'Ativos', HIRED: 'Contratados', ...outcomeNames };
-  const state = STATE_BADGES[posting.state] ?? { label: posting.state, tone: 'neutral' as Tone };
   const criteria = cleanCriteria(posting.matchCriteria);
   const aiOn = aiConfigured();
 
@@ -150,7 +142,12 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
       <div className={`${surface} p-5`}>
         <div className="flex items-start justify-between gap-3">
           <Orb seed={posting.id} size={40} />
-          <Badge tone={state.tone}>{state.label}</Badge>
+          <PostingStateScope postingId={posting.id} state={posting.state} requireApproval={posting.org.requirePostingApproval} isAdmin={isAdmin(ctx)}>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <PostingStateBadge />
+              {canRecruit && <PostingStateMenu />}
+            </div>
+          </PostingStateScope>
         </div>
         <h1 className="mt-5 text-xl font-medium text-ink">{posting.title}</h1>
         <p className="mt-1 text-sm text-ink-2">
