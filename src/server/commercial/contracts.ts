@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { lockIdentifiableContact } from '@/server/contact-lock';
 import { db } from '@/lib/db';
 import { type SessionContext } from '@/lib/session';
 import {
@@ -257,27 +258,33 @@ export async function recordWarranty(ctx: SessionContext, form: FormData) {
   const contractId = text(form, 'contractId', 'contrato');
   const opportunityId = text(form, 'opportunityId', 'contratação');
   const startsAt = date(form, 'startsAt', 'início efetivo');
+  return transaction(tx => recordEffectiveWarranty(tx, ctx, { contractId, opportunityId, startsAt }));
+}
+
+export async function recordEffectiveWarranty(tx: Prisma.TransactionClient, ctx: SessionContext,
+  { contractId, opportunityId, startsAt }: { contractId: string; opportunityId: string; startsAt: Date }) {
   if (startsAt > today()) throw new CommercialError('Registre a garantia após o início efetivo do trabalho.');
-  return transaction(async tx => {
-    const contract = requireValue(await tx.commercialContract.findFirst({ where: { id: contractId, ...orgContract(ctx.orgId) } }));
-    const hiring = requireValue(await tx.opportunity.findFirst({
-      where: { id: opportunityId, orgId: ctx.orgId, status: 'HIRED', confidential: false,
-        contact: { orgId: ctx.orgId, isAnonymized: false, retentionHold: false },
-        posting: { orgId: ctx.orgId, commercialContractJob: { contractId } } },
-    }), 'Confirme uma contratação do recrutamento para a vaga vinculada.');
-    if ((hiring.hiredAt && startsAt < hiring.hiredAt) || startsAt < contract.startsAt || (contract.cancelledAt && startsAt > contract.cancelledAt)) {
-      throw new CommercialError('Confira a data da contratação, do início efetivo e do contrato.');
-    }
-    const existing = await tx.commercialWarranty.findUnique({ where: { opportunityId } });
-    if (existing) {
-      if (+existing.startsAt === +startsAt && existing.contractId === contractId) return existing;
-      throw new CommercialError('O início efetivo desta contratação já foi registrado.');
-    }
-    const endsAt = addDays(startsAt, contract.warrantyDays);
-    const warranty = await tx.commercialWarranty.create({ data: { contractId, opportunityId, originalPostingId: requireValue(hiring.postingId), startsAt, endsAt } });
-    await audit(tx, ctx, 'commercial_warranty.created', warranty.id, { opportunityId, startsAt: dateKey(startsAt), endsAt: dateKey(endsAt) });
-    return warranty;
-  });
+  const contract = requireValue(await tx.commercialContract.findFirst({ where: { id: contractId, ...orgContract(ctx.orgId) } }));
+  const hiring = requireValue(await tx.opportunity.findFirst({
+    where: { id: opportunityId, orgId: ctx.orgId, status: 'HIRED', confidential: false,
+      contact: { orgId: ctx.orgId, isAnonymized: false, retentionHold: false },
+      posting: { orgId: ctx.orgId, commercialContractJob: { contractId } } },
+  }), 'Confirme uma contratação do recrutamento para a vaga vinculada.');
+  if (!await lockIdentifiableContact(tx, ctx.orgId, hiring.contactId)) throw new CommercialError('Contratação indisponível.');
+  const admission = await tx.admissionRecord.findUnique({ where: { opportunityId }, select: { startedOn: true } });
+  if (admission?.startedOn && +admission.startedOn !== +startsAt) throw new CommercialError('Use o início efetivo da ficha admissional.');
+  if ((hiring.hiredAt && startsAt < hiring.hiredAt) || startsAt < contract.startsAt || (contract.cancelledAt && startsAt > contract.cancelledAt)) {
+    throw new CommercialError('Confira a data da contratação, do início efetivo e do contrato.');
+  }
+  const existing = await tx.commercialWarranty.findUnique({ where: { opportunityId } });
+  if (existing) {
+    if (+existing.startsAt === +startsAt && existing.contractId === contractId) return existing;
+    throw new CommercialError('O início efetivo desta contratação já foi registrado.');
+  }
+  const endsAt = addDays(startsAt, contract.warrantyDays);
+  const warranty = await tx.commercialWarranty.create({ data: { contractId, opportunityId, originalPostingId: requireValue(hiring.postingId), startsAt, endsAt } });
+  await audit(tx, ctx, 'commercial_warranty.created', warranty.id, { opportunityId, startsAt: dateKey(startsAt), endsAt: dateKey(endsAt) });
+  return warranty;
 }
 
 export async function requestReplacement(ctx: SessionContext, form: FormData) {
