@@ -15,7 +15,7 @@ describe('registro externo DISC',()=>{
     f.set('D',''); expect(()=>externalDiscResult(f,'Fornecedor','2026-11-26')).toThrow();
   });
   it('aceita resultado qualitativo e valida data',()=>{
-    expect(externalDiscResult(form(),'Fornecedor','2026-11-26').result.D).toBe('');
+    expect(externalDiscResult(form(),'Fornecedor','2026-11-26').result).toHaveProperty('D', '');
     expect(()=>discDate('2026-02-30')).toThrow();
     expect(()=>externalDiscResult(form(),'Fornecedor','2025-01-01')).toThrow();
   });

@@ -67,3 +67,20 @@ Em 26/11/2026, o Neon de homologação informou 2.103 profissionais, 2.036 eleg�
 ## Fechamento operacional dos ciclos 5B e 5C
 
 A revisão mais recente da jornada, a situação por funcionalidade, as evidências locais e o roteiro para a Rayane estão no [relatório de fechamento operacional](rga-fechamento-5b-5c-operacional.md).
+
+## Ciclo 5D — Comercial, financeiro e garantia
+
+| Funcionalidade | Situação | Evidência |
+| --- | --- | --- |
+| Empresa, oportunidade, proposta, PDF e aceite | Validada localmente | Percursos autenticados em desktop e celular, seleção de percentual por proposta e cálculo preservado no contrato aceito. |
+| Contrato, PDF privado e vaga existente | Validada localmente | Download autenticado, cadastro da vaga pelo fluxo existente e vínculo sem cadastro duplicado. |
+| Contas a receber, pagamento parcial e quitação | Validada localmente | Lançamentos conciliados no PostgreSQL e exportação dos recebimentos. |
+| Nota fiscal registrada e PDF privado | Validada localmente | Upload e download em armazenamento local, com bloqueio na rota genérica de arquivos. |
+| Contratação, início efetivo, garantia e reposição | Validada localmente | Participação do funil, prazo contratual e vaga substituta exercitados em desktop e celular. |
+| Planos, renovação e histórico de franquia | Validada localmente no servidor | Suíte com ciclos, acúmulo, excedente, renovação aceita, multa e reprocessamento. |
+| Indicadores, filtros e CSV | Validada localmente | Indicadores em desktop e celular e CSV com valores de caixa. |
+| Isolamento e permissões Comercial/Financeiro | Validada localmente no servidor | Teste de acessos independentes, organização alheia, tarefas e documentos. |
+| R2 e ClamAV de homologação | Pendente de validação externa | O fluxo de documentos foi exercitado com armazenamento privado local. |
+| Resend, WhatsApp e agendamento em homologação | Pendente de validação externa | Simulação do provedor, link de encaminhamento de teste e operação recorrente local. |
+
+Relatório, inventário e evidências em [Fechamento 5D](rga-fechamento-5d-comercial.md).

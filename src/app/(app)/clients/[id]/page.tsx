@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { appLocale } from '@/lib/i18n';
 import { companyFields, maskCnpj, maskPhone, maskPostalCode, postingStates } from '@/lib/client-company';
+import { commercialAccess } from '@/server/commercial/common';
 import { requireSession } from '@/lib/session';
 import { firstParams, type SearchParams } from '@/lib/utils';
 import { canViewClientCompanies, clientPostingHistory, getClientCompany } from '@/server/client-companies';
@@ -23,6 +24,7 @@ export default async function ClientDetailPage({ params, searchParams }: {
   if (!client) notFound();
   const { page } = await firstParams(searchParams);
   const history = await clientPostingHistory(ctx, client.id, page);
+  const canAccessCommercial = (await commercialAccess(ctx)).commercial;
   const clientPath = `/clients/${client.id}`;
   const rows = [
     ['legalName', client.legalName], ['cnpj', client.cnpj && maskCnpj(client.cnpj)],
@@ -44,6 +46,7 @@ export default async function ClientDetailPage({ params, searchParams }: {
         </div>
         <div className="flex flex-wrap gap-2">
           {client.active ? <Link href={`/postings/new?client=${encodeURIComponent(client.id)}`} className={buttonClass({ variant: 'tonal' })}>Criar vaga vinculada</Link> : null}
+          {canAccessCommercial ? <Link href={'/comercial?company=' + encodeURIComponent(client.id)} className={buttonClass({ variant: 'tonal' })}>Oportunidades comerciais</Link> : null}
           <Link href={clientPath + '/edit'} className={buttonClass({ variant: 'tonal' })}>Editar empresa</Link>
         </div>
       </header>
