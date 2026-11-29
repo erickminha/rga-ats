@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/page-header';
 import { EmptyState } from '@/components/empty-state';
 import { LocalTime } from '@/components/local-time';
 import { NotetakerSuggestions } from '@/components/notetaker-suggestions';
-import { surface } from '@/components/form-controls';
+import { btnPrimary, surface } from '@/components/form-controls';
 import { Avatar } from '@/components/ui/orb';
 import { Badge, SectionHeader, type Tone } from '@/components/ui/primitives';
 
@@ -17,7 +17,10 @@ const STATE_TONES: Record<string, Tone> = {
 
 const stateLabels: Record<string, string> = { SCHEDULED: 'Agendada', COMPLETED: 'Concluída', CANCELED: 'Cancelada' };
 
-export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loadInterviewsPage>> }) {
+export function InterviewsScreen({ data, canSchedule }: {
+  data: Awaited<ReturnType<typeof loadInterviewsPage>>;
+  canSchedule: boolean;
+}) {
   const { upcoming, past, suggested } = data;
 
   const renderRow = (iv: (typeof upcoming)[number]) => (
@@ -52,17 +55,23 @@ export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loa
 
   return (
     <div className="t-reveal">
-      <PageHeader title="Entrevistas" subtitle="Agenda, participantes e avaliações" />
+      <PageHeader
+        title="Entrevistas"
+        subtitle="Agenda, participantes e avaliações"
+        actions={canSchedule ? <Link href="/pipeline" className={btnPrimary}>Escolher candidato para entrevistar</Link> : null}
+      />
+      <div className="mx-6 mt-4 empty:hidden"><NotetakerSuggestions meetings={suggested} /></div>
 
       {upcoming.length === 0 && past.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
           title="Nenhuma entrevista disponível"
-          description="As entrevistas disponíveis para seu perfil aparecem aqui."
+          description={canSchedule
+            ? 'Escolha uma participação no funil. Na ficha do candidato, abra Entrevistas e selecione Agendar.'
+            : 'As entrevistas atribuídas ao seu perfil aparecem aqui.'}
         />
       ) : (
         <div className="mx-6 mt-4 flex flex-col gap-8 pb-8">
-          <NotetakerSuggestions meetings={suggested} />
           <section>
             <SectionHeader title="Próximas" />
             {upcoming.length ? (
