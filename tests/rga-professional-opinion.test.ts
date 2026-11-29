@@ -7,7 +7,7 @@ import { moveStage } from '@/server/opportunities';
 import { saveRecruitingAssessment } from '@/server/recruiting-assessment';
 import { makeOpinionPdf } from '@/server/opinion-pdf';
 import { eraseCandidateData } from '@/server/retention';
-import { saveCustomerFeedback, saveOpinionTemplate } from '@/server/professional-opinion';
+import { listProfessionalOpinions, saveCustomerFeedback, saveOpinionTemplate } from '@/server/professional-opinion';
 import { createShortlistShare, readShortlistShare, recordShortlistSend, resolveShare, revokeRecruitingShares } from '@/server/share-links';
 import { createOrg } from './fixtures';
 import { hasDb } from './setup';
@@ -46,6 +46,9 @@ describe.skipIf(!hasDb)('pareceres e apresentações', () => {
     await db.stage.update({ where: { id: stages[2].id }, data: { name: 'Pessoas em apresentação', operationalRole: 'FINALIST' } });
     const contact = await db.contact.create({ data: { orgId: org.id, name: 'Candidata Fictícia', emails: [], phones: [], tags: [] } });
     const row = await db.opportunity.create({ data: { orgId: org.id, contactId: contact.id, postingId: job.id, stageId: stages[2].id, origin: 'SOURCED' } });
+    const filters = { query: 'Candidata', status: 'pendente' as const, postingId: job.id, clientId: client.id, ownerId: '', page: 1 };
+    const pending = await listProfessionalOpinions(ctx, filters);
+    expect(pending).toMatchObject({ pending: 1, total: 1, rows: [{ id: row.id }] });
     const save = (text: string, intent = 'finalize') => saveRecruitingAssessment(ctx, row.id, 'opinion', form({
       recommendation: text, history: 'Experiência profissional confirmada. Contato de referência: terceiro@example.invalid ou (11) 90000-0001.', concerns: 'Anotação reservada', intent,
     }));
@@ -68,6 +71,11 @@ describe.skipIf(!hasDb)('pareceres e apresentações', () => {
     await Promise.all([recordShortlistSend(ctx, job.id, recordId), recordShortlistSend(ctx, job.id, recordId)]);
     expect((await db.shareLink.findUniqueOrThrow({ where: { code: recordId } })).sentAt).toBeInstanceOf(Date);
     expect(await db.event.count({ where: { orgId: org.id, verb: 'shortlist.sent_manually' } })).toBe(1);
+    const central = await listProfessionalOpinions(ctx, { ...filters, status: 'emitido' });
+    expect(central).toMatchObject({ pending: 0, total: 1, rows: [{ id: row.id }] });
+    expect(central.history.get(row.id)).toMatchObject([{ id: recordId, channel: 'PDF' }]);
+    expect(await listProfessionalOpinions({ ...ctx, orgId: other.id }, filters)).toMatchObject({ pending: 0, total: 0 });
+    await expect(listProfessionalOpinions({ ...ctx, accessRole: 'INTERVIEWER' }, filters)).rejects.toThrow('perfil');
     const publicResult = async () => {
       const payload = await resolveShare(code);
       return payload ? (await readShortlistShare(payload))?.finalists[0] : null;

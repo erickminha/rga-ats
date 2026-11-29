@@ -5,23 +5,33 @@ import { requireSession } from '@/lib/session';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { messageFor, readWhatsappTemplates, whatsappPhone } from '@/lib/rga-productivity';
 import { readCareerProfile } from '@/lib/talent-profile';
-import { cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { cancelDisc, createDiscInvite, createIndependentDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
 
 export async function issueDiscAction(opportunityId: string, days: number, simulation: boolean) {
+  return issueInvite({ opportunityId }, days, simulation);
+}
+
+export async function issueIndependentDiscAction(contactId: string, days: number, simulation: boolean, authorization: string) {
+  return issueInvite({ contactId, authorization }, days, simulation);
+}
+
+async function issueInvite(subject: { opportunityId: string } | { contactId: string; authorization: string }, days: number, simulation: boolean) {
   const ctx = await requireSession();
   const origin = emailPublicOrigin();
   if (!origin) return { error: 'O endereço público do ATS precisa ser configurado.' };
   try {
-    const { token, name, title, organization, phones, careerProfile } = await createDiscInvite(ctx, opportunityId, days, simulation === true);
+    const { token, name, title, organization, phones, careerProfile } = 'contactId' in subject
+      ? await createIndependentDiscInvite(ctx, subject.contactId, days, simulation === true, subject.authorization)
+      : await createDiscInvite(ctx, subject.opportunityId, days, simulation === true);
     const url = origin + '/avaliacao-disc#' + token;
     const template = readWhatsappTemplates(organization.whatsappTemplates).disc;
-    const message = !simulation && template
+    const message = !simulation && template && title
       ? messageFor('disc', { name, job: title, brand: organization.name, discUrl: url }, template)
       : discMessage(name, title, url);
     const phone = simulation ? null : [readCareerProfile(careerProfile).whatsapp ?? '', ...phones].map(whatsappPhone).find(Boolean);
     revalidatePath('/disc');
     return { url, message, phone };
-  } catch { return { error: 'Não foi possível gerar o convite. Confira a participação, o prazo e a autorização da metodologia.' }; }
+  } catch { return { error: 'Não foi possível gerar o convite. Confira o cadastro, o prazo e a autorização da avaliação.' }; }
 }
 
 export async function manageDiscAction(id: string, action: 'cancel' | 'prepare' | 'review' | 'recalculate') {
@@ -62,6 +72,7 @@ export async function recordDiscWhatsappAction(token: string) {
   try {
     await recordDiscWhatsapp(ctx, token);
     revalidatePath('/candidates/[id]', 'page');
+    revalidatePath('/disc');
     return { message: 'Envio informado registrado no histórico.' };
   } catch {
     return { error: 'Não foi possível registrar o envio. Confira se o convite ainda está vigente.' };

@@ -274,7 +274,7 @@ export async function discChat(provider: string, input: { scores: Record<string,
   if (!model || !discAiModels(provider).includes(model)) throw new AiUnavailableError('not_configured');
   const body = JSON.stringify({ model, max_tokens: 800, response_format: { type: 'json_object' }, messages: [{
       role: 'system',
-      content: 'Redija em português brasileiro. Use apenas as pontuações informadas e respeite o perfil determinístico, inclusive empates. Descreva tendências autorrelatadas, sem diagnóstico, aptidão, aprovação, experiências inventadas ou fatos de entrevista. Retorne JSON com expected até 400 caracteres, detail, strengths com exatamente três frases, attention, environment e interview.',
+      content: 'Redija em português brasileiro. Use apenas as pontuações informadas e respeite o perfil determinístico, inclusive empates. Trate as tendências como hipóteses autorrelatadas. Retorne JSON com expected (perfil predominante e secundário, ou empates, em até 400 caracteres), detail (características e estilo de comunicação), strengths (exatamente três pontos fortes a explorar), attention (pontos de desenvolvimento), environment (tendências em situações de trabalho) e interview (perguntas abertas para contextualizar as hipóteses). Exclua diagnósticos, juízos de aptidão, recomendações de decisão e experiências ou fatos de entrevista inventados.',
     }, { role: 'user', content: JSON.stringify(input) }] });
   const reservation = provider === 'groq' ? await reserveGroq(body, 800) : null;
   if (provider === 'groq' && !reservation) throw new AiUnavailableError('limit');

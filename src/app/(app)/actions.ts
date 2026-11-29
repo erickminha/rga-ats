@@ -371,6 +371,7 @@ export async function submitFeedbackAction(
 
 export async function sendEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const ctx = await requireSession();
+  requireRecruitingAccess(ctx);
   const opportunityId = String(formData.get('opportunityId') ?? '');
   const subject = String(formData.get('subject') ?? '').trim();
   const body = String(formData.get('body') ?? '').trim();
@@ -391,6 +392,9 @@ export async function sendEmailAction(_prev: FormState, formData: FormData): Pro
     select: { id: true },
   });
   if (!owned) return { error: 'Registro não encontrado.' };
+  if (templateId && !await db.emailTemplate.findFirst({ where: { id: templateId, orgId: ctx.orgId }, select: { id: true } })) {
+    return { error: 'Modelo indisponível.' };
+  }
   const { vars, toEmail, contactId } = await buildOpportunityVars(opportunityId);
   if (!toEmail) return { error: 'O contato não tem e-mail cadastrado.' };
 
@@ -408,12 +412,14 @@ export async function sendEmailAction(_prev: FormState, formData: FormData): Pro
   });
 
   revalidatePath(`/candidates/${opportunityId}`);
+  revalidatePath('/comunicacao');
 }
 
 export async function cancelEmailAction(messageId: string, opportunityId: string) {
   const ctx = await requireSession();
   await cancelScheduledEmail(ctx, messageId);
   revalidatePath(`/candidates/${opportunityId}`);
+  revalidatePath('/comunicacao');
 }
 
 export async function createTaskAction(_prev: FormState, formData: FormData): Promise<FormState> {

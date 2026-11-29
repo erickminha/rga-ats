@@ -18,6 +18,7 @@ export async function confirmWhatsappAction(id: string, kind: string) {
         payload: { template: kind, confirmation: 'manual' } });
     });
     revalidatePath('/candidates/' + id);
+    revalidatePath('/comunicacao');
     return { message: 'Envio informado pela recrutadora registrado no histórico.' };
   } catch { return { message: 'Não foi possível registrar. Confira a situação da participação.' }; }
 }
@@ -47,5 +48,6 @@ export async function saveWhatsappTemplatesAction(form: FormData) {
   revalidatePath('/settings');
   revalidatePath('/candidates/[id]', 'page');
   revalidatePath('/disc');
+  revalidatePath('/comunicacao');
   return { message: 'Modelos de WhatsApp salvos.' };
 }

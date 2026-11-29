@@ -58,7 +58,7 @@ export function CandidateDiscForm() {
     <h1 className="text-2xl font-semibold">Avaliação DISC</h1>
     {error && <p role="alert">{error}</p>}
     {done ? <p role="status">Respostas enviadas. Obrigado por participar!</p> : draft ? <>
-      <p>{draft.name} · {draft.title}</p>
+      <p>{draft.name}{draft.title && ' · ' + draft.title}</p>
       <p className="text-sm">{instructions}</p>
       <label className="grid gap-1 text-sm">{completed} de 10 grupos concluídos
         <progress className="w-full accent-[#1581C9]" value={completed} max={10} />

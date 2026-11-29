@@ -312,37 +312,60 @@ export async function loadTasksPage(params: {situacao?:string; responsavel?:stri
   const ctx=await requireSession();
   const now=new Date();
   const { taskScope }=await import('@/server/tasks');
+  const { readTaskChecklist, taskEventLabels }=await import('@/lib/task-fields');
   const { taskDay, taskDate }=await import('@/lib/task-dates');
   const today=taskDay(now);
   const start=taskDate(today);
   const tomorrow=new Date(+start+86400000);
-  const status=['pending','today','overdue','completed','all'].includes(params.situacao??'')?params.situacao!:'pending';
+  const status=['pending','today','overdue','completed','cancelled','all'].includes(params.situacao??'')?params.situacao!:'pending';
   const assignee=(params.responsavel??'').slice(0,100);
   const q=(params.busca??'').trim().slice(0,120);
   const requested=Number(params.pagina??1);
   const page=Number.isSafeInteger(requested)&&requested>0?Math.min(requested,10000):1;
   const scope:Prisma.TaskWhereInput={...taskScope(ctx.orgId),...(assignee?{assigneeId:assignee==='me'?ctx.userId:assignee}:{}),
-    ...(q?{title:{contains:q,mode:'insensitive'}}:{})};
-  const pending:Prisma.TaskWhereInput={...scope,completedAt:null};
+    ...(q?{AND:[{OR:[{title:{contains:q,mode:'insensitive'}},{description:{contains:q,mode:'insensitive'}}]}]}:{})};
+  const pending:Prisma.TaskWhereInput={...scope,completedAt:null,cancelledAt:null};
   const late:Prisma.TaskWhereInput={...pending,dueAt:{lt:start}};
   const dueToday:Prisma.TaskWhereInput={...pending,dueAt:{gte:start,lt:tomorrow}};
   const completed:Prisma.TaskWhereInput={...scope,completedAt:{not:null}};
-  const selected=status==='all'?scope:status==='today'?dueToday:status==='overdue'?late:status==='completed'?completed:pending;
-  const [tasks,total,pendingCount,todayCount,lateCount,doneCount,staff,opportunities,snoozed]=await Promise.all([
+  const cancelled:Prisma.TaskWhereInput={...scope,cancelledAt:{not:null}};
+  const selected=status==='all'?scope:status==='today'?dueToday:status==='overdue'?late:status==='completed'?completed:status==='cancelled'?cancelled:pending;
+  const [tasks,total,pendingCount,todayCount,lateCount,doneCount,cancelledCount,staff,opportunities,snoozed,automation,stages]=await Promise.all([
     db.task.findMany({where:selected,orderBy:status==='completed'?[{completedAt:'desc'},{id:'desc'}]:[{completedAt:{sort:'asc',nulls:'first'}},{dueAt:{sort:'asc',nulls:'last'}},{createdAt:'asc'},{id:'asc'}],
       skip:(page-1)*50,take:50,select:{id:true,title:true,dueAt:true,completedAt:true,assigneeId:true,opportunityId:true,
+      description:true,priority:true,checklist:true,repeatDays:true,reminderDays:true,remindedAt:true,cancelledAt:true,createdAt:true,
       assignee:{select:{name:true}},opportunity:{select:{contact:{select:{name:true}},posting:{select:{title:true}}}}}}),
-    db.task.count({where:selected}),db.task.count({where:pending}),db.task.count({where:dueToday}),db.task.count({where:late}),db.task.count({where:completed}),
+    db.task.count({where:selected}),db.task.count({where:pending}),db.task.count({where:dueToday}),db.task.count({where:late}),db.task.count({where:completed}),db.task.count({where:cancelled}),
     db.user.findMany({where:{orgId:ctx.orgId,deactivatedAt:null},select:{id:true,name:true},orderBy:{name:'asc'}}),
     db.opportunity.findMany({where:{orgId:ctx.orgId,status:'ACTIVE',confidential:false,contact:{orgId:ctx.orgId,isAnonymized:false,retentionHold:false}},
       orderBy:{updatedAt:'desc'},take:100,select:{id:true,contact:{select:{name:true}},posting:{select:{title:true}}}}),
     db.opportunity.findMany({where:{orgId:ctx.orgId,status:'ACTIVE',confidential:false,snoozedUntil:{gt:now},contact:{orgId:ctx.orgId,isAnonymized:false,retentionHold:false}},
       orderBy:{snoozedUntil:'asc'},take:50,select:{id:true,snoozedUntil:true,contact:{select:{name:true}}}}),
+    isAdmin(ctx) ? db.taskAutomationRule.findMany({where:{orgId:ctx.orgId},select:{id:true,title:true,description:true,priority:true,
+      dueInDays:true,assigneeId:true,active:true,stage:{select:{id:true,name:true}}},orderBy:[{active:'desc'},{title:'asc'}]}) : [],
+    isAdmin(ctx) ? db.stage.findMany({where:{orgId:ctx.orgId,disabled:false},select:{id:true,name:true},orderBy:{order:'asc'}}) : [],
   ]);
-  return {now:now.toISOString(),today,status,assignee,q,page,total,userId:ctx.userId,counts:{pending:pendingCount,today:todayCount,overdue:lateCount,completed:doneCount},
-    staff,opportunities:opportunities.map(o=>({id:o.id,label:o.contact.name+' · '+(o.posting?.title??'Sem vaga')})),
+  const events = tasks.length ? await db.event.findMany({
+    where: { orgId: ctx.orgId, verb: { in: Object.keys(taskEventLabels) },
+      OR: tasks.flatMap(task => [{ payload: { path: ['taskId'], equals: task.id } }, { subjectType: 'task', subjectId: task.id }]) },
+    select: { id: true, verb: true, occurredAt: true, payload: true, subjectType: true, subjectId: true },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+  }) : [];
+  const history = new Map<string, { id: string; label: string; at: string }[]>();
+  for (const event of events) {
+    const payload = event.payload as { taskId?: string } | null;
+    const taskId = payload?.taskId ?? (event.subjectType === 'task' ? event.subjectId : null);
+    if (!taskId) continue;
+    const rows = history.get(taskId) ?? [];
+    rows.push({ id: event.id, label: taskEventLabels[event.verb as keyof typeof taskEventLabels], at: event.occurredAt.toISOString() });
+    history.set(taskId, rows);
+  }
+  return {now:now.toISOString(),today,status,assignee,q,page,total,userId:ctx.userId,counts:{pending:pendingCount,today:todayCount,overdue:lateCount,completed:doneCount,cancelled:cancelledCount},
+    staff,automation,stages,canConfigure:isAdmin(ctx),opportunities:opportunities.map(o=>({id:o.id,label:o.contact.name+' · '+(o.posting?.title??'Sem vaga')})),
     tasks:tasks.map(t=>({id:t.id,title:t.title,dueAt:t.dueAt?.toISOString()??null,completed:!!t.completedAt,
-      completedAt:t.completedAt?.toISOString()??null,assigneeId:t.assigneeId,assigneeName:t.assignee?.name??null,opportunityId:t.opportunityId,
+      completedAt:t.completedAt?.toISOString()??null,cancelled:!!t.cancelledAt,description:t.description,priority:t.priority,checklist:readTaskChecklist(t.checklist),
+      repeatDays:t.repeatDays,reminderDays:t.reminderDays,remindedAt:t.remindedAt?.toISOString()??null,
+      history:history.get(t.id)??[],createdAt:t.createdAt.toISOString(),assigneeId:t.assigneeId,assigneeName:t.assignee?.name??null,opportunityId:t.opportunityId,
       contactName:t.opportunity?.contact.name??null,postingTitle:t.opportunity?.posting?.title??null})),
     snoozed:snoozed.map(o=>({id:o.id,name:o.contact.name,snoozedUntil:o.snoozedUntil?.toISOString()??null}))};
 }

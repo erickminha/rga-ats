@@ -2,6 +2,7 @@ import { cronAuthorized, takeCronLease } from '@/server/cron';
 import { NextResponse } from 'next/server';
 import { processDueEmails } from '@/server/email';
 import { processFeedbackReminders } from '@/server/feedback';
+import { processTaskReminders } from '@/server/tasks';
 import { processReportSchedules } from '@/server/analytics';
 
 /**
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
     const delivered = await processDueEmails();
     const reminders = await processFeedbackReminders();
     const digests = await processReportSchedules();
-    return NextResponse.json({ delivered, reminders, digests });
+    const taskReminders = await processTaskReminders();
+    return NextResponse.json({ delivered, reminders, digests, taskReminders });
   } finally {
     await release();
   }

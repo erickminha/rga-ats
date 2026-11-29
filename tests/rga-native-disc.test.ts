@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { dimensions, discProfile, groups, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
@@ -8,6 +9,18 @@ describe('Instrumento DISC nativo', () => {
     expect(groups).toHaveLength(10);
     expect(scoreDisc(answers, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
     expect(provisionalKey.version).toBe('rga-posicional-provisoria-1');
+  });
+
+  it('confere configuração documentada, faixas históricas divergentes e empates com vetores fictícios', () => {
+    const doc = readFileSync(new URL('../docs/rga-disc-chave-historica.md', import.meta.url), 'utf8');
+    const key = JSON.parse(doc.split('```json\n')[1].split('\n```')[0]);
+    const tied = groups.map((_, index) => index % 2 === 0 ? [4, 3, 2, 1] : [3, 4, 2, 1]);
+    expect(scoreDisc(tied, key)).toEqual({ D: 35, I: 35, S: 20, C: 10 });
+    expect(discProfile(scoreDisc(tied, key))).toContain('D, I');
+    const presentation = answers.flat();
+    const contiguous = dimensions.map((_, index) => presentation.slice(index * 10, (index + 1) * 10).reduce((a, b) => a + b, 0));
+    expect(contiguous).toEqual([27, 23, 27, 23]);
+    expect(scoreDisc(answers, key)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
   });
 
   it('recusa avaliação incompleta, duplicidade, valor inválido e chave adulterada', () => {
@@ -31,6 +44,19 @@ describe('Instrumento DISC nativo', () => {
     expect(discProfile({ D: 25, I: 25, S: 25, C: 25 })).toContain('equilibrado');
   });
 
+  it('contextualiza comunicação, trabalho e entrevista sem alterar o perfil calculado', () => {
+    const result = localDiscInterpretation({ D: 40, I: 30, S: 20, C: 10 });
+    expect(result.profile).toBe('D/I');
+    expect(result.detail).toContain('trocas diretas');
+    expect(result.environment).toContain('autonomia');
+    expect(result.interview).toContain('mudou de opinião');
+
+    const tied = localDiscInterpretation({ D: 25, I: 25, S: 25, C: 25 });
+    expect(tied.profile).toContain('equilibrado');
+    expect(tied.interview).toContain('dimensões empatadas');
+    expect(validatedDiscInterpretation(tied)).not.toBeNull();
+  });
+
   it('valida a interpretação estruturada e os limites do texto', () => {
     const valid = localDiscInterpretation({ D: 40, I: 30, S: 20, C: 10 });
     expect(validatedDiscInterpretation(valid)?.strengths).toHaveLength(3);
@@ -44,7 +70,8 @@ import { discAiConfiguration, saveDiscAiConfiguration } from '@/server/disc-ai-s
 import { hasDb } from './setup';
 import { candidate, createOrg } from './fixtures';
 import { db } from '@/lib/db';
-import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { recordTalentPreference } from '@/server/talent-profile';
+import { cancelDisc, candidateDisc, createDiscInvite, createIndependentDiscInvite, emailDisc, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reuseIndependentDisc, reviewDisc } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
   it('permite configurar IA apenas a administradores e limita modelos autorizados', async () => {
@@ -116,6 +143,46 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       expect(await candidateDisc(expiring.token)).toBeNull();
     } finally { vi.unstubAllEnvs(); }
   });
+  it('aplica a simulação ao profissional sem vaga e encerra o acesso na revogação do banco', async () => {
+    const { org, admin } = await createOrg();
+    const other = await createOrg();
+    const context = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    const person = await db.contact.create({ data: { orgId: org.id, name: 'Pessoa fictícia', emails: ['disc@example.invalid'] } });
+    vi.stubEnv('RGA_DISC_TEST_ORG_ID', org.id);
+    vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
+    try {
+      await expect(createIndependentDiscInvite(context, person.id, 7, true, '')).rejects.toThrow(/autorização/);
+      await recordTalentPreference(context, person.id, true);
+      await expect(createIndependentDiscInvite({ ...context, orgId: other.org.id }, person.id, 7, true, '')).rejects.toThrow();
+      await expect(createIndependentDiscInvite(context, person.id, 7, false, 'Aceite fictício')).rejects.toThrow(/validação/);
+      const previous = await createIndependentDiscInvite(context, person.id, 7, true, '');
+      const invite = await createIndependentDiscInvite(context, person.id, 7, true, '');
+      expect(await candidateDisc(previous.token)).toBeNull();
+      await expect(emailDisc(context, invite.token, 'https://example.invalid')).rejects.toThrow('Envio indisponível.');
+      const draft = groups.map((_, i) => i === 0 ? [4, 3, 2, 1] : [0, 0, 0, 0]);
+      expect(await candidateDisc(invite.token, { answers: draft, revision: 0, submit: false })).toEqual({ saved: 1 });
+      expect(await candidateDisc(invite.token)).toMatchObject({ name: person.name, answers: draft, revision: 1 });
+      expect(await candidateDisc(invite.token, { answers, revision: 1, submit: true })).toEqual({ done: true });
+      const row = await db.nativeDisc.findFirstOrThrow({ where: { independentContactId: person.id, submittedAt: { not: null } } });
+      expect(row.opportunityId).toBeNull();
+      expect(row.results).toMatchObject({ D: 40, I: 30, S: 20, C: 10, analysis: { profile: 'D/I' } });
+      await reviewDisc({ ...context, orgId: other.org.id }, row.id);
+      expect((await db.nativeDisc.findUniqueOrThrow({ where: { id: row.id } })).reviewedAt).toBeNull();
+      await reviewDisc(context, row.id);
+      expect((await db.nativeDisc.findUniqueOrThrow({ where: { id: row.id } })).reviewedAt).not.toBeNull();
+      const reuse = new FormData();
+      reuse.set('opportunityId', 'ficticia');
+      reuse.set('purpose', 'Autorização fictícia');
+      reuse.set('reuseConfirmed', 'on');
+      reuse.set('validUntil', '2099-12-31');
+      await expect(reuseIndependentDisc(context, person.id, row.id, reuse)).rejects.toThrow(/validade/);
+      expect(await db.opportunity.count({ where: { contactId: person.id } })).toBe(0);
+      await recordTalentPreference(context, person.id, false);
+      expect(await candidateDisc(invite.token)).toBeNull();
+      expect(await db.nativeDisc.count({ where: { independentContactId: person.id } })).toBe(0);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('tenta o próximo provedor autorizado e registra apenas metadados e interpretação validada', async () => {
     const { org, stages, admin } = await createOrg();
     const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga de teste IA', slug: 'disc-teste-ia' } });
