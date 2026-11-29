@@ -110,6 +110,8 @@ model Organization {
   shareLinks       ShareLink[]
   transcriptConnections TranscriptConnection[]
   externalMeetings ExternalMeeting[]
+  admissions AdmissionRecord[]
+  performanceTemplates PerformanceTemplate[]
 }
 
 // Grouping for companies hiring across teams (Engineering, Design…)
@@ -363,6 +365,7 @@ model Opportunity {
   @@index([orgId, postingId])
   @@index([contactId])
   @@index([applicationResumeId])
+  admission AdmissionRecord?
 }
 
 model RecruitingAssessment {
@@ -1132,6 +1135,7 @@ model StoredFile {
   @@index([parseCheckedAt, orgId]) // today's parses, per org and overall
   @@index([orgId, parseQueuedAt]) // Settings: the last 30 days
   @@index([contactId, resumeVersion])
+  admissionDocument AdmissionDocument?
 }
 
 enum TextStatus {
@@ -2102,4 +2106,83 @@ model CommercialReplacement {
   createdAt DateTime @default(now())
 
   @@index([warrantyId, requestedAt])
+}
+
+
+model AdmissionRecord {
+  id               String @id @default(uuid())
+  orgId            String
+  org              Organization @relation(fields: [orgId], references: [id])
+  opportunityId    String @unique
+  opportunity      Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  startedOn        DateTime? @db.Date
+  documents        AdmissionDocument[]
+  reviews          PerformanceReview[]
+  createdAt        DateTime @default(now())
+
+  @@index([orgId, startedOn])
+}
+
+model AdmissionDocument {
+  id           String @id @default(uuid())
+  admissionId  String
+  admission    AdmissionRecord @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  label        String
+  fileId       String? @unique
+  file         StoredFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  receivedAt   DateTime?
+  verifiedAt   DateTime?
+
+  @@unique([admissionId, label])
+}
+
+model PerformanceTemplate {
+  id        String @id @default(uuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id])
+  name      String
+  questions String[]
+  offsets   Int[]
+
+  @@unique([orgId, name])
+}
+
+model PerformanceReview {
+  id             String @id @default(uuid())
+  admissionId    String
+  admission      AdmissionRecord @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  cycleDays      Int
+  dueOn          DateTime @db.Date
+  templateName   String
+  questions      String[]
+  managerAnswers String[]
+  managerAt      DateTime?
+  managerBy      String?
+  selfAnswers    String[]
+  selfAt         DateTime?
+  selfBy         String?
+
+  @@unique([admissionId, cycleDays])
+  invitations    PerformanceInvite[]
+}
+
+
+enum PerformanceInviteRole {
+  MANAGER
+  SELF
+}
+
+model PerformanceInvite {
+  id           String                @id @default(uuid())
+  reviewId     String
+  review       PerformanceReview     @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  role         PerformanceInviteRole
+  tokenHash    String                @unique
+  createdById  String
+  createdAt    DateTime              @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  submittedAt  DateTime?
+
+  @@index([reviewId, role, expiresAt])
 }

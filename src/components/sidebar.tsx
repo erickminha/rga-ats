@@ -24,6 +24,7 @@ const menu = [
   { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'OPERAÇÃO' },
   { href: '/comercial', label: 'Comercial e financeiro', short: 'Comercial', icon: BriefcaseBusiness, group: 'OPERAÇÃO' },
   { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
+  { href: '/admissao', label: 'Admissão e desempenho', short: 'Admissão', icon: RgaReview, group: 'ACOMPANHAMENTO' },
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
   { href: '/pareceres', label: 'Central de pareceres', short: 'Pareceres', icon: RgaReports, group: 'ACOMPANHAMENTO' },
@@ -42,6 +43,7 @@ export function Sidebar({
   aiEnabled = false,
   showClients = false,
   commercialHref,
+  showAdmission = false,
 }: {
   user: { name: string; email: string };
   org: { name: string; logoFileId: string | null };
@@ -50,9 +52,10 @@ export function Sidebar({
   aiEnabled?: boolean;
   showClients?: boolean;
   commercialHref?: string;
+  showAdmission?: boolean;
 }) {
   const pathname = usePathname();
-  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (item.href !== '/comercial' || commercialHref))
+  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (item.href !== '/comercial' || commercialHref) && (item.href !== '/admissao' || showAdmission))
     .map((item) => item.href === '/comercial' && commercialHref ? { ...item, href: commercialHref } : item);
   const [askOpen, setAskOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
