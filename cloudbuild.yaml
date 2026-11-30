@@ -49,10 +49,8 @@ steps:
       - rga-ats
       - --project=rga-ats-homolog
       - --region=us-west1
-      - --platform=managed
       - --container=placeholder-1
       - --image=${_IMAGE}:$COMMIT_SHA
-      - --quiet
 
 substitutions:
   _IMAGE: us-west1-docker.pkg.dev/rga-ats-homolog/cloud-run-source-deploy/rga-ats/rga-ats
