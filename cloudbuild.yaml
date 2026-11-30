@@ -1,0 +1,66 @@
+# RGA ATS — homologacao: deploy manual, com cache Docker entre builds.
+# O gatilho deve apontar para homolog e nao executar a cada push.
+steps:
+  - id: Pull-cache
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker pull "${_IMAGE}:build-cache" || docker pull "${_IMAGE}:ativo" || echo "Cache indisponivel; build completo."
+
+  - id: Build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --cache-from
+      - ${_IMAGE}:build-cache
+      - --cache-from
+      - ${_IMAGE}:ativo
+      - --build-arg
+      - BUILDKIT_INLINE_CACHE=1
+      - --build-arg
+      - RGA_ATS_SOURCE_REVISION=$COMMIT_SHA
+      - -t
+      - ${_IMAGE}:$COMMIT_SHA
+      - -t
+      - ${_IMAGE}:build-cache
+      - -f
+      - Dockerfile
+      - .
+
+  - id: Push-revision
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_IMAGE}:$COMMIT_SHA']
+
+  - id: Push-cache
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_IMAGE}:build-cache']
+
+  # Altera exclusivamente a imagem do container da aplicacao.
+  # Mantem o sidecar ClamAV, secrets, variaveis, limites e demais configuracoes.
+  - id: Deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - update
+      - rga-ats
+      - --project=rga-ats-homolog
+      - --region=us-west1
+      - --platform=managed
+      - --container=placeholder-1
+      - --image=${_IMAGE}:$COMMIT_SHA
+      - --quiet
+
+substitutions:
+  _IMAGE: us-west1-docker.pkg.dev/rga-ats-homolog/cloud-run-source-deploy/rga-ats/rga-ats
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+tags:
+  - rga-ats
+  - homolog
+  - incremental
