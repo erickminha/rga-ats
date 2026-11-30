@@ -39,7 +39,7 @@ export default async function NewslettersPage() {
       />
       <div className="mx-6 mt-4 flex max-w-3xl flex-col gap-4 pb-8">
         <p className="text-sm text-ink-2">
-          {audience.toLocaleString()} {audience === 1 ? 'candidate' : "candidatos"} podem receber o próximo comunicado. Pessoas descadastradas, com endereço inválido ou com cadastro anonimizado ficam de fora.
+          {audience.toLocaleString()} {audience === 1 ? 'candidato pode receber' : 'candidatos podem receber'} o próximo comunicado. Pessoas descadastradas, com endereço inválido ou com cadastro anonimizado ficam de fora.
         </p>
         {newsletters.length ? (
           <div className={`${surface} divide-y divide-line`}>
@@ -55,11 +55,11 @@ export default async function NewslettersPage() {
                     <Badge>Rascunho</Badge>
                   ) : n.status === 'SENDING' ? (
                     <>
-                      <StatusDot tone="caution" /> Enviando · {n.sentCount.toLocaleString()} de {n.recipientCount.toLocaleString()}
+                      <StatusDot tone="caution" /> Em processamento · {n.sentCount.toLocaleString('pt-BR')} aceito(s)
                     </>
                   ) : (
                     <>
-                      <StatusDot tone="positive" /> Enviado para {n.sentCount.toLocaleString()}
+                      <StatusDot tone={n.failedCount ? 'caution' : 'positive'} /> {n.sentCount.toLocaleString('pt-BR')} aceito(s) pelo provedor{n.failedCount ? ' · ' + n.failedCount + ' falha(s)' : ''}
                       {n.sentAt ? (
                         <>
                           {' · '}

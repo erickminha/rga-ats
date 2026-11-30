@@ -1,0 +1,47 @@
+# Auditoria da integração do módulo 5 · 30/11/2026
+
+**PR #63 em rascunho.** A imagem final precisa passar pelo ensaio em um builder com espaço e cadeia de confiança adequados. A revisão no Cloud Run e o aceite operacional da RGA continuam pendentes.
+
+## Revisões e equivalência
+
+| Referência | SHA ou verificação |
+|---|---|
+| Ordem inicial do PR | `6c8c5cc87c5bdbf86505cd3035fb63d7d56cec89` |
+| Base remota efetiva | `d91d780c5b7e54466ba68a9dda6f75822ee46090` |
+| Merge de homolog na branch | `006a0e250a22b50684fbf524974b24763f2b04f4`, estratégia ort, sem conflitos |
+| Implementação do pipeline auditado | `9e9f21b414ababe09ea4fd1b21398ce7cef08a7a` |
+| #55 | `508ea5f` e `fe35ff1` têm patch-id estável idêntico, `6e987681a8670fa3a83a4efd00b2e2f281f231a8`. |
+| #58 | `0f94419` e `b325e09` têm patch-id estável idêntico, `30b0a0663ad6744abbd1dee652a0a3714246e36c`. |
+| #62 | `d22339e` integra o histórico. O serviço de admissão continua idêntico. A fixture de admissão usa 50% de R$ 2.000 e preserva os mesmos R$ 1.000 do contrato. O percurso confirmou uma garantia para a contratação. |
+
+Os commits 8af0a25, f800eb0, 91c9bd9, 75dada1 e d91d780 entraram pelo merge. O código TypeScript do módulo, o schema e os testes de negócio coincidem com a árvore de 6c8c5cc. A tipagem explícita D/I/S/C já estava presente. O plano diretor e os prompts do módulo 6 permaneceram intactos.
+
+## Verificações de aplicação e dados
+
+- Instalação limpa com `npm ci` e cache gravável, `npx prisma validate`, `npm run typecheck` e `npm run build` aprovados. O build Next compilou em 36,1 s antes das etapas de tipos e páginas. Testes locais com PostgreSQL 16, sem credenciais reais.
+- Suíte integral repetida com TEST_DATABASE_URL num PostgreSQL local exclusivo: 109 arquivos e 1.120 testes aprovados, zero ignorados, em 218,20 s. Uma execução anterior sofreu falhas de disco durante o ensaio Docker concorrente. O resultado final vem de outro banco descartável, com o builder parado.
+- Banco anterior com 52 migrações recebeu contato com cadastro editado, participação, consentimento, resumo histórico, Texto CV multilinha e checkpoint PARTIAL fictícios. `pg_dump -Fc` produziu backup lógico. `node scripts/migrate.mjs` levou o ledger a 58 concluídas e confirmou índices válidos. A consulta posterior preservou cadastro, vaga, texto, resumo e cursor 25. Os índices de busca FTS e trigrama existem. Outro banco recebeu `pg_restore --exit-on-error`, com 52 migrações e cadastro original recuperados.
+- As seis migrações foram `20261128160000_rga_commercial`, `20261128161000_rga_commercial_warranty_origin`, `20261128190000_rga_independent_native_disc`, `20261128194000_rga_task_operations`, `20261129142000_rga_admission` e `20261129160000_talent_cv_search`.
+- Chromium contra o build local. As 16 entradas operacionais abriram no desktop e no celular. Seis vagas sintéticas exercitaram pesquisa local, critérios, ausência do Groq e evidências. A ficha exibiu o texto integral e abriu o PDF privado. Uma segunda organização recebeu 404 no arquivo. O funil reconheceu participações existentes. [Mineração no desktop](evidencias-integracao-5/mineracao-desktop.png)
+- Empresa, proposta percentual, PDF, aceite, contrato, vínculo de vaga, pagamento parcial e quitação, NF privada, CSV, contratação, início efetivo, documento, garantia e reposição percorridos pelo navegador. Na mesma vaga comparamos três finalistas fictícios. Após a admissão, conferimos os ciclos 30/45/60/90 e registramos as duas devolutivas do ciclo de 30 dias em viewport móvel. Armazenamento HTTPS e ClamAV simulados localmente. [Financeiro no celular](evidencias-integracao-5/financeiro-celular.png)
+- 5A usa a conciliação em prévia já existente. Para uma nova prévia, o administrador seleciona a origem autorizada, confere o cursor e os identificadores estáveis, classifica autorização, conflito e origem sem texto, compara os hashes e arquiva apenas totais. Nova escrita depende de backup e aprovação. A ordem registra 2.201 contatos, 2.183 elegíveis, 2.176 com Texto CV, sete elegíveis sem texto e 18 sem autorização. São números de referência de 30/11. As 38 vagas sem vínculo empresarial exigem evidência individual. A sincronização parcial, a fila de divergências e a chave DISC real continuam sob validação operacional.
+- `npm audit --json` apresentou 36 ocorrências, sendo 13 moderadas, 20 altas e três críticas associadas a storybook, tinypool e vitest. A triagem precisa considerar que a imagem conserva dependências de desenvolvimento. Uma atualização forçada alteraria o conjunto de dependências validado.
+
+## Infraestrutura e limites dos ensaios
+
+O Dockerfile é idêntico ao de homolog. Permanecem os estágios dependencies/build/runtime, CLI Prisma, OCR/PDF, porta, caches de dependências e descarte do cache Next. O Cloud Build mantém a imagem, o cache persistente, o fallback ativo e a tag de commit. O staging atualiza somente o contêiner placeholder-1 por digest e deixa o tráfego na revisão anterior. O comando de promoção que o staging imprime recebe revisão antiga, nova e digest exato. Executá-lo depois do smoke evita reconstruir a imagem e preserva a referência de rollback numa tentativa repetida.
+
+O script consulta Ready e a divisão real de tráfego, resolve o digest no Artifact Registry e confirma cada atribuição de tag. Em revisão multicontêiner exige evidência do repositório da aplicação ou digest do contêiner nominal. Uma substituição manual `_RELEASE_LOCK` aponta a um único objeto em bucket existente, no formato `gs://BUCKET/rga-ats-homolog/release.lock`. Staging e promoção usam esse mesmo objeto com criação condicional e exclusão por geração. O pré-voo falha antes do build se faltar a configuração. A RGA precisa confirmar bucket, custo aplicável e IAM restrito ao objeto antes de adotar o fluxo. Todos os operadores precisam usar o mesmo lock. Após interrupção, o responsável verifica proprietário, geração, histórico e ausência de operação em andamento antes de liberar o lock órfão.
+
+Python e YAML validados localmente. Dez testes em `python3 -m unittest discover -s tests/pipeline` cobrem digest, sucesso, falha, divisão de tráfego, repetição, imagem idêntica, tags obsoletas ou parcialmente atualizadas e contenção. A consulta à referência do SDK confirmou as opções no comando services update. Faltou executar o SDK instalado e validar IAM real.
+
+O build Docker real falhou durante npm ci. O diagnóstico confirmou SELF_SIGNED_CERT_IN_CHAIN no acesso ao registro npm. Um ensaio isolado com a CA montada temporariamente avançou até ENOSPC no disco de 7,9 GiB. O Dockerfile versionado continua intacto. **Pendentes** imagem final, inicialização do contêiner, smoke HTTP/PDF/OCR dentro dele e comparação entre duas construções com edição de fonte. Os 434,3 MB e o digest f4f237be50d2 são históricos. O ensaio local de backup cobre PostgreSQL; resta testar a recuperação conjunta de objetos privados.
+
+## Roteiro para aprovação e recuperação
+
+1. Auditor técnico repete os gates bloqueados em builder descartável. Confere o SHA, o diff, a cadeia TLS, npm ci, duas construções, tempos e tamanhos. Sobe a imagem com PostgreSQL descartável, migrations apenas no startup, testa porta, login, PDF e OCR. Confere as permissões de leitura de serviço/revisões, atualização de serviço e tráfego, uso da identidade runtime, acesso ao repositório e ao objeto de lock com a equipe de infraestrutura.
+2. Administrador GCP confirma no projeto rga-ats-homolog, região us-west1, gatilho global manual rga-ats-deploy-incremental, ausência de trigger automático, ClamAV, porta, conta runtime, Secret Manager e parâmetros existentes. Registra revisão Ready a 100%, revisão de recuperação e seus digests disponíveis. Verifica política real de sete dias, retenção de cinco versões recentes e proteção dos prefixos ativo, rollback e build-cache. Bloquear se os digests ou a revisão anterior não forem recuperáveis.
+3. Administrador Neon/R2 registra ponto de restauração, inventário de objetos e evidência de recuperação. RGA aprova janela e pausa/drenagem dos escritores de Scheduler e das operações manuais. Confere ausência de sincronização ou importação em curso. Há efeitos no banco já no startup da revisão sem tráfego.
+4. Após aprovação, operador executa staging manual sobre o SHA aprovado. O startup é o único responsável pelas migrações. Confere revisão candidata, tag de acesso, ledger, índices, login, isolamento, PDF/OCR, seis ciclos, DISC aprovado, dependências Sheets/Drive/R2 e ClamAV, Resend e Groq em modos autorizados. A equipe faz smoke autenticado com fixtures e sem disparos reais.
+5. Com aceite, o operador define RGA_RELEASE_LOCK igual ao usado pelo trigger e usa o comando de promoção emitido pelo estágio. Confere 100% de tráfego na revisão testada, ativo no novo digest e rollback no anterior. Se a falha ocorrer após mover tráfego, inspeciona primeiro o estado real e repete a promoção com os mesmos três argumentos. Retoma os escritores com autorização e acompanha erros de migração, filas e sincronização.
+6. Se necessário, o operador confirma Ready e disponibilidade do digest anterior sob exclusão mútua, direciona o tráfego integral à revisão saudável, verifica login e dados e reconcilia as tags com o tráfego confirmado. Migrações aditivas permanecem aplicadas. Qualquer restauração de dados ou objetos exige decisão específica da RGA. Auditor registra revisão, digest, horários e resultado antes do aceite operacional.

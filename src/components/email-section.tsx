@@ -18,7 +18,7 @@ import { Badge, SectionHeader, type Tone } from '@/components/ui/primitives';
 import { TextSwap } from '@/components/ui/motion';
 import { LocalTime } from '@/components/local-time';
 
-const EMAIL_TIME: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+const EMAIL_TIME: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Sao_Paulo' };
 
 type EmailItem = {
   id: string;
@@ -108,7 +108,7 @@ export function EmailSection({
           <Field label="Mensagem">
             <textarea {...noAutofill} ref={bodyRef} name="body" rows={6} required className={textareaClass} />
           </Field>
-          <Field label="Agendar envio (opcional)">
+          <Field label="Agendar envio (horário de Brasília, opcional)">
             <input {...noAutofill} name="scheduledAt" type="datetime-local" className={inputClass} />
           </Field>
           <p className="text-xs text-ink-2">

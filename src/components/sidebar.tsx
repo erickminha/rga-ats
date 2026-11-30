@@ -4,7 +4,7 @@ import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { BriefcaseBusiness, LogOut, MessagesSquare } from 'lucide-react';
 import { RgaDashboard, RgaJobs, RgaPipeline, RgaTalents, RgaClients, RgaInterviews, RgaTasks, RgaReports, RgaReview, RgaReferrals, RgaSettings, RgaSearch, RgaMore, RgaDisc, RgaAi } from '@/components/ui/rga-icons';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -22,9 +22,13 @@ const menu = [
   { href: '/postings', label: 'Vagas', short: 'Vagas', icon: RgaJobs, group: 'OPERAÇÃO' },
   { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'OPERAÇÃO' },
   { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'OPERAÇÃO' },
+  { href: '/comercial', label: 'Comercial e financeiro', short: 'Comercial', icon: BriefcaseBusiness, group: 'OPERAÇÃO' },
   { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
+  { href: '/admissao', label: 'Admissão e desempenho', short: 'Admissão', icon: RgaReview, group: 'ACOMPANHAMENTO' },
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
   { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
+  { href: '/pareceres', label: 'Central de pareceres', short: 'Pareceres', icon: RgaReports, group: 'ACOMPANHAMENTO' },
+  { href: '/comunicacao', label: 'Comunicação', short: 'Comunicação', icon: MessagesSquare, group: 'ACOMPANHAMENTO' },
   { href: '/tasks', label: 'Tarefas', short: 'Tarefas', icon: RgaTasks, group: 'ACOMPANHAMENTO' },
   { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'ACOMPANHAMENTO' },
   { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'FERRAMENTAS' },
@@ -38,6 +42,8 @@ export function Sidebar({
   signOutAction,
   aiEnabled = false,
   showClients = false,
+  commercialHref,
+  showAdmission = false,
 }: {
   user: { name: string; email: string };
   org: { name: string; logoFileId: string | null };
@@ -45,9 +51,12 @@ export function Sidebar({
   /** Whether the ask box answers questions (AI on) or only searches. */
   aiEnabled?: boolean;
   showClients?: boolean;
+  commercialHref?: string;
+  showAdmission?: boolean;
 }) {
   const pathname = usePathname();
-  const nav = menu.filter((item) => item.href !== '/clients' || showClients);
+  const nav = menu.filter((item) => (item.href !== '/clients' || showClients) && (item.href !== '/comercial' || commercialHref) && (item.href !== '/admissao' || showAdmission))
+    .map((item) => item.href === '/comercial' && commercialHref ? { ...item, href: commercialHref } : item);
   const [askOpen, setAskOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
@@ -117,7 +126,7 @@ export function Sidebar({
         </button>
         <button type="button" onClick={() => setAskOpen(true)} className="mx-3 mb-3 flex items-center gap-2.5 rounded-xl bg-[#6C336E] px-3 py-3 text-left text-white hover:bg-[#7b407d] focus-visible:ring-2 focus-visible:ring-[#F9C82B]">
           <RgaAi size={26} className="shrink-0" />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Assistente IA</span><span className="block text-xs text-white/85">{aiEnabled ? 'Consultar registros' : 'Busca disponível · IA não configurada'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Assistente RGA</span><span className="block text-xs text-white/85">{aiEnabled ? 'Consultar registros' : 'Busca disponível · IA não configurada'}</span></span>
         </button>
         <nav aria-label={navigation.main} className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
           {['OPERAÇÃO', 'ACOMPANHAMENTO', 'FERRAMENTAS'].map((group) => (
@@ -169,7 +178,7 @@ export function Sidebar({
               </Link>
             );
           })}
-          <button type="button" onClick={() => setAskOpen(true)} aria-label={aiEnabled ? 'Assistente IA' : 'Assistente IA — busca sem IA'} className="flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#6C336E] px-0.5 text-2xs font-bold text-white">
+          <button type="button" onClick={() => setAskOpen(true)} aria-label={aiEnabled ? 'Assistente RGA' : 'Busca do ATS'} className="flex h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#6C336E] px-0.5 text-2xs font-bold text-white">
             <RgaAi size={22} /> IA
           </button>
           <DropdownMenu.Root open={moreOpen} onOpenChange={setMoreOpen}>

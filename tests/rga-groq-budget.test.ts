@@ -37,11 +37,10 @@ describe('Orçamento compartilhado Groq', () => {
     expect(settleReservedRequest).toHaveBeenCalledWith('rga-groq-global-requests', expect.any(Array), 1, 0);
   });
 
-  it('não habilita a geração externa de resumos sem orçamento definido', async () => {
+  it('mantém as cotas do Assistente quando o orçamento adicional do Groq não foi definido', async () => {
     vi.stubEnv('RGA_GROQ_DAILY_REQUESTS', '');
     vi.stubEnv('RGA_GROQ_DAILY_TOKENS', '');
-    vi.stubEnv('RGA_SUMMARY_ALLOW_GROQ', 'true');
-    expect(await reserveGroq('teste', 450)).toBeNull();
+    expect(await reserveGroq('teste', 450)).not.toBeNull();
     expect(reserveRequest).not.toHaveBeenCalled();
   });
 });

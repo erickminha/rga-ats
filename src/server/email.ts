@@ -48,22 +48,31 @@ export function emailDeliveryError(error: unknown): string {
   return typeof code === 'string' && Object.hasOwn(reason, code) ? reason[code] : 'SMTP_DELIVERY_FAILED';
 }
 
-async function transmitEmail(message: { toEmail: string; subject: string; body: string }, attachments?: EmailAttachment[]) {
+export function emailTransportConfigured() {
+  return Boolean(process.env.SMTP_URL?.trim() || (process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()));
+}
+
+export function configuredEmailTransport() {
   const smtp = process.env.SMTP_URL?.trim();
+  if (smtp) return nodemailer.createTransport(smtp);
   const resend = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_FROM?.trim();
-  if (!smtp && !resend) {
+  if (!resend) return null;
+  if (!process.env.EMAIL_FROM?.trim()) throw new MailConfigurationError('EMAIL_FROM_NOT_CONFIGURED');
+  return nodemailer.createTransport({
+    host: 'smtp.resend.com', port: 465, secure: true,
+    auth: { user: 'resend', pass: resend },
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
+  });
+}
+
+async function transmitEmail(message: { toEmail: string; subject: string; body: string }, attachments?: EmailAttachment[]) {
+  const transport = configuredEmailTransport();
+  if (!transport) {
     if (process.env.NODE_ENV === 'production') throw new MailConfigurationError('SMTP_NOT_CONFIGURED');
     return;
   }
-  if (!smtp && !from) throw new MailConfigurationError('EMAIL_FROM_NOT_CONFIGURED');
-  const transport = smtp ? nodemailer.createTransport(smtp) : nodemailer.createTransport({
-    host: 'smtp.resend.com', port: 465, secure: true,
-    auth: { user: 'resend', pass: resend! },
-    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000,
-  });
   await transport.sendMail({
-    from: from || 'Source <no-reply@source.local>',
+    from: process.env.EMAIL_FROM?.trim() || 'Source <no-reply@source.local>',
     to: message.toEmail, subject: message.subject, text: message.body, attachments,
   });
 }

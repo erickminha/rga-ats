@@ -1,3 +1,4 @@
+import { recruitingTaskScope } from '@/server/tasks';
 import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
 import { dayBR } from '@/lib/i18n/pt-BR/recruiting';
@@ -31,7 +32,7 @@ export default async function OperationalPipelinePage({ searchParams }: { search
       select: { opportunityId: true, clientFeedback: true, opportunity: { select: { postingId: true, posting: { select: { clientCompanyId: true } } } } } }),
     db.posting.findMany({ where: { orgId, ...(input.posting ? { id: input.posting } : {}), ...(input.client ? { clientCompanyId: input.client } : {}) },
       select: { id: true, title: true, content: true, state: true, ownerId: true, clientCompanyId: true, clientCompany: { select: { active: true } } } }),
-    db.task.findMany({ where: { orgId, completedAt: null, dueAt: { not: null },
+    db.task.findMany({ where: { ...recruitingTaskScope(orgId), completedAt: null, cancelledAt: null, dueAt: { not: null },
       ...(input.owner ? { assigneeId: input.owner } : {}),
       ...(input.posting || input.client || input.stage || from || to ? { opportunity: scope } : {}),
     }, orderBy: [{ dueAt: 'asc' }, { id: 'asc' }], take: 5, select: { id: true, title: true, dueAt: true, opportunityId: true } }),

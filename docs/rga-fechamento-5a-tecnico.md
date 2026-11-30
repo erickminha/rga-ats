@@ -1,5 +1,7 @@
 # RGA ATS — fechamento técnico de 5A e 5C
 
+A [revisão definitiva do módulo 5](rga-fechamento-final-modulo-5.md) atualiza a sincronização do Texto CV, o Assistente RGA e os critérios de homologação deste registro.
+
 Base de integração `homolog`, commit `c4bb6d6739dc394dddf8c52a6a2e73142fb95b75`. Revisão dos PRs #31 a #36. As consultas à homologação foram somente leitura. Os testes de escrita usaram PostgreSQL local descartável e dados fictícios.
 
 ## 1. Problemas encontrados

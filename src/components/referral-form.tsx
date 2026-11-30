@@ -1,5 +1,6 @@
 'use client';
 
+import { referralRelationships } from '@/lib/i18n/pt-BR/referrals';
 import { useActionState } from 'react';
 import { submitReferralAction, type FormState } from '@/app/(app)/actions';
 import { Field, btnPrimary, inputClass, textareaClass, noAutofill } from '@/components/form-controls';
@@ -7,12 +8,8 @@ import { FormSelect } from '@/components/form-select';
 import { TextSwap } from '@/components/ui/motion';
 
 const RELATIONSHIPS = [
-  { value: '', label: 'Select a relationship' },
-  { value: 'worked-together', label: 'Worked together' },
-  { value: 'managed', label: 'Managed them' },
-  { value: 'reported-to', label: 'Reported to them' },
-  { value: 'friend', label: 'Friend / acquaintance' },
-  { value: 'other', label: 'Other' },
+  { value: '', label: 'Selecione o vínculo' },
+  ...Object.entries(referralRelationships).map(([value, label]) => ({ value, label })),
 ];
 
 export function ReferralForm({
@@ -29,10 +26,10 @@ export function ReferralForm({
     <form action={formAction} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nome completo">
-          <input {...noAutofill} name="name" required placeholder="Dana Reyes" className={inputClass} />
+          <input {...noAutofill} name="name" required placeholder="Nome da pessoa" className={inputClass} />
         </Field>
         <Field label="E-mail">
-          <input {...noAutofill} name="email" type="email" required placeholder="dana@example.com" className={inputClass} />
+          <input {...noAutofill} name="email" type="email" required placeholder="nome@exemplo.com" className={inputClass} />
         </Field>
         <Field label="Título profissional (opcional)">
           <input {...noAutofill} name="headline" placeholder="Designer de Produto Sênior" className={inputClass} />
@@ -41,7 +38,7 @@ export function ReferralForm({
           <FormSelect
             name="postingId"
             options={[
-              { value: '', label: 'General (no specific role)' },
+              { value: '', label: 'Sem vaga específica' },
               ...postings.map((p) => ({ value: p.id, label: p.title })),
             ]}
           />
@@ -63,7 +60,7 @@ export function ReferralForm({
       ) : null}
       <div className="flex justify-end">
         <button type="submit" disabled={pending} className={btnPrimary}>
-          <TextSwap>{pending ? "Enviando…" : 'Submit referral'}</TextSwap>
+          <TextSwap>{pending ? 'Registrando…' : 'Registrar indicação'}</TextSwap>
         </button>
       </div>
     </form>

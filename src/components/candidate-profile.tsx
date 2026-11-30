@@ -82,7 +82,7 @@ function orderApplications<T extends { status: OpportunityStatus; createdAt: Dat
   );
 }
 
-export async function CandidateProfile({ id }: { id: string }) {
+export async function CandidateProfile({ id, expandOpinion }: { id: string; expandOpinion?: boolean }) {
   const ctx = await requireSession();
 
   // Two rounds: everything keyed by the opportunity id (from the URL) runs
@@ -130,7 +130,7 @@ export async function CandidateProfile({ id }: { id: string }) {
           include: { panelists: { orderBy: { name: 'asc' } } },
         },
         feedback: { orderBy: { createdAt: 'desc' }, include: { author: true, interview: true } },
-        tasks: { orderBy: [{ completedAt: 'asc' }, { dueAt: 'asc' }], include: { assignee: true } },
+        tasks: { where: { cancelledAt: null }, orderBy: [{ completedAt: 'asc' }, { dueAt: 'asc' }], include: { assignee: true } },
         offers: { orderBy: { createdAt: 'desc' } },
         transcripts: { orderBy: { createdAt: 'desc' }, include: { interview: true } },
       },
@@ -690,7 +690,7 @@ export async function CandidateProfile({ id }: { id: string }) {
               attempts: attempts.map(attempt => ({ id: attempt.id, at: attempt.occurredAt.toISOString(),
                 channel: attempt.channel, result: attempt.result, actor: staffName(attempt.actorId) })),
             }))} />}
-          {!contact.isAnonymized && <OpinionEditor referenceOptions={referenceOptions} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
+          {!contact.isAnonymized && <OpinionEditor expanded={expandOpinion} referenceOptions={referenceOptions} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
             templates={opinionTemplates(org?.opinionTemplate).filter((item) => !item.inactive)}
             revision={assessment?.opinionDraftAt?.toISOString() ?? ''}
             issued={assessment?.opinionVersions.map(({ version, issuedAt }) => ({ version, date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}

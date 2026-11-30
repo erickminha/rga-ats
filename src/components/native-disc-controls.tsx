@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { editDiscAction, emailDiscAction, issueDiscAction, manageDiscAction, recordDiscWhatsappAction } from '@/app/(app)/disc/actions';
+import { editDiscAction, emailDiscAction, issueDiscAction, issueIndependentDiscAction, manageDiscAction, recordDiscWhatsappAction } from '@/app/(app)/disc/actions';
 import type { localDiscInterpretation } from '@/lib/native-disc';
 import { buttonClass } from '@/components/ui/button';
 
-export function DiscInvite({ opportunityId, test }: { opportunityId: string; test: boolean }) {
+export function DiscInvite(props: ({ opportunityId: string } | { contactId: string }) & { test: boolean }) {
+  const { test } = props;
+  const [authorization, setAuthorization] = useState('');
   const [notice, setNotice] = useState('');
   const [days, setDays] = useState(7);
   const [result, setResult] = useState<Awaited<ReturnType<typeof issueDiscAction>>>();
@@ -14,8 +16,14 @@ export function DiscInvite({ opportunityId, test }: { opportunityId: string; tes
   const [confirmed, setConfirmed] = useState(false);
   return <div className="grid gap-3">
     <label className="text-sm">Prazo em dias <input className="w-20 rounded-field border border-line p-1" type="number" min={1} max={30} value={days} onChange={e => setDays(+e.target.value)} /></label>
-    <button className={buttonClass({ variant: 'secondary' })} disabled={busy} onClick={() => start(async () => {
-      const invite = await issueDiscAction(opportunityId, days, test);
+    {'contactId' in props && !test && <label className="grid gap-1 text-sm">Referência da autorização para esta avaliação
+      <textarea className="rounded-field border border-line p-2" maxLength={500} value={authorization}
+        onChange={event => setAuthorization(event.target.value)} rows={2} />
+    </label>}
+    <button className={buttonClass({ variant: 'secondary' })} disabled={busy || ('contactId' in props && !test && !authorization.trim())} onClick={() => start(async () => {
+      const invite = 'contactId' in props
+        ? await issueIndependentDiscAction(props.contactId, days, test, authorization)
+        : await issueDiscAction(props.opportunityId, days, test);
       setResult(invite);
       setDraft(invite.message ?? '');
       setConfirmed(false);

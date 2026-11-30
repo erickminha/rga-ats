@@ -26,7 +26,7 @@ async function attempt<T>(run: () => Promise<T>): Promise<Result<T>> {
   } catch (error) {
     if (error instanceof NewsletterError) return { ok: false, error: error.message };
     console.error('[newsletters]', error);
-    return { ok: false, error: 'That didn’t work. Try again in a moment.' };
+    return { ok: false, error: 'Não foi possível concluir a operação. Tente novamente.' };
   }
 }
 
@@ -57,7 +57,7 @@ export async function sendTestNewsletterAction(id: string) {
 export async function startNewsletterAction(id: string) {
   return attempt(async () => {
     const ctx = await requireSession();
-    if (!isAdmin(ctx)) throw new NewsletterError('Only admins can send to every candidate.');
+    if (!isAdmin(ctx)) throw new NewsletterError('Apenas administradores podem enviar para todos os candidatos.');
     const recipients = await startNewsletter(ctx, id, await requestBaseUrl());
     after(async () => {
       const { more } = await processNewsletters(45_000);

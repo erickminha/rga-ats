@@ -43,11 +43,11 @@ export const appFeedback = {
 } as const;
 
 export const searchBox = {
-  ask: 'Perguntar à IA',
+  ask: 'Consultar Assistente RGA',
   search: 'Buscar',
   label: 'Faça uma pergunta',
   placeholder: 'Busque candidatos, currículos, notas e vagas…',
-  aiPlaceholder: 'Pergunte sobre seus candidatos ou busque uma pessoa…',
+  aiPlaceholder: 'Descreva os requisitos profissionais da vaga…',
   pagePlaceholder: 'Descreva o perfil profissional que procura. Ex.: auxiliar administrativo no AM. Não inclua CPF, telefone ou dados pessoais.',
   searchFor: 'Buscar por',
   searchable: 'Nomes, currículos, notas e vagas',

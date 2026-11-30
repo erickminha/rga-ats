@@ -2,7 +2,7 @@ import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { hasRecruitingRole } from '@/lib/recruiting-role';
 import { redirect } from 'next/navigation';
 import { signOut } from '@/lib/auth';
-import { getAuthSession, getOrgNav, requireSession } from '@/lib/session';
+import { getAuthSession, getOrgNav, isAdmin, requireSession } from '@/lib/session';
 import { readOrgNavCookie } from '@/lib/org-nav-cookie';
 import { SourceCodeLinks } from '@/components/powered-by';
 import { Sidebar } from '@/components/sidebar';
@@ -10,7 +10,7 @@ import { Toaster } from '@/components/toaster';
 import { PersistOrgNav } from '@/components/persist-org-nav';
 import { DrawerHost } from '@/components/drawer-host';
 import { canViewClientCompanies } from '@/server/client-companies';
-import { assistantConfigured } from '@/server/assistant-provider';
+import { commercialAccess } from '@/server/commercial/common';
 
 export default async function AppLayout({
   children,
@@ -58,7 +58,8 @@ export default async function AppLayout({
   const org = fetched ?? fromJwt ?? fromCookie;
   if (org && !org.onboardedAt) redirect('/onboarding');
 
-  const showClients = await canViewClientCompanies(await requireSession());
+  const context = await requireSession();
+  const [showClients, access] = await Promise.all([canViewClientCompanies(context), commercialAccess(context)]);
 
   return (
     // DrawerHost holds the candidate drawer for every page, so it can open on
@@ -69,8 +70,10 @@ export default async function AppLayout({
         user={{ name: session.user.name ?? '', email: session.user.email ?? '' }}
         org={{ name: org?.name ?? navigation.workspace, logoFileId: org?.logoFileId ?? null }}
         signOutAction={handleSignOut}
-        aiEnabled={session.user.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantConfigured()}
+        aiEnabled
         showClients={showClients}
+        showAdmission={isAdmin(context)}
+        commercialHref={showClients && access.commercial ? "/comercial" : showClients && access.finance ? "/comercial/financeiro" : undefined}
       />
       {fetched ? (
         <PersistOrgNav

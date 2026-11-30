@@ -22,11 +22,15 @@ const eligible = Prisma.sql`(NOT c."retentionHold" AND EXISTS (
     AND g.purpose::text = ${ARCHIVE} AND g."withdrawnAt" IS NULL
 ))`;
 
+const canReadProfessionalText = Prisma.sql`(${eligible} AND NOT EXISTS (
+  SELECT 1 FROM "Opportunity" o WHERE o."orgId" = c."orgId" AND o."contactId" = c.id AND o.confidential
+))`;
+
 function textMatch(expression: Prisma.Sql, value: string) {
   return Prisma.sql`public.rga_fold(${expression}) LIKE public.rga_fold(${likePattern(value)}) ESCAPE '\\'`;
 }
 
-function predicate(f: TalentFilters) {
+function predicate(orgId: string, f: TalentFilters) {
   const parts: Prisma.Sql[] = [];
   if (f.q) {
     const pattern = likePattern(f.q);
@@ -38,19 +42,25 @@ function predicate(f: TalentFilters) {
     parts.push(Prisma.sql`(
       public.rga_talent_text(c.name, c.headline, c.location, c.emails, c.phones, c.tags, c."careerProfile")
         LIKE public.rga_fold(${pattern}) ESCAPE '\\'
-      OR (c."resumeText" IS NOT NULL AND ${textMatch(Prisma.sql`c."resumeText"`, f.q)})
-      OR EXISTS (SELECT 1 FROM "StoredFile" f WHERE f."contactId" = c.id AND f."orgId" = c."orgId"
-       AND f."resumeVersion" AND f."deletePendingAt" IS NULL AND f."resumeContent" IS NOT NULL
-       AND public.rga_fold(f."resumeContent") LIKE public.rga_fold(${pattern}) ESCAPE '\\')
-      OR (${eligible} AND NOT EXISTS (SELECT 1 FROM "Opportunity" o WHERE o."orgId" = c."orgId" AND o."contactId" = c.id AND o.confidential) AND EXISTS (SELECT 1 FROM "TalentSummary" t WHERE t."contactId" = c.id AND t."orgId" = c."orgId"
-        AND ${textMatch(Prisma.sql`t."searchText"`, f.q)}))
+      OR (${canReadProfessionalText} AND (
+        (c."resumeText" IS NOT NULL AND ${textMatch(Prisma.sql`c."resumeText"`, f.q)})
+        OR EXISTS (SELECT 1 FROM "StoredFile" f WHERE f."contactId" = c.id AND f."orgId" = c."orgId"
+          AND f."resumeVersion" AND f."deletePendingAt" IS NULL AND f."resumeContent" IS NOT NULL
+          AND public.rga_fold(f."resumeContent") LIKE public.rga_fold(${pattern}) ESCAPE '\\')
+        OR c.id IN (SELECT t."contactId" FROM "TalentCvText" t WHERE t."orgId" = ${orgId}
+          AND (to_tsvector('simple'::regconfig, public.rga_fold(t.text)) @@ plainto_tsquery('simple'::regconfig, public.rga_fold(${f.q}))
+            OR ${textMatch(Prisma.sql`t.text`, f.q)}))
+      ))
       ${matchPhone}
     )`);
   }
   if (f.city) parts.push(textMatch(Prisma.sql`c.location`, f.city));
   if (f.state) parts.push(Prisma.sql`c."careerProfile"->>'state' = ${f.state}`);
   if (f.area) parts.push(textMatch(Prisma.sql`c.headline`, f.area));
-  if (f.skill) parts.push(textMatch(Prisma.sql`c."careerProfile"->>'skills'`, f.skill));
+  for (const field of ['skill', 'experience', 'education'] as const) {
+    const value = f[field];
+    if (value) parts.push(textMatch(Prisma.sql`c."careerProfile"->>${field === 'skill' ? 'skills' : field}`, value));
+  }
   if (f.salary === 'UNKNOWN' || f.salary === 'Não informado') parts.push(Prisma.sql`c."salaryExpectation" IS NULL`);
   else if (f.salary) {
     try { parts.push(Prisma.sql`c."salaryExpectation" <= ${parseSalary(f.salary)}`); }
@@ -71,14 +81,14 @@ function predicate(f: TalentFilters) {
 
 export async function searchTalents(ctx: SessionContext, filters: TalentFilters, { poolId, after }: { poolId?: string; after?: string } = {}) {
   requireRecruitingAccess(ctx);
-  const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(filters)];
+  const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(ctx.orgId, filters)];
   let pool = null;
   if (poolId) {
     pool = await db.talentPool.findFirst({ where: { id: poolId, orgId: ctx.orgId } });
     if (!pool) throw new TalentProfileError('Grupo indisponível.');
     if (pool.kind === 'STATIC') where.push(Prisma.sql`EXISTS (SELECT 1 FROM "_PoolMembers" m WHERE m."A" = c.id AND m."B" = ${pool.id})`);
     else if (pool.rules && typeof pool.rules === 'object' && !Array.isArray(pool.rules)) {
-      where.push(...predicate(pickTalentFilters(pool.rules)));
+      where.push(...predicate(ctx.orgId, pickTalentFilters(pool.rules)));
       if (typeof pool.rules.origin === 'string') where.push(Prisma.sql`EXISTS (
         SELECT 1 FROM "Opportunity" o WHERE o."contactId" = c.id AND o."orgId" = c."orgId" AND o.origin::text = ${pool.rules.origin}
       )`);
@@ -96,16 +106,14 @@ export async function searchTalents(ctx: SessionContext, filters: TalentFilters,
   const selected = rows.slice(0, limit);
   const people = new Map((await db.contact.findMany({
     where: { orgId: ctx.orgId, isAnonymized: false, id: { in: selected.map(({ id }) => id) } },
-    select: { id: true, name: true, headline: true, location: true, careerProfile: true, salaryExpectation: true, tags: true, resumeFileId: true, updatedAt: true, talentSummary: { select: { headline: true, reviewedText: true } }, _count: { select: { opportunities: { where: { orgId: ctx.orgId, confidential: true } } } } },
+    select: { id: true, name: true, headline: true, location: true, careerProfile: true, salaryExpectation: true, tags: true, resumeFileId: true, updatedAt: true },
   })).map((person) => [person.id, person]));
   return {
     pool,
     rows: selected.flatMap((row) => {
       const person = people.get(row.id);
       if (!person) return [];
-      const { talentSummary, _count, ...profile } = person;
-      return [{ ...profile, eligible: row.eligible, hasResume: row.hasResume,
-        summaryPreview: row.eligible && !_count.opportunities ? (talentSummary?.reviewedText ?? talentSummary?.headline)?.slice(0, 200) : undefined }];
+      return [{ ...person, eligible: row.eligible, hasResume: row.hasResume }];
     }),
     next: rows.length > limit ? selected.at(-1)?.id : undefined,
   };

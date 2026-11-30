@@ -1,6 +1,12 @@
 # RGA ATS — homologacao: deploy manual, com cache Docker entre builds.
 # O gatilho deve apontar para homolog e nao executar a cada push.
 steps:
+  - id: Check-release-configuration
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: python3
+    env: ['RGA_RELEASE_LOCK=${_RELEASE_LOCK}']
+    args: ['scripts/cloud_run_release.py', 'preflight']
+
   - id: Pull-cache
     name: gcr.io/cloud-builders/docker
     entrypoint: bash
@@ -37,90 +43,14 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: ['push', '${_IMAGE}:build-cache']
 
-  # A revisao com trafego e a fonte de verdade, nunca a tag antiga.
-  # Protege a imagem em uso antes da implantacao. So promove as tags depois
-  # de confirmar que a nova imagem recebe todo o trafego.
-  - id: Deploy-and-rotate-tags
+  - id: Stage-without-traffic
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: python3
-    env:
-      - 'RGA_IMAGE=${_IMAGE}'
-      - 'RGA_COMMIT=$COMMIT_SHA'
-      - 'CLOUDSDK_CORE_DISABLE_PROMPTS=1'
-    args:
-      - -c
-      - |
-        import json
-        import os
-        import re
-        import subprocess
-
-        image = os.environ["RGA_IMAGE"]
-        commit = os.environ["RGA_COMMIT"]
-        project = "rga-ats-homolog"
-        region = "us-west1"
-        service = "rga-ats"
-        container = "placeholder-1"
-
-        def gcloud(*args):
-            return subprocess.check_output(
-                ["gcloud", *args, "--project=" + project], text=True
-            ).strip()
-
-        def read_json(*args):
-            return json.loads(gcloud(*args, "--format=json"))
-
-        def serving_image():
-            status = read_json("run", "services", "describe", service,
-                               "--region=" + region)["status"]
-            traffic = [t for t in status.get("traffic", []) if t.get("percent", 0) > 0]
-            if len(traffic) != 1 or traffic[0].get("percent") != 100:
-                raise RuntimeError("Expected exactly one revision with 100% traffic.")
-            revision = traffic[0]["revisionName"]
-            data = read_json("run", "revisions", "describe", revision,
-                             "--region=" + region)
-            state = data.get("status", {})
-            if not any(c.get("type") == "Ready" and c.get("status") == "True"
-                       for c in state.get("conditions", [])):
-                raise RuntimeError("Serving revision is not Ready.")
-            containers = data["spec"]["containers"]
-            app = next(c for c in containers if c.get("name") == container)
-            reported = next((c.get("imageDigest", "") for c in
-                             state.get("containerStatuses", [])
-                             if c.get("name") == container), "")
-            candidates = [app.get("image", ""), reported, state.get("imageDigest", "")]
-            for value in candidates:
-                if re.fullmatch(re.escape(image) + r"@sha256:[0-9a-f]{64}", value):
-                    return revision, value
-            # Never resolve a mutable tag to guess a running revision's digest.
-            raise RuntimeError("Cannot determine the immutable application image.")
-
-        def protect(ref, tag):
-            print("Protecting", ref, "as", tag, flush=True)
-            gcloud("artifacts", "docker", "tags", "add", ref, image + ":" + tag)
-
-        if not re.fullmatch(r"[0-9a-f]{40}", commit):
-            raise RuntimeError("Missing or invalid source commit.")
-        digest = gcloud("artifacts", "docker", "images", "describe",
-                        image + ":" + commit, "--format=value(image_summary.digest)")
-        if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-            raise RuntimeError("Could not resolve the published image digest.")
-        target = image + "@" + digest
-        old_revision, old_image = serving_image()
-        protect(old_image, "ativo")
-        print("Deploying", target, "from", old_revision, flush=True)
-        subprocess.run(["gcloud", "run", "services", "update", service,
-                        "--project=" + project, "--region=" + region,
-                        "--container=" + container, "--image=" + target], check=True)
-        new_revision, new_image = serving_image()
-        if new_image != target:
-            raise RuntimeError("Published image is not receiving 100% traffic; tags not promoted.")
-        if old_image != new_image:
-            protect(old_image, "rollback")
-        protect(new_image, "ativo")
-        print("Deployment confirmed:", new_revision, flush=True)
+    env: ['RGA_RELEASE_LOCK=${_RELEASE_LOCK}']
+    args: ['scripts/cloud_run_release.py', 'stage', '${_IMAGE}', '$COMMIT_SHA', '$BUILD_ID']
 
 substitutions:
+  _RELEASE_LOCK: ''
   _IMAGE: us-west1-docker.pkg.dev/rga-ats-homolog/cloud-run-source-deploy/rga-ats/rga-ats
 
 options:
