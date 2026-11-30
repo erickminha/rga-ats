@@ -1,27 +1,33 @@
-# Source self-host image. Full node_modules (not standalone) so the Prisma
-# CLI is available for migrations at startup — simplicity over image size
-# for the self-host path.
-FROM node:22-alpine AS base
+# Keep dependency layers shared by build and runtime for cross-build caching.
+# Prisma CLI is intentionally retained: startup migrations depend on it.
+FROM node:22-alpine AS dependencies
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-COPY prisma ./prisma
-RUN npm ci
+COPY prisma/schema.prisma ./prisma/schema.prisma
+RUN npm ci && npm cache clean --force
 
+FROM dependencies AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG RGA_ATS_SOURCE_REVISION
-RUN npm run build
+# Next's production build is intentionally fresh; the build cache is not
+# needed in the published runtime image.
+RUN npm run build && rm -rf .next/cache
+
+FROM dependencies AS runtime
+WORKDIR /app
+# Preserve source, public assets, migration scripts and configuration for
+# the existing self-host path. Do not prune runtime-sensitive packages yet.
+COPY . .
+COPY --from=build /app/.next ./.next
+COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 
 ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
     AUTH_TRUST_HOST=true \
     PORT=3000
 EXPOSE 3000
-
-# .data holds resume uploads on the local storage backend — mount a volume.
 VOLUME ["/app/.data"]
 
-# Apply migrations, then serve. For zero-downtime multi-node setups run
-# `npm run db:deploy` as a separate release step and change CMD to just
-# `npm run start`.
 CMD ["sh", "-c", "node scripts/migrate.mjs && npm run start"]
