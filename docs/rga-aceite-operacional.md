@@ -79,3 +79,5 @@ Relatório, inventário e evidências em [Fechamento 5D](rga-fechamento-5d-comer
 ## Consolidação do módulo 5
 
 O [relatório final](rga-fechamento-final-modulo-5.md) atualiza a [matriz consolidada anterior](rga-fechamento-modulo-5.md), que registra os PRs reunidos, a evidência local, as migrações e as verificações ainda necessárias na revisão publicada. A aplicação do DISC na Central por profissional usa a [chave confirmada nos cabeçalhos e no formulário](rga-disc-chave-historica.md).
+
+A [auditoria da integração de 30/11](rga-modulo-5-aceite-integracao.md) registra o novo ensaio com 58 migrações, 1.120 testes, percursos sintéticos e o bloqueio da imagem Docker. O aceite pela RGA continua pendente.
