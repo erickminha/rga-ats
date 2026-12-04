@@ -24,3 +24,11 @@ export function parseProfileSearch(question: string) {
   const roles = [...new Set((text.match(/\bpower\s+bi\b|[a-z0-9]+/g) ?? []).map(term => term.replace(/\s+/g, ' ')))].filter(w => w.length >= 3 && !ignored.has(w) && /[a-z]/.test(w)).slice(0,8);
   return { roles, uf:[...uf] };
 }
+
+
+// Vocabulário fechado para a interpretação externa. Texto livre permanece local.
+// A lista não inclui nomes de pessoas, clientes, contatos ou localidades.
+const externalProfessionalVocabulary = new Set(('auxiliar assistente analista coordenador supervisor gerente administrativo administrativa administracao comercial vendas atendimento cliente clientes estoque logistica almoxarifado expedicao transporte compras financeiro financeira faturamento fiscal fiscais nota notas emissao excel planilhas word office power bi powerbi power_bi contabilidade contabil folha pagamento departamento pessoal recursos humanos recrutamento selecao treinamento lideranca gestao processos projetos organizacao documentos documentacao arquivo arquivos cadastro cadastros sistemas sistema erp sap totvs conciliacao bancaria caixa cobranca recebimento contas pagar receber relatorios indicadores dados tecnologia suporte tecnico tecnica eletrica eletronica manutencao producao qualidade seguranca operacional operacao operador operadora limpeza servicos entrega entregador motorista cnh habilitacao categoria ensino superior medio tecnico graduacao certificacao certificacoes ingles espanhol comunicacao negociacao prospeccao planejamento analise atendimento recepcao recepcionista experiencia experiencia profissional rotinas rotina estoque inventario conferencia conferente vendas vendedor vendedora loja varejo caixa compras beneficios ferias ponto holerite rh dp sql python javascript programacao desenvolvimento software redes infraestrutura solda mecanica mecanico construcao obras engenharia saude enfermagem cuidador cozinha cozinheiro alimentos restaurante hotelaria portaria vigilante').split(' '));
+export function externalMiningTerms(terms: string[]) {
+  return terms.filter(term => term.split(' ').every(word => externalProfessionalVocabulary.has(word)));
+}
