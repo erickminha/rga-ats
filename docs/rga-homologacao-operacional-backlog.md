@@ -84,3 +84,16 @@ Catho Empresas: https://www.catho.com.br/empresas/ ; Recrutamento Perfeito: http
 2. Redesenho da tela e navegação, com filtros progressivos; manter capacidades avançadas disponíveis sem poluir.
 3. Integrar mineração assistida existente, evidência e seleção silenciosa; teste de e-mail/webhook e permissões.
 4. Re-homologar com recrutadora, nome conhecido, busca por competência, homônimos, navegação e inclusão. Meta proposta: localizar pessoa conhecida em até 10 segundos e pré-selecionar em até 3 ações após busca; medir tempo, cliques e retrabalho, sem sacrificar identidade/consentimento. Não avançar aceite até sucesso real, não implantar sem autorização.
+
+
+### Complemento aprovado do conceito de mineração — 03/12/2026
+O responsável aprovou o conceito de "Sugestões para esta vaga", solicitando três refinamentos adicionais. Aprovação do conceito visual não altera reprovação H04.
+
+| ID | Prioridade | Critério de aceite |
+|---|---|---|
+| BL-017 | P0 | Botão Resumo do currículo expande caixa discreta no próprio cartão, 3–5 linhas ou bullets curtos, fácil leitura, recolhível, baseada em evidências do texto CV existente; sem chamadas automáticas de IA em massa, sem dados inventados. |
+| BL-018 | P0 | Botão Currículo abre o original Google Drive autorizado em nova aba, preservando pesquisa e seleção; fallback privado R2/ATS ou aviso de indisponibilidade. Sem tornar arquivos públicos ou modificar permissões. |
+| BL-019 | P0 | Data original de cadastro/candidatura em texto pequeno; distinguir entrada no banco de candidatura à vaga, não usar data de sincronização como substituta. Recência apenas sinal secundário/desempate, não excluir melhor profissional antigo nem presumir disponibilidade. |
+
+### Pacote de implementação Codex
+[Prompt consolidado H01–H04](prompt-codex-homologacao-h01-h04.md): BL-001 a BL-019, execução priorizada P0, P1, P2, testes, evidências, PR para homolog e autorização de deploy preservada. BL-002/003 permanecem pontos de verificação/regressão até as respectivas homologações, sem antecipar novos módulos. Estado: instruções registradas; correções ainda não executadas ou homologadas.
