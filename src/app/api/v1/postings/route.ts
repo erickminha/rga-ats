@@ -27,6 +27,7 @@ export async function GET(request: Request) {
         location: p.location,
         workplace_type: p.workplaceType.toLowerCase(),
         commitment: p.commitment.toLowerCase(),
+        fixed_salary_brl_cents: p.fixedSalaryCents,
         salary_min: p.salaryMin,
         salary_max: p.salaryMax,
         salary_currency: p.salaryCurrency,
@@ -48,6 +49,9 @@ export async function POST(request: Request) {
     if (!WORKPLACES.includes(workplace)) return apiError(422, 'invalid', 'invalid workplace_type');
     if (!COMMITMENTS.includes(commitment)) return apiError(422, 'invalid', 'invalid commitment');
 
+    const fixed = body?.fixed_salary_brl_cents;
+    if (fixed != null && (!Number.isInteger(fixed) || fixed < 0 || fixed > 2_147_483_647 || body.salary_min != null || body.salary_max != null))
+      return apiError(422, 'invalid', 'invalid fixed_salary_brl_cents');
     const posting = await createPosting(apiSessionContext(ctx), {
       title,
       departmentId: String(body?.department_id ?? '') || undefined,
@@ -55,6 +59,7 @@ export async function POST(request: Request) {
       location: String(body?.location ?? '').trim() || undefined,
       workplaceType: workplace as never,
       commitment: commitment as never,
+      fixedSalaryCents: fixed,
       salaryMin: Number.isFinite(body?.salary_min) ? body.salary_min : undefined,
       salaryMax: Number.isFinite(body?.salary_max) ? body.salary_max : undefined,
       salaryCurrency: String(body?.salary_currency ?? '').trim() || undefined,

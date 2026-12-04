@@ -42,6 +42,9 @@ model Organization {
   hideFeedbackUntilSubmitted Boolean @default(false)
   assessmentTemplates Json?
   referenceQuestionnaire Json?
+  adBackgroundFileId String?
+  adBackground StoredFile? @relation("AdBackground", fields: [adBackgroundFileId], references: [id], onDelete: SetNull)
+  adTemplate String?
   whatsappTemplates Json?
   opinionTemplate Json?
   discAiSettings Json?
@@ -487,6 +490,7 @@ model Posting {
   location      String?
   workplaceType WorkplaceType @default(ONSITE)
   commitment    Commitment    @default(FULL_TIME)
+  fixedSalaryCents Int?
   salaryMin     Int?
   salaryMax     Int?
   salaryCurrency String?
@@ -1015,6 +1019,7 @@ model StoredFile {
   org       Organization @relation(fields: [orgId], references: [id])
   key       String // storage key (blob path or local relative path)
   filename  String
+  adBackgroundOf Organization[] @relation("AdBackground")
   resumeVersion Boolean @default(false)
   resumeContent String?
   uploadedById String?

@@ -1,7 +1,8 @@
+import { rgaTalentBank } from '@/server/rga-workspace';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { isDemoCareers, publicClientSelect } from '@/server/public-careers';
-import { publicClientName, publicPostingText } from '@/lib/public-careers';
+import { formatPublicSalary, publicClientName, publicPostingText } from '@/lib/public-careers';
 
 function cdata(text: string): string {
   return `<![CDATA[${text.replace(/\]\]>/g, ']]]]><![CDATA[>')}]]>`;
@@ -36,12 +37,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ org:
         `    <title>${cdata(p.title)}</title>`,
         `    <date>${cdata(p.createdAt.toUTCString())}</date>`,
         `    <referencenumber>${cdata(p.id)}</referencenumber>`,
-        `    <url>${cdata(`${base}/careers/${org.slug}/${p.slug}?utm_source=jobboard`)}</url>`,
+        `    <url>${cdata(rgaTalentBank(org) ?? `${base}/careers/${org.slug}/${p.slug}?utm_source=jobboard`)}</url>`,
         `    <company>${cdata(employer)}</company>`,
         `    <city>${cdata(p.location ?? '')}</city>`,
         `    <description>${cdata(description)}</description>`,
         `    <jobtype>${cdata(p.commitment.toLowerCase().replace('_', ''))}</jobtype>`,
-        ...(p.salaryMin || p.salaryMax
+        ...(p.fixedSalaryCents != null ? [`    <salary>${cdata(formatPublicSalary(null,null,'BRL',p.fixedSalaryCents)!)}</salary>`] : p.salaryMin || p.salaryMax
           ? [`    <salary>${cdata(`${p.salaryCurrency ?? ''} ${p.salaryMin ?? ''}-${p.salaryMax ?? ''}`.trim())}</salary>`]
           : []),
         `    <remotetype>${cdata(p.workplaceType === 'REMOTE' ? 'Fully remote' : p.workplaceType === 'HYBRID' ? 'Hybrid' : '')}</remotetype>`,

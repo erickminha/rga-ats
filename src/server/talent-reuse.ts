@@ -1,3 +1,4 @@
+import { availableStageWhere } from '@/server/stages';
 import { db } from '@/lib/db';
 import { requireRecruitingAccess, type SessionContext } from '@/lib/session';
 import { lockIdentifiableContact } from '@/server/contact-lock';
@@ -18,7 +19,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
       SELECT id, title FROM "Posting" WHERE id = ${postingId} AND "orgId" = ${ctx.orgId} AND state <> 'CLOSED' FOR SHARE
     `;
     if (!posting) throw new TalentProfileError('Vaga indisponível para receber candidatos.');
-    const stage = await tx.stage.findFirst({ where: { id: stageId, orgId: ctx.orgId, type: { not: 'HIRED' } } });
+    const stage = await tx.stage.findFirst({ where: { ...availableStageWhere(ctx.orgId, postingId), id: stageId, type: { not: 'HIRED' } } });
     if (!stage) throw new TalentProfileError('Escolha uma etapa inicial anterior à contratação.');
     const result = { created: 0, alreadyLinked: 0, unavailable: 0, invalidFile: 0 };
     for (const person of [...people].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -28,6 +29,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
       }
       const contact = await tx.contact.findFirst({
         where: { id: person.id, orgId: ctx.orgId, isAnonymized: false, retentionHold: false,
+          opportunities: { none: { orgId: ctx.orgId, confidential: true } },
           consents: { some: { orgId: ctx.orgId, purpose: 'PROFILE_STORAGE', withdrawnAt: null } } },
         select: { id: true, resumeFileId: true },
       });
@@ -55,7 +57,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
       });
       await tx.stageTransition.create({ data: { opportunityId: opportunity.id, toStageId: stageId, actorId: ctx.userId } });
       await emitEvent(tx, {
-        orgId: ctx.orgId, ...actorOf(ctx), verb: 'opportunity.created', subjectType: 'opportunity', subjectId: opportunity.id,
+        orgId: ctx.orgId, ...actorOf(ctx), verb: 'talent.reused', subjectType: 'opportunity', subjectId: opportunity.id,
         payload: { stageName: stage.name, postingId, source: 'Banco de talentos' },
       });
       result.created++;

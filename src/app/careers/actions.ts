@@ -1,5 +1,9 @@
 'use server';
 
+import { isIP } from 'node:net';
+import { db } from '@/lib/db';
+import { nativeRgaEnabled, rgaTalentBank } from '@/server/rga-workspace';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { isSampleSlug } from '@/server/sample-boards';
 import { emailPublicOrigin } from '@/lib/base-url';
@@ -9,7 +13,7 @@ import { submitApplication } from '@/server/applications';
 import { kickResumeParse, resumeParsingOn } from '@/server/resume-parse';
 import { requestPortalLink } from '@/server/portal';
 import { MAX_RESUME_BYTES } from '@/server/resume';
-import { RESUME_UPLOAD_FORMATS, sniffFormat } from '@/server/text';
+import { FORMAT_MIME, RESUME_UPLOAD_FORMATS, sniffFormat } from '@/server/text';
 import { EncryptedDocumentError } from '@/server/text/types';
 
 export type ApplyFormState = { error?: string } | undefined;
@@ -24,8 +28,12 @@ export async function applyAction(_prev: ApplyFormState, formData: FormData): Pr
   if (!name || !email) return { error: candidate.missingIdentity };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: candidate.invalidEmail };
 
+  const org = await db.organization.findUnique({ where: { slug: orgSlug }, select: { id: true, slug: true } });
+  const bank = org && rgaTalentBank(org);
+  if (bank && !nativeRgaEnabled()) return { error: 'As candidaturas estão no banco de talentos oficial da RGA.' };
   let resume: { data: Buffer; filename: string } | undefined;
   const file = formData.get('resume');
+  if (bank && (!(file instanceof File) || !file.size)) return { error: 'Anexe um currículo válido.' };
   if (file instanceof File && file.size > 0) {
     if (file.size > MAX_RESUME_BYTES) return { error: candidate.largeFile };
     const data = Buffer.from(await file.arrayBuffer());
@@ -40,13 +48,21 @@ export async function applyAction(_prev: ApplyFormState, formData: FormData): Pr
     if (!format || !RESUME_UPLOAD_FORMATS.includes(format)) {
       return { error: candidate.badFile };
     }
+    if (bank && file.type && file.type !== 'application/octet-stream' && file.type !== FORMAT_MIME[format]
+      && !(format === 'rtf' && file.type === 'text/rtf')) return { error: candidate.badFile };
     resume = { data, filename: file.name };
   }
 
   try {
+    const requestHeaders = bank ? await headers() : null;
+    const trustedHeader = process.env.RGA_TRUSTED_CLIENT_IP_HEADER?.trim();
+    const address = trustedHeader && requestHeaders?.get(trustedHeader)?.trim();
     await submitApplication({
       orgSlug,
       postingSlug,
+      requestOrigin: requestHeaders?.get('origin') ?? undefined,
+      sourceAddress: address && isIP(address) ? address : undefined,
+      challenge: String(formData.get('cf-turnstile-response') ?? ''),
       name,
       email,
       location: String(formData.get('location') ?? '').trim() || undefined,

@@ -4,15 +4,15 @@ import { useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { buttonClass } from '@/components/ui/button';
 
-export function CareersShare() {
+export function CareersShare({ url }: { url?: string } = {}) {
   const [message, setMessage] = useState('');
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(url ?? window.location.href);
       setMessage('Link copiado.');
     } catch {
-      setMessage('Copie o link pela barra de endereço.');
+      setMessage(url ?? 'Copie o link pela barra de endereço.');
     }
   }
 

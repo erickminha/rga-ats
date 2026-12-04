@@ -1,4 +1,5 @@
-import type { Prisma } from '@prisma/client';
+import { identityRank } from '@/server/talent-search';
+import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { talentSourceFields } from '@/server/talent-source-fields';
 import { encodeCursor, type CreatedCursor } from '@/lib/list-cursor';
@@ -60,6 +61,23 @@ export async function resolvePool(orgId: string, poolId: string | undefined): Pr
   });
 }
 
+/** Use the same identity ordering for the regular table and mining, keeping group and tag scope. */
+function rankedContacts(orgId: string, input: ContactsInput, pool: PoolRef) {
+  const q = input.q!.trim();
+  const rank = identityRank(q);
+  const where = [Prisma.sql`c."orgId" = ${orgId} AND NOT c."isAnonymized"`];
+  if (input.tag) where.push(Prisma.sql`${input.tag} = ANY(c.tags)`);
+  if (pool?.kind === 'STATIC') where.push(Prisma.sql`EXISTS (SELECT 1 FROM "_PoolMembers" m WHERE m."A" = c.id AND m."B" = ${pool.id})`);
+  if (pool?.kind === 'DYNAMIC') {
+    const rules = (pool.rules ?? {}) as PoolRules;
+    if (rules.advanced) where.push(Prisma.sql`false`);
+    if (rules.q) where.push(Prisma.sql`(strpos(lower(c.name), lower(${rules.q})) > 0 OR strpos(lower(c.headline), lower(${rules.q})) > 0)`);
+    if (rules.tag) where.push(Prisma.sql`${rules.tag} = ANY(c.tags)`);
+  }
+  return Prisma.sql`SELECT c.id, c."createdAt", ${rank} AS rank FROM "Contact" c WHERE ${Prisma.join(where, ' AND ')}
+    AND (${rank} > 0 OR strpos(public.rga_fold(c.headline), public.rga_fold(${q})) > 0)`;
+}
+
 /** One page of contacts after `after` (the previous page's endCursor). */
 export async function contactsPage(
   orgId: string,
@@ -71,8 +89,13 @@ export async function contactsPage(
   // Always read a full page (+1) and cut it: the plan never depends on ?limit.
   // Prisma binds typed DateTimes as UTC, the same wall time the column holds.
   const at = after ? new Date(after.t.endsWith('Z') ? after.t : `${after.t}Z`) : null;
+  const ranked = input.q?.trim() ? await db.$queryRaw<{ id: string }[]>`
+    WITH matches AS (${rankedContacts(orgId, input, resolved)})
+    SELECT id FROM matches
+    ${after ? Prisma.sql`WHERE (rank, "createdAt", id) < (SELECT rank, "createdAt", id FROM matches WHERE id = ${after.id})` : Prisma.empty}
+    ORDER BY rank DESC, "createdAt" DESC, id DESC LIMIT ${n + 1}` : null;
   const contacts = await db.contact.findMany({
-    where: {
+    where: ranked ? { orgId, isAnonymized: false, id: { in: ranked.map(row => row.id) } } : {
       AND: [
         contactsWhere(orgId, normalizeContactsInput(input), resolved),
         ...(after && at
@@ -107,6 +130,10 @@ export async function contactsPage(
       },
     },
   });
+  if (ranked) {
+    const order = new Map(ranked.map((row,i) => [row.id, i]));
+    contacts.sort((a,b) => order.get(a.id)! - order.get(b.id)!);
+  }
   const page = contacts.slice(0, n);
   // Read only the two operational fields from the existing import ledger,
   // not its full snapshot or identifiers. One bounded query per page.
@@ -189,7 +216,12 @@ export async function contactsTotal(
   cap = COUNT_CAP,
 ): Promise<BoundedCount> {
   input = normalizeContactsInput(input);
-  if (!input.q && !input.tag) {
+  if (input.q) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM
+      (${rankedContacts(orgId, input, pool)} LIMIT ${cap+1}) subset`;
+    return { count: Math.min(cap,row.n), capped: row.n > cap };
+  }
+  if (!input.tag) {
     if (!pool) return { count: await db.contact.count({ where: { orgId } }), capped: false };
     if (pool.kind === 'STATIC') {
       const [row] = await db.$queryRaw<{ n: number }[]>`

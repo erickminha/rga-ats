@@ -13,6 +13,7 @@ import { simulationDiscInstrument } from '@/lib/native-disc';
 import { finalistStage } from '@/server/operational-pipeline';
 import type { SharePayload } from '@/lib/share-token';
 import { careersOrigin } from '@/server/public-careers';
+import { rgaTalentBank } from '@/server/rga-workspace';
 import { careersPath } from '@/lib/public-careers';
 import { NewPostingForm } from '@/components/new-posting-form';
 import { publicClientName, publicPostingText } from '@/lib/public-careers';
@@ -56,7 +57,7 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
       department: true,
       clientCompany: { select: { id: true, name: true, active: true, orgId: true } },
       requisition: true,
-      org: { select: { requirePostingApproval: true, name: true, slug: true } },
+      org: { select: { requirePostingApproval: true, name: true, slug: true, logoFileId: true, adTemplate: true, adBackgroundFileId: true } },
       stageExclusions: { select: { stageId: true } },
       planSteps: { orderBy: { order: 'asc' } },
       _count: { select: { opportunities: true } },
@@ -305,20 +306,21 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
         ) : null}
       </div>
 
-      {canRecruit && <AdComposer key={posting.updatedAt.toISOString()} published={posting.state === 'PUBLISHED'} initial={makeAd({
+      {canRecruit && <AdComposer bank={rgaTalentBank({ id: ctx.orgId, slug: posting.org.slug })} logoId={posting.org.logoFileId} defaultBackground={posting.org.adBackgroundFileId} defaultLayout={posting.org.adTemplate} key={posting.updatedAt.toISOString()} published={posting.state === 'PUBLISHED'} initial={makeAd({
         ...posting, brand: posting.org.name, publicCompany: publicClientName(posting),
-        publicUrl: posting.state === 'PUBLISHED' ? (await careersOrigin()) + careersPath(posting.org.slug, posting.slug) : null,
+        publicUrl: posting.state === 'PUBLISHED' ? rgaTalentBank({ id: ctx.orgId, slug: posting.org.slug }) ?? (await careersOrigin()) + careersPath(posting.org.slug, posting.slug) : null,
       })} title={posting.title} />}
       {canEditDetails ? (
         <details className={`${surface} mt-6 p-5`}>
           <summary className="cursor-pointer text-sm font-medium">Editar dados da vaga</summary>
           <div className="mt-4">
-            <NewPostingForm initialPosting={{
+            <NewPostingForm schedules={process.env.RGA_WORK_SCHEDULES?.split("|").map(s => s.trim()).filter(Boolean)} rga={!!rgaTalentBank({ id: ctx.orgId, slug: posting.org.slug })} initialPosting={{
               id: posting.id,
               title: posting.title,
               location: posting.location,
               workplaceType: posting.workplaceType,
               commitment: posting.commitment,
+              fixedSalaryCents: posting.fixedSalaryCents,
               salaryMin: posting.salaryMin,
               salaryMax: posting.salaryMax,
               salaryCurrency: posting.salaryCurrency,

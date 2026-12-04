@@ -21,7 +21,7 @@ export const publishedPosting = cache((orgId: string, slug: string) => db.postin
   where: { orgId, slug, state: 'PUBLISHED' },
   select: {
     id: true, orgId: true, slug: true, title: true, location: true, workplaceType: true,
-    commitment: true, salaryMin: true, salaryMax: true, salaryCurrency: true, content: true,
+    commitment: true, fixedSalaryCents: true, salaryMin: true, salaryMax: true, salaryCurrency: true, content: true,
     logoFileId: true, department: { select: { name: true, orgId: true } },
     clientCompany: { select: publicClientSelect },
   },

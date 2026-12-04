@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import Script from 'next/script';
+import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import { applyAction, type ApplyFormState } from '@/app/careers/actions';
 import { Field, inputLgClass, selectClass, textareaClass } from '@/components/form-controls';
 import { buttonClass } from '@/components/ui/button';
@@ -8,27 +9,52 @@ import { TextSwap } from '@/components/ui/motion';
 import { Checkbox } from '@/components/ui/checkbox';
 import { candidate, EEO_QUESTIONS } from '@/lib/i18n/pt-BR/candidate';
 
+type TurnstileWidget = {
+  render: (node: HTMLElement, options: { sitekey: string; action: string }) => string;
+  remove: (id: string) => void;
+};
+function Challenge({ siteKey, attempt }: { siteKey: string; attempt: number }) {
+  const node = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const widget = (window as Window & { turnstile?: TurnstileWidget }).turnstile;
+    if (!ready || !node.current || !widget) return;
+    const id = widget.render(node.current, { sitekey: siteKey, action: 'apply' });
+    return () => widget.remove(id);
+  }, [siteKey, attempt, ready]);
+  return <>
+    <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={() => setReady(true)} onError={() => setFailed(true)} />
+    <div ref={node} />{failed && <p role="alert">A verificação está indisponível. Use o formulário oficial do banco de talentos.</p>}
+  </>;
+}
+
 export function ApplyForm({
+  siteKey,
   orgSlug,
   postingSlug,
   networkOptIn,
   collectEeo = false,
   utm,
 }: {
+  siteKey?: string;
   orgSlug: string;
   postingSlug: string;
   networkOptIn: boolean;
   collectEeo?: boolean;
   utm?: { source?: string; medium?: string; campaign?: string };
 }) {
+  const [attempt, setAttempt] = useState(0);
   const resumeId = useId();
   const [resume, setResume] = useState<File | null>(null);
   const [storeProfile, setStoreProfile] = useState(false);
   const [joinNetwork, setJoinNetwork] = useState(false);
   const [fields, setFields] = useState({ name: '', email: '', location: '', linkedin: '', coverNote: '' });
-  const [state, formAction, pending] = useActionState<ApplyFormState, FormData>((previous, form) => {
+  const [state, formAction, pending] = useActionState<ApplyFormState, FormData>(async (previous, form) => {
     if (resume) form.set('resume', resume);
-    return applyAction(previous, form);
+    const result = await applyAction(previous, form);
+    setAttempt(n => n + 1);
+    return result;
   }, undefined);
   const field = (key: keyof typeof fields) => ({
     name: key,
@@ -69,10 +95,17 @@ export function ApplyForm({
           <input
             id={resumeId}
             name="resume"
+            required={!!siteKey && !resume}
             type="file"
             aria-describedby={resumeId + '-help ' + resumeId + '-name'}
             accept=".pdf,.doc,.docx,.odt,.rtf,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/rtf,text/plain"
-            onChange={(event) => setResume(event.target.files?.[0] ?? null)}
+            onChange={event => {
+              const file = event.target.files?.[0];
+              const valid = !siteKey || !file || (file.size > 0 && file.size <= 5 * 1024 * 1024 && /\.(pdf|docx?|odt|rtf|txt)$/i.test(file.name));
+              event.target.setCustomValidity(valid ? '' : 'Selecione um currículo válido de até 5 MB.');
+              if (!valid) event.target.reportValidity();
+              setResume(valid && file ? file : null);
+            }}
             className="peer sr-only"
           />
           <label htmlFor={resumeId} className={buttonClass({ variant: 'secondary', size: 'sm', className: 'cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2' })}>
@@ -81,7 +114,7 @@ export function ApplyForm({
           <span role="status" id={resumeId + '-name'} className="min-w-0 text-sm text-ink-2 [overflow-wrap:anywhere]">{resume?.name ?? candidate.noFile}</span>
           {resume ? <button type="button" className="text-sm underline" onClick={() => {
             const input = document.getElementById(resumeId) as HTMLInputElement | null;
-            if (input) input.value = '';
+            if (input) { input.value = ''; input.setCustomValidity(''); }
             setResume(null);
           }}>Remover currículo</button> : null}
         </div>
@@ -138,6 +171,7 @@ export function ApplyForm({
         </div>
       ) : null}
 
+      {siteKey && <Challenge siteKey={siteKey} attempt={attempt} />}
       {state?.error ? (
         <p role="alert" className="rounded-field bg-critical/10 px-3 py-2 text-sm text-critical">{state.error}</p>
       ) : null}

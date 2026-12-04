@@ -2,7 +2,7 @@
 
 import { adFieldLabels, type AdFields } from '@/lib/rga-productivity';
 import { organization } from '@/lib/i18n/pt-BR/organization';
-import { useActionState } from 'react';
+import { useState, useActionState } from 'react';
 import type { Posting } from '@prisma/client';
 import { createPostingAction, updatePostingDetailsAction, type FormState } from '@/app/(app)/actions';
 import {
@@ -17,20 +17,28 @@ import { TextSwap } from '@/components/ui/motion';
 
 export function NewPostingForm({
   isAgency,
+  rga = false,
+  schedules = [],
   groups,
   initialClientId,
   initialPosting,
 }: {
+  rga?: boolean;
+  schedules?: string[];
   isAgency?: boolean;
   initialClientId?: string;
   groups?: { id: string; name: string }[];
-  initialPosting?: Pick<Posting, 'id' | 'title' | 'location' | 'workplaceType' | 'commitment' | 'salaryMin' | 'salaryMax' | 'salaryCurrency'> & { description: string; advertisement?: AdFields; requirements?: string[] };
+  initialPosting?: Pick<Posting, 'id' | 'title' | 'location' | 'workplaceType' | 'commitment' | 'salaryMin' | 'salaryMax' | 'salaryCurrency'> & { fixedSalaryCents?: number | null; description: string; advertisement?: AdFields; requirements?: string[] };
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     initialPosting ? updatePostingDetailsAction.bind(null, initialPosting.id) : createPostingAction,
     undefined,
   );
 
+  const options = schedules.length ? schedules : ['Comercial', '5×2', '6×1', '12×36', 'Turno noturno'];
+  const previous = initialPosting?.advertisement?.schedule ?? '';
+  const [schedule, setSchedule] = useState(!previous || options.includes(previous) ? previous : 'custom');
+  const historicalRange = initialPosting?.salaryMin != null || initialPosting?.salaryMax != null;
   return (
     <form action={formAction} className="flex flex-col gap-4">
       <Field label="Título">
@@ -76,7 +84,14 @@ export function NewPostingForm({
         </Field>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {rga && !historicalRange ? <Field label="Salário fixo (R$)">
+        <input name="fixedSalary" inputMode="decimal" placeholder="3.500,00" className={inputClass}
+          defaultValue={initialPosting?.fixedSalaryCents == null ? '' : (initialPosting.fixedSalaryCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          onBlur={event => {
+            const value = event.target.value.trim();
+            if (/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value)) event.target.value = Number(value.replaceAll('.', '').replace(',', '.')).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+          }} />
+      </Field> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Salário mínimo">
           <input {...noAutofill} name="salaryMin" defaultValue={initialPosting?.salaryMin ?? ''} type="number" min="0" placeholder="1518" className={inputClass} />
         </Field>
@@ -86,7 +101,7 @@ export function NewPostingForm({
         <Field label="Moeda">
           <input {...noAutofill} name="salaryCurrency" defaultValue={initialPosting?.salaryCurrency ?? 'BRL'} placeholder="BRL" className={inputClass} />
         </Field>
-      </div>
+      </div>}
 
       <Field label="Descrição">
         <textarea {...noAutofill}
@@ -103,7 +118,12 @@ export function NewPostingForm({
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         {Object.entries(adFieldLabels).map(([key,label]) => <Field key={key} label={label}>
-          <textarea name={'ad_' + key} placeholder={key === 'deadline' ? 'DD/MM/AAAA' : undefined} rows={key === 'benefits' ? 3 : 1} maxLength={1000} defaultValue={initialPosting?.advertisement?.[key as keyof AdFields]} className={textareaClass} />
+          {key === 'schedule' && rga ? <>
+            <select aria-label={label} name={schedule === 'custom' ? undefined : 'ad_schedule'} className={inputClass} value={schedule} onChange={event => setSchedule(event.target.value)}>
+              <option value="">Não informado</option>{options.map(s => <option key={s}>{s}</option>)}<option value="custom">Personalizado</option>
+            </select>
+            {schedule === 'custom' && <input aria-label="Horário personalizado" className={inputClass} name="ad_schedule" defaultValue={previous} maxLength={1000} />}
+          </> : <textarea name={'ad_' + key} placeholder={key === 'deadline' ? 'DD/MM/AAAA' : undefined} rows={key === 'benefits' ? 3 : 1} maxLength={1000} defaultValue={initialPosting?.advertisement?.[key as keyof AdFields]} className={textareaClass} />}
         </Field>)}
       </div>
       <p className="text-xs text-ink-2">Os dados de divulgação devem conter apenas informações que podem ser publicadas.</p>

@@ -1,3 +1,4 @@
+import { rgaTalentBank } from '@/server/rga-workspace';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { publicClientName } from '@/lib/public-careers';
@@ -46,7 +47,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ org
         salary_max: p.salaryMax,
         salary_currency: p.salaryCurrency,
         tags: p.tags,
-        url: `/careers/${org.slug}/${p.slug}`,
+        fixed_salary_cents: p.fixedSalaryCents,
+        url: rgaTalentBank(org) ?? `/careers/${org.slug}/${p.slug}`,
         published_at: p.createdAt.toISOString(),
       })),
     },

@@ -240,7 +240,19 @@ describe.skipIf(!hasDb)('Perfis e funil RGA', () => {
     expect(await db.stage.count({ where: { orgId: foreign.org.id } })).toBe(foreign.stages.length);
     expect(await db.event.count({ where: { orgId: org.id, verb: 'stage.rga_pipeline_reconciled' } })).toBe(1);
 
-    const applied = await submitApplication({ orgSlug: org.slug, postingSlug: posting.slug, name: 'Candidata fictícia', email: 'candidatura@example.invalid' });
+    const application = { orgSlug: org.slug, postingSlug: posting.slug, name: 'Candidata fictícia', email: 'candidatura@example.invalid' };
+    await expect(submitApplication(application)).rejects.toThrow('banco de talentos oficial');
+    vi.stubEnv('RGA_NATIVE_APPLICATIONS', 'true');
+    vi.stubEnv('TURNSTILE_SITE_KEY', 'site-ficticio');
+    vi.stubEnv('TURNSTILE_HOSTNAME', 'example.invalid');
+    vi.stubEnv('TURNSTILE_SECRET_KEY', 'segredo-ficticio');
+    const input = { ...application, challenge: 'valor-ficticio', resume: { filename: 'teste.txt', data: Buffer.from('Experiência fictícia administrativa.') } };
+    await expect(submitApplication({ ...input, resume: undefined })).rejects.toThrow('banco de talentos oficial');
+    const verify = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ success: false }));
+    await expect(submitApplication(input)).rejects.toThrow('Validação');
+    verify.mockResolvedValue(Response.json({ success: true, action: 'apply', hostname: 'example.invalid' }));
+    const applied = await submitApplication(input).finally(() => verify.mockRestore());
+    expect(applied.applicationResumeId).toBeTruthy();
     expect(applied.stageId).toBe(ordered[1].id);
     const limited = context(await activeUser(org.id, 'LIMITED_TEAM_MEMBER'));
     await expect(moveStage(limited, applied.id, ordered[4].id)).rejects.toThrow(/perfil/);

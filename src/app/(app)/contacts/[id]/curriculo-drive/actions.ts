@@ -41,7 +41,7 @@ export async function originalResumeAction(contactId: string) {
   try { return { url: await originalResumeUrl(ctx, contactId) }; }
   catch (error) {
     const reason = error instanceof Error ? error.message : '';
-    return { url: null, error: reason === 'CONFIG' ? 'A planilha de currículos ainda não está conectada ao ATS.' :
+    return { url: null, privatePreviewAllowed: reason === 'CONFIG' || reason === 'IDENTITY', error: reason === 'CONFIG' ? 'A planilha de currículos ainda não está conectada ao ATS.' :
       reason === 'IDENTITY' ? 'Nenhum currículo com vínculo confirmado nesta planilha.' :
       reason === 'PRIVACY' ? 'Currículo indisponível para este cadastro.' :
       'Não foi possível consultar o currículo original. Tente novamente.' };
