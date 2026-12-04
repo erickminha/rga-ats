@@ -105,10 +105,10 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   const stageMax = Math.max(...byStage.map((s) => s.count), 1);
 
   const stats = [
-    { label: 'Candidatos', value: opportunities.length },
+    { label: 'Participações', value: opportunities.length },
     { label: 'Em processo', value: active.length },
     { label: 'Entrevistas concluídas', value: interviewsDone },
-    { label: 'Pessoas entrevistadas', value: opportunities.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).length },
+    { label: 'Pessoas entrevistadas', value: new Set(opportunities.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).map(o => o.contactId)).size },
     { label: 'Contratados', value: hired.length },
   ];
 
@@ -140,7 +140,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           const interviewed = people.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).length;
           return <article key={posting.id} className="rounded-card border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-semibold">{posting.title}</h3><span className="text-sm">{posting.location || 'Localidade não informada'}</span></div>
-            <p className="mt-2 text-sm text-ink-2">{posting.clientCompany?.name || org.name} · Acompanhamento da seleção</p>
+            <p className="mt-2 text-sm text-ink-2">{clientName || org.name} · Acompanhamento da seleção</p>
             <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[['Participações', people.length], ['Em processo', open.length], ['Pessoas entrevistadas', interviewed], ['Contratados', completed.length]].map(([label, value]) => <div key={label} className="rounded-lg bg-muted p-3"><dt className="text-xs">{label}</dt><dd className="text-xl font-semibold tabular-nums">{value}</dd></div>)}
             </dl>
