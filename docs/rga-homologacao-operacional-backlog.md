@@ -9,7 +9,7 @@ Base consultada: `homolog`, commit `d91d780c5b7e54466ba68a9dda6f75822ee46090`. R
 | H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | Executado parcialmente; WhatsApp aprovado, ajustes e segurança pendentes |
 | H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Não testado |
 | H03 | Candidato: cadastro fictício no banco, extração e sincronização pelas planilhas, consentimento, currículo e duplicidade | Não testado |
-| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | Em re-homologação: primeira impressão aprovada (8/8); busca individual e demais ações pendentes |
+| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | Em re-homologação: primeira impressão aprovada (8/8), busca individual aprovada (4/4); consulta de currículos e inclusão pendentes |
 | H05 | Candidato: link DISC e resposta com instrumento autorizado para teste; recrutadora: revisão humana | Não testado |
 | H06 | Recrutadora: parecer editável, referências e verificações complementares quando legalmente cabíveis, revisão, emissão e versionamento | Não testado |
 | H07 | Cliente: compartilhamento autorizado de parecer/finalistas, retorno do gestor, aprovação/reprovação; contratação e encerramento separados | Não testado |
@@ -177,8 +177,15 @@ Confirmação explícita do responsável no ambiente publicado:
 
 Aceite parcial de apresentação/UX inicial. Ainda não comprova funcionamento dos botões, exatidão das datas, busca por identidade, navegação e seleção ou comunicação silenciosa em produção. H04 não está encerrado.
 
-### H04.2 — Busca pelo candidato conhecido: pendente
+### H04.2 — Busca pelo candidato conhecido: APROVADO (4/4)
 
 Pesquisar o marcador HOMOLOGAÇÃO na vaga de teste; confirmar identidade do registro esperado, posição nos resultados e vínculo existente. Não selecionar pessoas reais, não duplicar a participação, não enviar mensagens. Aguardar confirmação antes de passar a outro teste.
 
 Registro exclusivamente documental na branch de homologação operacional; nenhuma alteração de código ou novo deploy.
+
+
+Resultado informado pelo responsável em 04/12/2026: registro esperado encontrado rapidamente pela busca do marcador, com vínculo existente identificado e sem filtros adicionais. Todos os quatro critérios atendidos. Não houve medição cronometrada reportada. Não divulgar identidade pessoal no GitHub.
+
+### H04.3 — Consulta ao currículo e resumo: pendente
+
+O registro de homologação localizado não possuía currículo associado na investigação anterior. Não usar sua ausência como evidência de falha do botão. Voltar às sugestões da vaga e consultar, sem selecionar ou contatar, um profissional autorizado com currículo disponível. Validar expansão/recolhimento compacto do resumo, fidelidade ao documento, abertura autorizada do original no Drive (ou fallback privado conforme origem), preservação da tela e ausência de mensagens. Não compartilhar PII em evidências. Aguardar aceite antes de inclusão.
