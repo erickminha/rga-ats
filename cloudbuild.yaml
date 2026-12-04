@@ -42,7 +42,7 @@ steps:
   # de confirmar que a nova imagem recebe todo o trafego.
   - id: Deploy-and-rotate-tags
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
-    entrypoint: python3
+    entrypoint: /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
     env:
       - 'RGA_IMAGE=${_IMAGE}'
       - 'RGA_COMMIT=$COMMIT_SHA'
