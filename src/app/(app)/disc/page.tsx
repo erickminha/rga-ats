@@ -17,7 +17,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   if (!canManageRecruiting(ctx)) notFound();
   const params = await searchParams;
   const legacy = ['vaga','candidato','empresa','participacao','situacao','responsavel','desde'].some(key => Boolean(params[key as keyof typeof params]));
-  if (params.modo !== 'vagas' && !legacy) return <TalentDiscCentral ctx={ctx} params={params} />;
+  if (params.modo === 'talentos' && !legacy) return <TalentDiscCentral ctx={ctx} params={params} />;
   const since = params.desde && /^\d{4}-\d{2}-\d{2}$/.test(params.desde) ? new Date(params.desde + 'T00:00:00-03:00') : null;
   const deadline = new Date();
   const cases: Record<string, Prisma.NativeDiscWhereInput> = {
@@ -51,9 +51,9 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   const test = ctx.orgId === process.env.RGA_DISC_TEST_ORG_ID;
   const canInvite = test || realDiscAvailable();
   return <main className="grid gap-4 p-5">
-    <PageHeader title="Central DISC" subtitle="Convites, acompanhamento e revisão das avaliações por vaga." />
-    <Link className="underline" href="/disc">Avaliações por profissional (banco de talentos)</Link>
-    {!canInvite && <p className="text-sm">Convites reais aguardam a aprovação e configuração da metodologia pela administração.</p>}
+    <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
+    <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
+    {!canInvite && <p className="text-sm">Geração de convites bloqueada: a administração precisa configurar a metodologia DISC autorizada. Não é possível gerar links reais enquanto essa etapa estiver pendente.</p>}
     {isAdmin(ctx) && <Link className="underline" href="/settings/ia">Configurar inteligência artificial</Link>}
     <form className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="modo" value="vagas" />
@@ -71,7 +71,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
           processamento: 'Aguardando processamento', revisao: 'Aguardando revisão', concluido: 'Concluído', expirado: 'Expirado', cancelado: 'Cancelado' }).map(([value,label]) =>
           <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <button className="underline">Filtrar</button>
+      <button className="rounded-field border border-line px-4 py-2 font-medium">Buscar candidatos</button>
     </form>
     {opportunities.length === 0 && <p>Nenhuma participação corresponde aos filtros.</p>}
     {opportunities.map(item => <section key={item.id} className="rga-card grid gap-3 p-4">
@@ -80,6 +80,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       {canInvite && item.status === 'ACTIVE' && (!test || (item.contact.emails.length > 0 &&
         item.contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) &&
         <DiscInvite opportunityId={item.id} test={test} />}
+      {item.status !== 'ACTIVE' && <p className="text-sm">Convite indisponível: a participação não está ativa.</p>}
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
         const label = row.reviewedAt ? 'Concluído' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
