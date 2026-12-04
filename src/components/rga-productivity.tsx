@@ -58,17 +58,17 @@ export function AdComposer({ published, initial, title, defaultLayout, defaultBa
         }
         if (line) lines.push(line);
       }
-      const height = Math.max(1350, 280 + lines.length * 42);
+      const height = Math.max(1350, 410 + lines.length * 42);
       if (height > 4400) { setArtError('O texto ocupa muitas linhas. Reduza o anúncio para a arte ou use o PDF.'); return; }
       canvas.height = height;
-      const accent = layout === 'Faixa institucional' ? '#08568a' : layout === 'Destaque do cargo' ? '#60265e' : '#193242';
+      const accent = layout === 'Faixa institucional' ? '#075985' : layout === 'Destaque do cargo' ? '#60265e' : layout === 'Cartão de oportunidade' ? '#155e63' : '#193242';
       ctx.fillStyle = layout === 'Cartão de oportunidade' ? '#d5e5ea' : '#fff';
       ctx.fillRect(0, 0, 1080, height);
       if (background || (defaultBackground && !removeBackground)) {
         const img = await picture(background ? objectUrl(background) : '/api/files/' + encodeURIComponent(defaultBackground!));
         ctx.drawImage(img, 0, 0, 1080, height);
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(44, 32, 992, height - 76);
+      ctx.fillStyle = 'rgba(255,255,255,0.97)'; ctx.fillRect(44, 32, 992, height - 76);
       ctx.fillStyle = accent;
       if (layout === 'Minimalista') ctx.fillRect(72, 174, 936, 4);
       else if (layout === 'Cartão de oportunidade') ctx.fillRect(44, 32, 12, height - 76);
@@ -78,9 +78,21 @@ export function AdComposer({ published, initial, title, defaultLayout, defaultBa
       ctx.fillStyle = '#fff'; ctx.fillRect(72, 54, 160, 112);
       ctx.drawImage(logo, 78, 60, logo.width * scale, logo.height * scale);
       ctx.fillStyle = layout === 'Faixa institucional' || layout === 'Destaque do cargo' ? '#fff' : accent;
-      ctx.font = 'bold 42px Arial'; ctx.fillText(layout === 'Destaque do cargo' ? title : 'Oportunidade de emprego', 255, 120, 730);
-      ctx.fillStyle = '#161D27'; ctx.font = '30px Arial';
-      lines.forEach((line,i) => ctx.fillText(line,76,246+i*42));
+      ctx.font = '600 27px Arial'; ctx.fillText('RECRUTAMENTO E SELEÇÃO', 255, 99, 730);
+      ctx.font = 'bold 40px Arial'; ctx.fillText('Oportunidade profissional', 255, 142, 730);
+      ctx.fillStyle = accent; ctx.font = 'bold 52px Arial';
+      ctx.fillText(title, 76, 246, 928);
+      ctx.fillStyle = accent; ctx.fillRect(76, 273, 928, 4);
+      lines.forEach((line,i) => {
+        const y = 326 + i * 42;
+        const heading = /^(Atividades e informações|Requisitos|Benefícios:|Remuneração:|Candidate-se:)/i.test(line);
+        ctx.fillStyle = heading ? accent : '#161D27';
+        ctx.font = heading ? 'bold 30px Arial' : '30px Arial';
+        ctx.fillText(line,76,y,928);
+      });
+      ctx.fillStyle = accent; ctx.fillRect(44, height - 105, 992, 60);
+      ctx.fillStyle = '#fff'; ctx.font = '600 24px Arial';
+      ctx.fillText('PROCESSO SELETIVO  •  RGA CONSULTORIA DE RH', 76, height - 67, 928);
       const toBlob = (type: string) => new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error()), type, 0.93));
       const [png, jpeg] = await Promise.all([toBlob('image/png'), toBlob('image/jpeg')]);
       if (active) setArt({ preview: objectUrl(png), jpeg: new File([jpeg], 'anuncio-rga.jpg', { type: 'image/jpeg' }) });
