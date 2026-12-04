@@ -45,6 +45,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       ...(params.candidato ? { name: { contains: params.candidato, mode: 'insensitive' } } : {}) },
   }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: 100, select: {
     id: true, status: true, contact: { select: { name: true, emails: true } }, posting: { select: { title: true, clientCompany: { select: { name: true } } } },
+    _count: { select: { nativeDiscs: { where: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline } } } } },
     nativeDiscs: { where: filterDiscs, orderBy: { createdAt: 'desc' }, take: 20,
       select: { id: true, createdById: true, simulation: true, scoringKey: true, createdAt: true, emailedAt: true, expiresAt: true, submittedAt: true, cancelledAt: true, reviewedAt: true, revision: true, results: true } },
   } });
@@ -79,8 +80,9 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       <p>{item.posting?.title} {item.posting?.clientCompany && '· ' + item.posting.clientCompany.name}</p>
       {canInvite && item.status === 'ACTIVE' && (!test || (item.contact.emails.length > 0 &&
         item.contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) &&
-        <DiscInvite opportunityId={item.id} test={test} />}
+        <DiscInvite opportunityId={item.id} test={test} hasActiveInvite={item._count.nativeDiscs > 0} />}
       {item.status !== 'ACTIVE' && <p className="text-sm">Convite indisponível: a participação não está ativa.</p>}
+      {test && item.status === 'ACTIVE' && (!item.contact.emails.length || item.contact.emails.some(email => !email.toLowerCase().endsWith('.invalid'))) && <p className="text-sm">Simulação indisponível: use um cadastro fictício com e-mail terminado em .invalid.</p>}
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
         const label = row.reviewedAt ? 'Concluído' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
