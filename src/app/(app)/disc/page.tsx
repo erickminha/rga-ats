@@ -17,7 +17,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   if (!canManageRecruiting(ctx)) notFound();
   const params = await searchParams;
   const legacy = ['vaga','candidato','empresa','participacao','situacao','responsavel','desde'].some(key => Boolean(params[key as keyof typeof params]));
-  if (params.modo === 'talentos' && !legacy) return <TalentDiscCentral ctx={ctx} params={params} />;
+  if (!legacy && (params.modo === 'talentos' || (params.modo !== 'vagas' && !!(params.profissional || params.busca || params.estado || params.aviso)))) return <TalentDiscCentral ctx={ctx} params={params} />;
   const since = params.desde && /^\d{4}-\d{2}-\d{2}$/.test(params.desde) ? new Date(params.desde + 'T00:00:00-03:00') : null;
   const deadline = new Date();
   const cases: Record<string, Prisma.NativeDiscWhereInput> = {
