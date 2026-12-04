@@ -5,7 +5,7 @@ import { createOrg } from './fixtures';
 import { hasDb } from './setup';
 import { describe,it,expect,vi } from 'vitest';
 import { parseProfileSearch } from '@/lib/assistant-search';
-import { operationalIntent } from '@/server/rga-assistant';
+import { interpretMiningCriteria, operationalIntent } from '@/server/rga-assistant';
 describe('Pesquisa por cargo e estado',()=>{
   it('reconhece Amazonas e AM sem tratar UF como cargo',()=>{
     expect(parseProfileSearch('Localize profissionais interessados em vagas de auxiliar administrativo no Amazonas.')).toEqual({roles:['auxiliar','administrativo'],uf:['AM']});
@@ -65,5 +65,19 @@ describe.skipIf(!hasDb)('Busca profissional no PostgreSQL', () => {
       fetchMock.mockRestore();
       vi.unstubAllEnvs();
     }
+  });
+});
+
+
+describe('Refinamento explícito da mineração', () => {
+  it('bloqueia atributos sensíveis e usa termos locais quando a IA está desabilitada', async () => {
+    const ctx = { orgId: 'test-org', userId: 'test-user', accessRole: 'ADMIN' as const };
+    vi.stubEnv('RGA_ASSISTANT_ALLOW_EXTERNAL_AI', 'false');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('não deve chamar provedor'));
+    try {
+      expect(await interpretMiningCriteria(ctx, 'Excel e faturamento', 'Assistente administrativo')).toEqual({ criteria: 'excel faturamento', mode: 'local' });
+      expect(await interpretMiningCriteria(ctx, 'idade e Excel', 'Assistente administrativo')).toHaveProperty('error');
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { fetchMock.mockRestore(); vi.unstubAllEnvs(); }
   });
 });
