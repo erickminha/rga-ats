@@ -108,19 +108,21 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
     { label: 'Candidatos', value: opportunities.length },
     { label: 'Em processo', value: active.length },
     { label: 'Entrevistas concluídas', value: interviewsDone },
+    { label: 'Pessoas entrevistadas', value: opportunities.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).length },
     { label: 'Contratados', value: hired.length },
   ];
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
-      <p className={sectionLabel}>{org.name} · Acompanhamento de vagas</p>
-      <h1 className="mt-2 text-3xl">{clientName ?? postings[0].title}</h1>
-      <p className="mt-2 text-sm text-ink-2">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <header className="rounded-2xl bg-[#193242] px-6 py-8 text-white">
+        <p className="text-xs font-semibold uppercase tracking-widest text-white/80">{org.name} · Acompanhamento de vagas</p>
+      <h1 className="mt-3 text-3xl font-bold">{clientName ?? postings[0].title}</h1>
+      <p className="mt-2 text-sm text-white/80">
         {postings.length > 1 ? `${postings.length} vagas abertas · ` : ''}
-        Atualizado em {new Date().toLocaleDateString(appLocale, { month: 'long', day: 'numeric', year: 'numeric' })}
-      </p>
+        Consultado em {new Date().toLocaleDateString(appLocale, { month: 'long', day: 'numeric', year: 'numeric' })}
+      </p></header>
 
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
         {stats.map((s) => (
           <div key={s.label} className="rounded-card bg-surface p-4">
             <p className="text-2xl tabular-nums">{s.value}</p>
@@ -128,6 +130,29 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           </div>
         ))}
       </div>
+
+      <section className="mt-8 grid gap-4">
+        <h2 className="text-lg font-semibold">Evolução por vaga</h2>
+        {postings.map(posting => {
+          const people = opportunities.filter(o => o.postingId === posting.id);
+          const open = people.filter(o => o.status === 'ACTIVE');
+          const completed = people.filter(o => o.status === 'HIRED');
+          const interviewed = people.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).length;
+          return <article key={posting.id} className="rounded-card border border-line bg-surface p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-semibold">{posting.title}</h3><span className="text-sm">{posting.location || 'Localidade não informada'}</span></div>
+            <p className="mt-2 text-sm text-ink-2">{posting.clientCompany?.name || org.name} · Acompanhamento da seleção</p>
+            <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[['Participações', people.length], ['Em processo', open.length], ['Pessoas entrevistadas', interviewed], ['Contratados', completed.length]].map(([label, value]) => <div key={label} className="rounded-lg bg-muted p-3"><dt className="text-xs">{label}</dt><dd className="text-xl font-semibold tabular-nums">{value}</dd></div>)}
+            </dl>
+            <h4 className="text-sm font-medium">Etapas em andamento</h4>
+            {open.length === 0 ? <p className="mt-2 text-sm text-ink-2">Nenhuma participação ativa nesta vaga.</p> : <div className="mt-3 grid gap-2">{stages.map(stage => {
+              const count = open.filter(o => o.stageId === stage.id).length;
+              return count > 0 ? <div key={stage.id} className="flex items-center justify-between gap-3 text-sm"><span>{stage.name}</span><strong>{count}</strong></div> : null;
+            })}</div>}
+          </article>;
+        })}
+        <p className="text-xs text-ink-2">Os indicadores refletem os registros disponíveis no momento da consulta. Entrevistas concluídas contam atividades, não necessariamente pessoas distintas.</p>
+      </section>
 
       {byStage.length ? (
         <section className="mt-8 rounded-card bg-surface p-5">
@@ -149,6 +174,6 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       <div className="mt-8 flex justify-center">
         <PoweredBySource />
       </div>
-    </div>
+    </main>
   );
 }
