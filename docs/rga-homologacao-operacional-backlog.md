@@ -6,10 +6,10 @@ Base consultada: `homolog`, commit `d91d780c5b7e54466ba68a9dda6f75822ee46090`. R
 
 | ID | Teste | Situação |
 |---|---|---|
-| H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | Executado parcialmente; WhatsApp aprovado, ajustes e segurança pendentes |
-| H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Não testado |
+| H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | REPROVADO na qualidade visual do anúncio; WhatsApp aprovado anteriormente; revalidação e segurança pendentes |
+| H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Em homologação; links por vaga e por empresa confirmados no código, teste real pendente |
 | H03 | Candidato: cadastro fictício no banco, extração e sincronização pelas planilhas, consentimento, currículo e duplicidade | Não testado |
-| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | REPROVADO no teste H04.4 (mineração assistida); primeira impressão 8/8, busca individual 4/4 e currículo/resumo 6/6 marcados; pré-seleção e inclusão pendentes |
+| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | REPROVADO no teste H04.4 (mineração assistida); primeira impressão 8/8, busca individual 4/4 e currículo/resumo 6/6 marcados; funil avaliado positivamente; pré-seleção 3/6 marcados, inclusão não verificada em detalhe |
 | H05 | Candidato: link DISC e resposta com instrumento autorizado para teste; recrutadora: revisão humana | Não testado |
 | H06 | Recrutadora: parecer editável, referências e verificações complementares quando legalmente cabíveis, revisão, emissão e versionamento | Não testado |
 | H07 | Cliente: compartilhamento autorizado de parecer/finalistas, retorno do gestor, aprovação/reprovação; contratação e encerramento separados | Não testado |
@@ -204,3 +204,16 @@ Relato do responsável: ao pressionar Encontrar candidatos com IA, a impressão 
 - Mostrar estados reais de processamento, resultados, ausência de evidência e falhas; sem animação que simule IA. Preservar pesquisa, paginação e pré-seleção, cartões compactos, currículo original e data de origem. Interface responsiva; nenhuma comunicação ou movimentação automática.
 - Se utilizar Groq, chamar sob demanda para interpretação de critérios profissionais (preferencialmente apenas texto da vaga e solicitação sem PII), não enviar currículos em massa, reutilizar contexto/cache quando seguro, aplicar cotas configuradas e fallback local claramente identificado em caso de indisponibilidade/429. Não reativar geração automática de resumos. Almejar uma chamada por solicitação explícita, não por candidato ou abertura de tela. Não presumir limites efetivamente configurados no Cloud Run.
 - Testes de interação, refinamento contextual, aderência/evidência, privacidade, fallback e preservação dos itens aprovados; aceite humano necessário. Proposta ainda não aprovada como desenho definitivo. Pré-seleção e inclusão pendentes. Não executar merge/deploy ou mudança de código a partir deste registro documental.
+
+
+### H04.5/H04.6 — Pré-seleção e funil (04/12/2026)
+
+Responsável informou que o funil funciona bem. No checklist H04.5 foram marcados os três primeiros itens: adicionar candidatos, atualizar contador, manter seleção ao navegar. Não inferir aceite dos três itens não marcados (remoção, organização, ausência de inclusão/contato automático), nem confirmar a inclusão final com dados fictícios sem evidência. Registrar avaliação positiva do funil; H04.4 permanece reprovado, BL-020 pendente.
+
+### BL-021 — Redesign profissional das artes de divulgação (P1, pendente; bloqueia aceite visual H01)
+
+Reabertura da qualidade visual de BL-001/BL-006. Relato do responsável após deploy: anúncio muito simples, nada profissional, reprovado. Não considerar a existência de quatro modelos suficiente para aceite. Proposta: desenvolver modelos institucionais com hierarquia tipográfica, composição e espaçamento profissionais, identidade oficial RGA, destaque para cargo e benefícios, CTA claro ao banco oficial, legibilidade em celular, exportação sem cortes em PNG/JPEG, formatos adequados para redes sociais e WhatsApp, opção de fundo personalizável e padrão por organização. Validar logo oficial configurado, contraste, textos curtos/longos, prévia e arquivos exportados; apresentar amostras visuais para aceite humano. Não expor identidade do cliente sem autorização. Preservar fluxo de anúncio e candidatura já aprovado. Sem mudança de código/deploy nesta etapa; acumular no pacote de melhorias com BL-020.
+
+### H02 — Acompanhamento da empresa: próximo teste
+
+Confirmado em homolog que `src/app/(app)/postings/[id]/page.tsx` usa ShareLinkButton com escopo posting e client; o segundo exige empresa vinculada ativa para criação. `src/components/share-link-button.tsx` gera link sob demanda, permite copiar, abrir e revogar; `src/app/share/[token]/page.tsx` apresenta dados compartilháveis e indicadores. Não foi verificada a existência de token ativo da vaga de teste. Abrir primeiro link específico em janela anônima, conferir totais, etapas, atualização, identificação e ausência de dados/observações internas; não enviar a clientes reais. Depois avaliar visão consolidada da empresa, expiração/revogação e escopo. Não antecipar aceite.
