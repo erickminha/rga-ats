@@ -86,6 +86,7 @@ export async function TalentDiscCentral({ctx, params}: {ctx: SessionContext; par
     {person && <section id="avaliacoes" className="rga-card grid gap-4 p-4">
       <h2 className="text-lg font-semibold break-words">{person.name}</h2>
       <Link href={'/contacts/'+person.id} className="underline">Abrir ficha do profissional</Link>
+      {person.opportunities.length > 0 && <div className="grid gap-2 rounded-lg border border-line p-3"><h3 className="font-semibold">Solicitar DISC pela vaga</h3>{person.opportunities.map(o => <Link key={o.id} className={btn} href={'/disc?modo=vagas&participacao='+encodeURIComponent(o.id)}>Gerar link DISC · {o.posting?.title ?? 'Vaga'}</Link>)}</div>}
       <details className="rounded-lg border border-line p-3"><summary className="cursor-pointer font-medium">Solicitar avaliação externa</summary>
         <form action={talentDiscAction} className="mt-3 grid gap-3"><Hidden contactId={person.id} action="request"/><SourceFields/>
           <label className="grid text-sm">Link individual HTTPS do fornecedor (opcional)<input type="url" name="externalUrl" maxLength={2000} className={field}/></label>
