@@ -7,7 +7,7 @@ Base consultada: `homolog`, commit `d91d780c5b7e54466ba68a9dda6f75822ee46090`. R
 | ID | Teste | Situação |
 |---|---|---|
 | H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | REPROVADO na qualidade visual do anúncio; WhatsApp aprovado anteriormente; revalidação e segurança pendentes |
-| H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Em homologação; links por vaga e por empresa confirmados no código, teste real pendente |
+| H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | REPROVADO na experiência do cliente; BL-022 pendente; referência visual fornecida pelo responsável |
 | H03 | Candidato: cadastro fictício no banco, extração e sincronização pelas planilhas, consentimento, currículo e duplicidade | Não testado |
 | H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | REPROVADO no teste H04.4 (mineração assistida); primeira impressão 8/8, busca individual 4/4 e currículo/resumo 6/6 marcados; funil avaliado positivamente; pré-seleção 3/6 marcados, inclusão não verificada em detalhe |
 | H05 | Candidato: link DISC e resposta com instrumento autorizado para teste; recrutadora: revisão humana | Não testado |
@@ -217,3 +217,12 @@ Reabertura da qualidade visual de BL-001/BL-006. Relato do responsável após de
 ### H02 — Acompanhamento da empresa: próximo teste
 
 Confirmado em homolog que `src/app/(app)/postings/[id]/page.tsx` usa ShareLinkButton com escopo posting e client; o segundo exige empresa vinculada ativa para criação. `src/components/share-link-button.tsx` gera link sob demanda, permite copiar, abrir e revogar; `src/app/share/[token]/page.tsx` apresenta dados compartilháveis e indicadores. Não foi verificada a existência de token ativo da vaga de teste. Abrir primeiro link específico em janela anônima, conferir totais, etapas, atualização, identificação e ausência de dados/observações internas; não enviar a clientes reais. Depois avaliar visão consolidada da empresa, expiração/revogação e escopo. Não antecipar aceite.
+
+
+### H02 — Acompanhamento da empresa: REPROVADO (04/12/2026)
+
+Responsável reprovou a experiência do link do cliente e indicou como referência o acompanhamento existente em Google Apps Script: https://script.google.com/macros/s/AKfycbxLiMEGOvQpBUPaxk2AheNcQHXchBLLGhU7mWCeEunU7cM3LzIxN8D-6nlTHnP0gp4lgg/exec . A página não pôde ser aberta nesta sessão; não afirmar que seu layout ou funcionalidades foram inspecionados. Solicitar captura ou HTML autorizado para especificar fidelidade à referência. Aceite de segurança/escopo/expiração e visão consolidada ainda não confirmado.
+
+### BL-022 — Redesign do acompanhamento do cliente (P0, pendente; reabre BL-002)
+
+Objetivo: substituir a experiência atual, limitada a totais e funil agregado, por acompanhamento profissional inspirado no web app indicado pelo responsável, após inspeção real da referência. Propostas preliminares, não requisitos já validados: identidade visual RGA, identificação clara da empresa e da vaga, visão consolidada das vagas com detalhe individual, situação e evolução do processo, contagens por etapa e marcos relevantes, atualizações reais com datas, apresentação responsiva e linguagem apropriada ao cliente. Diferenciar atividades realizadas de estados atuais e não confundir número de entrevistas com número de pessoas entrevistadas. Preservar segregação por organização/empresa/vaga, acesso de leitura por link com expiração/revogação, não expor notas internas, dados pessoais desnecessários nem candidatos de outras empresas. Sem alterar permissões ou mandar links a clientes reais durante testes. Validar a interface com o responsável, usar dados fictícios nas evidências, preservar itens aprovados e acumular com BL-020/021 em entrega futura. Não implementar ou implantar nesta etapa. H02 permanece reprovado até re-homologação humana.
