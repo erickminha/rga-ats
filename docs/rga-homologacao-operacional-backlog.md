@@ -9,7 +9,7 @@ Base consultada: `homolog`, commit `d91d780c5b7e54466ba68a9dda6f75822ee46090`. R
 | H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | Executado parcialmente; WhatsApp aprovado, ajustes e segurança pendentes |
 | H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Não testado |
 | H03 | Candidato: cadastro fictício no banco, extração e sincronização pelas planilhas, consentimento, currículo e duplicidade | Não testado |
-| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | Em re-homologação: primeira impressão aprovada (8/8), busca individual aprovada (4/4); consulta de currículos e inclusão pendentes |
+| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | REPROVADO no teste H04.4 (mineração assistida); primeira impressão 8/8, busca individual 4/4 e currículo/resumo 6/6 marcados; pré-seleção e inclusão pendentes |
 | H05 | Candidato: link DISC e resposta com instrumento autorizado para teste; recrutadora: revisão humana | Não testado |
 | H06 | Recrutadora: parecer editável, referências e verificações complementares quando legalmente cabíveis, revisão, emissão e versionamento | Não testado |
 | H07 | Cliente: compartilhamento autorizado de parecer/finalistas, retorno do gestor, aprovação/reprovação; contratação e encerramento separados | Não testado |
@@ -186,6 +186,21 @@ Registro exclusivamente documental na branch de homologação operacional; nenhu
 
 Resultado informado pelo responsável em 04/12/2026: registro esperado encontrado rapidamente pela busca do marcador, com vínculo existente identificado e sem filtros adicionais. Todos os quatro critérios atendidos. Não houve medição cronometrada reportada. Não divulgar identidade pessoal no GitHub.
 
-### H04.3 — Consulta ao currículo e resumo: pendente
+### H04.3 — Consulta ao currículo e resumo: 6/6 marcados no checklist
 
 O registro de homologação localizado não possuía currículo associado na investigação anterior. Não usar sua ausência como evidência de falha do botão. Voltar às sugestões da vaga e consultar, sem selecionar ou contatar, um profissional autorizado com currículo disponível. Validar expansão/recolhimento compacto do resumo, fidelidade ao documento, abertura autorizada do original no Drive (ou fallback privado conforme origem), preservação da tela e ausência de mensagens. Não compartilhar PII em evidências. Aguardar aceite antes de inclusão.
+
+
+O checklist da interface foi marcado integralmente pelo responsável; nenhuma evidência visual independente foi recebida.
+
+### H04.4 — Mineração assistida por IA: REPROVADO (P0)
+
+Relato do responsável: ao pressionar Encontrar candidatos com IA, a impressão foi de busca simples, sem interação nem contexto; o botão não apresenta valor perceptível. Experiência ruim. Auditoria de código: `src/app/(app)/contacts/busca/page.tsx` usa `assistida=1` e o mesmo `askProfessionalProfiles(..., { mining: true })` das sugestões iniciais; `src/server/rga-assistant.ts` usa SQL e evidências locais com mensagem genérica, sem diálogo ou interpretação generativa nessa operação. Busca local continua útil e deve ser preservada.
+
+### BL-020 — Assistente contextual de mineração (P0, proposta a validar)
+
+- Distinguir claramente busca convencional, sugestões automáticas locais e mineração assistida. Abrir painel compacto, integrado à mesma tela, com contexto real da vaga (cargo, requisitos, competências, modalidade, localidade); exibir o entendimento dos critérios e permitir refinamento em linguagem natural, sem formulário obrigatório. Permitir iniciar imediatamente com os critérios já cadastrados.
+- Interpretar pedidos profissionais e converter em critérios estruturados verificáveis; mostrar critérios aplicados, alteráveis/removíveis. Recuperar candidatos por evidências locais de `TalentCvText` e perfis autorizados, explicar por candidato correspondências, contexto e lacunas; não confundir interesse com experiência, não inventar competências, não usar atributos sensíveis, não afirmar adequação definitiva nem excluir automaticamente.
+- Mostrar estados reais de processamento, resultados, ausência de evidência e falhas; sem animação que simule IA. Preservar pesquisa, paginação e pré-seleção, cartões compactos, currículo original e data de origem. Interface responsiva; nenhuma comunicação ou movimentação automática.
+- Se utilizar Groq, chamar sob demanda para interpretação de critérios profissionais (preferencialmente apenas texto da vaga e solicitação sem PII), não enviar currículos em massa, reutilizar contexto/cache quando seguro, aplicar cotas configuradas e fallback local claramente identificado em caso de indisponibilidade/429. Não reativar geração automática de resumos. Almejar uma chamada por solicitação explícita, não por candidato ou abertura de tela. Não presumir limites efetivamente configurados no Cloud Run.
+- Testes de interação, refinamento contextual, aderência/evidência, privacidade, fallback e preservação dos itens aprovados; aceite humano necessário. Proposta ainda não aprovada como desenho definitivo. Pré-seleção e inclusão pendentes. Não executar merge/deploy ou mudança de código a partir deste registro documental.
