@@ -1,9 +1,9 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { buttonClass } from '@/components/ui/button';
 import { inputClass, textareaClass, surface } from '@/components/form-controls';
-import { messageFor, messageKinds, whatsappPhone, whatsappVariables, type MessageKind, type WhatsappTemplates } from '@/lib/rga-productivity';
-import { confirmWhatsappAction, saveWhatsappTemplatesAction } from '@/app/(app)/productivity-actions';
+import { adLayouts, messageFor, messageKinds, whatsappPhone, whatsappVariables, type MessageKind, type WhatsappTemplates } from '@/lib/rga-productivity';
+import { saveAdLayout, confirmWhatsappAction, saveWhatsappTemplatesAction } from '@/app/(app)/productivity-actions';
 
 async function copyText(text: string) {
   try { await navigator.clipboard.writeText(text); return 'Texto copiado.'; }
@@ -14,51 +14,85 @@ function download(text: string, filename: string) {
   const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
 }
 
-export function AdComposer({ published, initial, title }: { published: boolean; initial: string; title: string }) {
+export function AdComposer({ published, initial, title, defaultLayout, defaultBackground, logoId, bank }: { defaultBackground?: string | null; bank?: string | null; logoId?: string | null; defaultLayout?: string | null; published: boolean; initial: string; title: string }) {
   const [draft, setDraft] = useState(initial);
   const [confirmed, setConfirmed] = useState(false);
   const [notice, setNotice] = useState('');
-  const enabled = published && confirmed && !!draft.trim();
-  function downloadArtwork() {
-    // Vector-like text rendered at 1080px; refuse very long copy rather than silently truncate.
-    if (draft.length > 4500) { setNotice('Reduza o anúncio para até 4.500 caracteres para gerar a arte, ou use o PDF.'); return; }
-    const canvas = document.createElement('canvas'); canvas.width = 1080;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) { setNotice('O navegador não conseguiu gerar a arte.'); return; }
-    ctx.font = '30px Arial';
-    const lines: string[] = [];
-    for (const paragraph of draft.split('\n')) {
-      if (!paragraph.trim()) { lines.push(''); continue; }
-      let line = '';
-      for (const word of paragraph.split(/\s+/)) {
-        if (ctx.measureText(word).width > 928) {
-          if (line) { lines.push(line); line = ''; }
-          for (const ch of word) {
-            if (ctx.measureText(line + ch).width > 928) { lines.push(line); line = ''; }
-            line += ch;
-          }
-        } else if (line && ctx.measureText(line + ' ' + word).width > 928) {
-          lines.push(line); line = word;
-        } else line += (line ? ' ' : '') + word;
-      }
-      if (line) lines.push(line);
+  const [layout, setLayout] = useState(defaultLayout ?? adLayouts[0]);
+  const [removeBackground, setRemoveBackground] = useState(false);
+  const [background, setBackground] = useState<File | null>(null);
+  const [art, setArt] = useState<{ preview: string; jpeg: File } | null>(null);
+  const [artError, setArtError] = useState('');
+  const enabled = published && confirmed && !!draft.trim() && (!bank || draft.includes(bank));
+  useEffect(() => {
+    let active = true;
+    const urls: string[] = [];
+    function objectUrl(blob: Blob) {
+      const url = URL.createObjectURL(blob); urls.push(url); return url;
     }
-    const height = Math.max(1350, 280 + lines.length * 42);
-    if (height > 4400) { setNotice('O texto ocupa muitas linhas. Reduza o anúncio para a arte ou use o PDF.'); return; }
-    canvas.height = height;
-    ctx.fillStyle = '#F5F5F5'; ctx.fillRect(0,0,1080,height);
-    ctx.fillStyle = '#1581C9'; ctx.fillRect(0,0,1080,170);
-    ctx.fillStyle = '#F9C82B'; ctx.fillRect(0,170,1080,10);
-    ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 44px Arial'; ctx.fillText('RGA | Oportunidade de emprego',76,104);
-    ctx.font = '30px Arial'; ctx.fillStyle = '#161D27';
-    lines.forEach((line,i) => ctx.fillText(line,76,246+i*42));
-    ctx.fillStyle = '#6C336E'; ctx.fillRect(0,height-30,1080,30);
-    canvas.toBlob(blob => {
-      if (!blob) { setNotice('Não foi possível gerar a arte.'); return; }
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='anuncio-rga.png'; a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url),1000);
-      setNotice('Arte gerada. Confira a legibilidade antes de compartilhar.');
-    },'image/png');
+    async function picture(url: string) {
+      const image = new Image(); image.src = url; await image.decode(); return image;
+    }
+    async function render() {
+      setArt(null); setArtError('');
+      // Vector-like text rendered at 1080px; refuse very long copy rather than silently truncate.
+      if (draft.length > 4500) { setArtError('Reduza o anúncio para até 4.500 caracteres para gerar a arte, ou use o PDF.'); return; }
+      const canvas = document.createElement('canvas'); canvas.width = 1080;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { setArtError('O navegador não conseguiu gerar a arte.'); return; }
+      ctx.font = '30px Arial';
+      const lines: string[] = [];
+      for (const paragraph of draft.split('\n')) {
+        if (!paragraph.trim()) { lines.push(''); continue; }
+        let line = '';
+        for (const word of paragraph.split(/\s+/)) {
+          if (ctx.measureText(word).width > 928) {
+            if (line) { lines.push(line); line = ''; }
+            for (const ch of word) {
+              if (ctx.measureText(line + ch).width > 928) { lines.push(line); line = ''; }
+              line += ch;
+            }
+          } else if (line && ctx.measureText(line + ' ' + word).width > 928) {
+            lines.push(line); line = word;
+          } else line += (line ? ' ' : '') + word;
+        }
+        if (line) lines.push(line);
+      }
+      const height = Math.max(1350, 280 + lines.length * 42);
+      if (height > 4400) { setArtError('O texto ocupa muitas linhas. Reduza o anúncio para a arte ou use o PDF.'); return; }
+      canvas.height = height;
+      const accent = layout === 'Faixa institucional' ? '#08568a' : layout === 'Destaque do cargo' ? '#60265e' : '#193242';
+      ctx.fillStyle = layout === 'Cartão de oportunidade' ? '#d5e5ea' : '#fff';
+      ctx.fillRect(0, 0, 1080, height);
+      if (background || (defaultBackground && !removeBackground)) {
+        const img = await picture(background ? objectUrl(background) : '/api/files/' + encodeURIComponent(defaultBackground!));
+        ctx.drawImage(img, 0, 0, 1080, height);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fillRect(44, 32, 992, height - 76);
+      ctx.fillStyle = accent;
+      if (layout === 'Minimalista') ctx.fillRect(72, 174, 936, 4);
+      else if (layout === 'Cartão de oportunidade') ctx.fillRect(44, 32, 12, height - 76);
+      else ctx.fillRect(44, 32, 992, 150);
+      const logo = await picture(logoId ? '/api/logo/' + encodeURIComponent(logoId) : '/brand/rga/icon-192.png');
+      const scale = Math.min(150 / logo.width, 100 / logo.height);
+      ctx.fillStyle = '#fff'; ctx.fillRect(72, 54, 160, 112);
+      ctx.drawImage(logo, 78, 60, logo.width * scale, logo.height * scale);
+      ctx.fillStyle = layout === 'Faixa institucional' || layout === 'Destaque do cargo' ? '#fff' : accent;
+      ctx.font = 'bold 42px Arial'; ctx.fillText(layout === 'Destaque do cargo' ? title : 'Oportunidade de emprego', 255, 120, 730);
+      ctx.fillStyle = '#161D27'; ctx.font = '30px Arial';
+      lines.forEach((line,i) => ctx.fillText(line,76,246+i*42));
+      const toBlob = (type: string) => new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error()), type, 0.93));
+      const [png, jpeg] = await Promise.all([toBlob('image/png'), toBlob('image/jpeg')]);
+      if (active) setArt({ preview: objectUrl(png), jpeg: new File([jpeg], 'anuncio-rga.jpg', { type: 'image/jpeg' }) });
+    }
+    render().catch(() => { if (active) setArtError('Não foi possível carregar a arte. Confira o logotipo e o fundo.'); });
+    return () => { active = false; urls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [layout, draft, background, defaultBackground, removeBackground, logoId, title]);
+  function downloadJpeg() {
+    if (!art) return;
+    const url = URL.createObjectURL(art.jpeg);
+    const a = document.createElement('a'); a.href = url; a.download = art.jpeg.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function printAd() {
     const popup = window.open('', '_blank');
@@ -78,12 +112,47 @@ export function AdComposer({ published, initial, title }: { published: boolean; 
     <p className="text-sm text-ink-2">Texto preenchido com os dados da vaga. Confira as informações antes de divulgar. A identificação da empresa só é preenchida quando autorizada na vaga.</p>
     <textarea aria-label="Prévia do anúncio" className={textareaClass} rows={12} value={draft} onChange={e => { setDraft(e.target.value); setConfirmed(false); }} />
     <button type="button" className={buttonClass({ variant: 'ghost', size: 'sm' })} onClick={() => { setDraft(initial); setConfirmed(false); }}>Regerar a partir do cadastro</button>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label>Modelo da arte <select className={inputClass} value={layout} onChange={e => { setLayout(e.target.value); setConfirmed(false); }}>{adLayouts.map(l => <option key={l}>{l}</option>)}</select></label>
+      <button type="button" className={buttonClass({ variant: 'secondary' })} disabled={!art} onClick={async () => {
+        const form = new FormData();
+        if (background) form.set('png', background);
+        if (removeBackground) form.set('remove','1');
+        setNotice(await saveAdLayout(layout, form));
+      }}>Adotar como padrão</button>
+      <label>Fundo personalizado (PNG até 2 MB)<input type="file" accept="image/png" onChange={async e => {
+        const file = e.target.files?.[0]; setConfirmed(false);
+        if (!file) { setBackground(null); return; }
+        const bytes = new Uint8Array(await file.slice(0, 24).arrayBuffer());
+        if (file.type !== 'image/png' || file.size > 2 * 1024 * 1024 || bytes.length < 24 ||
+          ![137,80,78,71,13,10,26,10].every((v,i) => bytes[i] === v) ||
+          new DataView(bytes.buffer).getUint32(16) > 4096 || new DataView(bytes.buffer).getUint32(20) > 4096) {
+          setNotice('Escolha um PNG de até 2 MB e 4096 pixels por lado.'); setBackground(null); return;
+        }
+        setRemoveBackground(false); setBackground(file);
+      }} /></label>
+      {(background || defaultBackground) && <button type="button" className="text-sm underline" onClick={() => {
+        setRemoveBackground(true); setBackground(null); setConfirmed(false);
+      }}>Usar fundo institucional</button>}
+    </div>
+    {art && <img src={art.preview} className="w-full max-w-sm" alt="Prévia da arte do anúncio" />}
+    {artError && <p role="alert">{artError}</p>}
+    {bank && !draft.includes(bank) && <p role="alert">Inclua o endereço oficial do banco no texto: {bank}</p>}
     {!published ? <p className="text-sm">Prévia interna. Publique a vaga para liberar o compartilhamento.</p> : <label className="text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> Revisei e autorizo a divulgação deste texto.</label>}
     <div className="flex flex-wrap gap-2">
       <button disabled={!enabled} className={buttonClass({ variant: 'primary' })} onClick={async () => setNotice(await copyText(draft))}>Copiar anúncio</button>
       <button disabled={!enabled} className={buttonClass({ variant: 'secondary' })} onClick={() => download(draft, 'anuncio-rga.txt')}>Baixar texto</button>
       <button disabled={!enabled} className={buttonClass({ variant: 'secondary' })} onClick={printAd}>Imprimir / salvar PDF</button>
-      <button disabled={!enabled} className={buttonClass({ variant: 'secondary' })} onClick={downloadArtwork}>Baixar arte PNG</button>
+      {enabled && art && <a className={buttonClass({ variant: 'secondary' })} href={art.preview} download="anuncio-rga.png">Baixar arte PNG</a>}
+      <button disabled={!enabled || !art} className={buttonClass({ variant: 'secondary' })} onClick={downloadJpeg}>Baixar JPEG</button>
+      <button disabled={!enabled || !art} className={buttonClass({ variant: 'secondary' })} onClick={async () => {
+        if (!art) return;
+        const data = { files: [art.jpeg], text: draft };
+        try {
+          if (navigator.canShare?.(data)) { await navigator.share(data); return; }
+        } catch (error) { if (error instanceof Error && error.name === 'AbortError') return; }
+        setNotice('Baixe o JPEG, copie o anúncio e anexe a imagem manualmente no WhatsApp.');
+      }}>Compartilhar JPEG e texto</button>
       {enabled && <a className={buttonClass({ variant: 'secondary' })} href={'https://wa.me/?text=' + encodeURIComponent(draft)} target="_blank" rel="noreferrer">Compartilhar no WhatsApp</a>}
     </div>
     <p role="status" className="text-sm">{notice}</p>

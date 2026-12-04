@@ -224,6 +224,7 @@ async function main() {
         location: p.location,
         workplaceType: p.workplaceType,
         commitment: p.commitment,
+        fixedSalaryCents: p.fixedSalaryCents ?? null,
         salaryMin: p.salaryMin,
         salaryMax: p.salaryMax,
         salaryCurrency: p.salaryCurrency,

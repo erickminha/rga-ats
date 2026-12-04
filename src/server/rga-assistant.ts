@@ -1,3 +1,4 @@
+import { registeredAt, sourceDates, talentScope } from '@/server/talent-search';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { isAdmin, requireRecruitingAccess, type SessionContext } from '@/lib/session';
@@ -56,12 +57,15 @@ export async function askOperationalQuestion(ctx: SessionContext, question: stri
   return { answer: count ? count.toLocaleString('pt-BR') + ' vaga(s) aberta(s).\n\n' + lines.join('\n') + (count > rows.length ? '\n\nExibindo as primeiras 100; consulte a página de vagas para todas.' : '') : 'Nenhuma vaga publicada ou interna está aberta no momento.', sources: [] };
 }
 
-export async function askProfessionalProfiles(ctx: SessionContext, question: string): Promise<CorpusAnswer> {
+export async function askProfessionalProfiles(ctx: SessionContext, question: string, options: { mining?: boolean; recent?: boolean; location?: string; offset?: number; filters?: import("@/lib/talent-search").TalentFilters; pool?: string } = {}): Promise<CorpusAnswer> {
   requireRecruitingAccess(ctx);
   if (/\b(?:cpf|rg|religiao|religião|etnia|raça|raca|gestante|gravida|grávida|estado civil|filhos|orientacao sexual|orientação sexual|idade)\b/i.test(question)) return { answer: 'Use apenas critérios profissionais pertinentes à vaga, como cargo, área e UF. Não pesquise atributos pessoais ou sensíveis.', sources: [] };
   const { roles, uf } = parseProfileSearch(question);
   if (!roles.length && !uf.length) return { answer: 'Informe um cargo, área profissional ou UF para localizar perfis. Ex.: auxiliar administrativo, técnico em eletrônica, Amazonas.', sources: [] };
-  type Match = { title: string; snippet: string };
+  type Match = { term: number; title: string; snippet: string };
+  const scope = options.mining ? await talentScope(ctx, options.filters ?? {}, options.pool, true) : null;
+  const city = options.location?.split(/[,/–-]/)[0]?.trim();
+  const state = options.location ? parseProfileSearch(options.location).uf : [];
   const patterns = roles.map(term => '\\m' + term.replace(' ', '[[:space:]]+') + '\\M');
   const rows = await db.$queryRaw<{ id: string; name: string; uf: string | null; matches: Match[] }[]>`
     SELECT c.id, c.name, c."careerProfile"->>'state' AS uf, evidence.matches
@@ -100,7 +104,12 @@ export async function askProfessionalProfiles(ctx: SessionContext, question: str
            AND folded ~ '(^|[[:space:]])(experiencia|atuacao|atuei|trabalhei|responsavel|realizei|atividades)' THEN 5
           ELSE 2
         END, line
-        FROM regexp_split_to_table(CASE WHEN public.rga_fold(cv.text) ~ ANY(${patterns}::text[]) THEN cv.text END, '[[:cntrl:]]+') AS cv_line(line)
+        FROM (
+          SELECT cv.text AS body UNION SELECT c."resumeText"
+          UNION SELECT f."resumeContent" FROM "StoredFile" f WHERE f."orgId" = c."orgId"
+            AND f."contactId" = c.id AND f."resumeVersion" AND f."deletePendingAt" IS NULL
+        ) documents
+        CROSS JOIN LATERAL regexp_split_to_table(CASE WHEN public.rga_fold(body) ~ ANY(${patterns}::text[]) THEN body END, '[[:cntrl:]]+') AS cv_line(line)
         CROSS JOIN LATERAL (SELECT public.rga_fold(line) AS folded) norm
       ), hits AS (
         SELECT term.position, term.pattern, match.title, match.priority, match.snippet
@@ -112,27 +121,34 @@ export async function askProfessionalProfiles(ctx: SessionContext, question: str
         ) match
       )
       SELECT count(*)::int AS found, coalesce(sum(priority), 0) AS score,
-        coalesce(jsonb_agg(jsonb_build_object('title', title, 'snippet',
+        coalesce(jsonb_agg(jsonb_build_object('term', position, 'title', title, 'snippet',
           btrim(substring(snippet FROM greatest(1, coalesce(strpos(public.rga_fold(snippet),
             substring(public.rga_fold(snippet) FROM pattern)), 1) - 90) FOR 260))) ORDER BY position), '[]'::jsonb) AS matches
       FROM hits
     ) evidence
+    ${options.mining && options.recent ? sourceDates : Prisma.empty}
     WHERE c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized" AND NOT c."retentionHold"
       AND EXISTS (SELECT 1 FROM "ConsentRecord" g WHERE g."orgId" = c."orgId" AND g."contactId" = c.id AND g.purpose = 'PROFILE_STORAGE' AND g."withdrawnAt" IS NULL)
       AND NOT EXISTS (SELECT 1 FROM "Opportunity" o WHERE o."orgId" = c."orgId" AND o."contactId" = c.id AND o.confidential)
-      ${uf.length ? Prisma.sql`AND c."careerProfile"->>'state' = ANY(${uf}::text[])` : Prisma.empty}
-      AND evidence.found = ${roles.length}
-    ORDER BY evidence.score DESC, c."createdAt" DESC, c.id DESC LIMIT 12
+      ${scope ? Prisma.sql`AND ${Prisma.join(scope.where, " AND ")}` : Prisma.empty}
+      ${!options.mining && uf.length ? Prisma.sql`AND c."careerProfile"->>'state' = ANY(${uf}::text[])` : Prisma.empty}
+      AND ${options.mining && roles.length ? Prisma.sql`evidence.found > 0` : Prisma.sql`evidence.found = ${roles.length}`}
+    ORDER BY evidence.found DESC, evidence.score DESC,
+      ${city ? Prisma.sql`CASE WHEN strpos(public.rga_fold(c.location),public.rga_fold(${city})) > 0 THEN 2
+        WHEN c."careerProfile"->>'state' = ANY(${state}::text[]) THEN 1 ELSE 0 END DESC,` : Prisma.empty}
+      ${options.mining ? (options.recent ? Prisma.sql`${registeredAt} DESC NULLS LAST` : Prisma.sql`c.name ASC`) : Prisma.sql`c."createdAt" DESC`}, c.id DESC LIMIT ${options.mining ? 13 : 12} OFFSET ${options.offset ?? 0}
   `;
   const sources: CorpusAnswer['sources'] = rows.map(row => {
-    const matches = [...new Map(row.matches.map(hit => [JSON.stringify(hit), hit])).values()];
+    const matches = [...new Map(row.matches.map(hit => [hit.title + hit.snippet, hit])).values()];
+    const missing = options.mining ? roles.filter((_, i) => !row.matches.some(hit => Number(hit.term) === i + 1)) : [];
+    const excerpt = matches.map(hit => hit.title + ': ' + hit.snippet).join(' · ') || 'UF cadastrada: ' + row.uf;
     return { kind: 'profile', contactName: row.name, contactId: row.id, opportunityId: null,
       title: row.uf ? 'Perfil profissional · ' + row.uf : 'Perfil profissional',
-      snippet: matches.map(hit => hit.title + ': ' + hit.snippet).join(' · ') || 'UF cadastrada: ' + row.uf };
+      snippet: missing.length ? excerpt + ' · Sem evidência de: ' + missing.join(', ') : excerpt };
   });
-  await log(ctx, true, null, rows.length, false, null, 'local');
+  if (!options.mining) await log(ctx, true, null, rows.length, false, null, 'local');
   return {
-    answer: rows.length ? 'Perfis com os termos pesquisados (até 12). Os trechos indicam a origem de cada informação. Confira na ficha os relatos de experiência e o contexto das menções.' :
+    answer: rows.length ? 'Perfis com os termos pesquisados. Os trechos indicam a origem de cada informação. Confira na ficha os relatos de experiência e o contexto das menções.' :
       'Nenhum perfil autorizado correspondeu aos termos e à UF pesquisados.',
     sources,
   };

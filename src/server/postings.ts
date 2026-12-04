@@ -25,6 +25,7 @@ export type CreatePostingInput = {
   location?: string;
   workplaceType: WorkplaceType;
   commitment: Commitment;
+  fixedSalaryCents?: number | null;
   salaryMin?: number;
   salaryMax?: number;
   salaryCurrency?: string;
@@ -65,6 +66,7 @@ export async function createPosting(ctx: SessionContext, input: CreatePostingInp
         location: input.location || null,
         workplaceType: input.workplaceType,
         commitment: input.commitment,
+        fixedSalaryCents: input.fixedSalaryCents,
         salaryMin: input.salaryMin ?? null,
         salaryMax: input.salaryMax ?? null,
         salaryCurrency: input.salaryCurrency || null,
@@ -108,6 +110,7 @@ export async function updatePostingDetails(
       location: input.location ?? null,
       workplaceType: input.workplaceType,
       commitment: input.commitment,
+      fixedSalaryCents: input.fixedSalaryCents === undefined ? current.fixedSalaryCents : input.fixedSalaryCents,
       salaryMin: input.salaryMin ?? null,
       salaryMax: input.salaryMax ?? null,
       salaryCurrency: input.salaryCurrency ?? null,

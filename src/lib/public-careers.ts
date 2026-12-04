@@ -26,7 +26,8 @@ export function publicPostingText(content: unknown) {
   return { description, requirements };
 }
 
-export function formatPublicSalary(min: number | null, max: number | null, currency: string | null) {
+export function formatPublicSalary(min: number | null, max: number | null, currency: string | null, fixedSalaryCents?: number | null) {
+  if (fixedSalaryCents != null) return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(fixedSalaryCents / 100);
   if (min == null && max == null) return null;
   const number = new Intl.NumberFormat(appLocale);
   let format = (amount: number) => number.format(amount);

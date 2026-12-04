@@ -1,5 +1,6 @@
 import { formatPublicSalary, postingContent, publicPostingText } from '@/lib/public-careers';
 
+export const adLayouts = ['Minimalista', 'Faixa institucional', 'Destaque do cargo', 'Cartão de oportunidade'] as const;
 export const adFieldLabels = { schedule: 'Horário e escala', benefits: 'Benefícios', contract: 'Regime de contratação', openings: 'Quantidade de posições', deadline: 'Prazo de candidatura' } as const;
 export type AdFields = Partial<Record<keyof typeof adFieldLabels, string>>;
 export function readAdFields(content: unknown): AdFields {
@@ -18,7 +19,7 @@ export function adFieldsFromForm(form: FormData): AdFields {
 
 const workplace: Record<string, string> = { ONSITE: 'Presencial', HYBRID: 'Híbrida', REMOTE: 'Remota' };
 const commitment: Record<string, string> = { FULL_TIME: 'Tempo integral', PART_TIME: 'Meio período', CONTRACT: 'Contrato', INTERNSHIP: 'Estágio' };
-export function makeAd(input: { title: string; location: string | null; workplaceType: string; commitment: string; salaryMin: number | null; salaryMax: number | null; salaryCurrency: string | null; content: unknown; publicCompany: string | null; publicUrl: string | null; brand: string }) {
+export function makeAd(input: { title: string; location: string | null; workplaceType: string; commitment: string; fixedSalaryCents?: number | null; salaryMin: number | null; salaryMax: number | null; salaryCurrency: string | null; content: unknown; publicCompany: string | null; publicUrl: string | null; brand: string }) {
   const data = readAdFields(input.content);
   const { description, requirements } = publicPostingText(input.content);
   const basics = [
@@ -26,7 +27,7 @@ export function makeAd(input: { title: string; location: string | null; workplac
     input.location ? 'Localidade: ' + input.location : '',
     workplace[input.workplaceType] ? 'Modalidade: ' + workplace[input.workplaceType] : '',
     commitment[input.commitment] ? 'Jornada: ' + commitment[input.commitment] : '',
-    formatPublicSalary(input.salaryMin, input.salaryMax, input.salaryCurrency) ? 'Remuneração: ' + formatPublicSalary(input.salaryMin, input.salaryMax, input.salaryCurrency) : '',
+    formatPublicSalary(input.salaryMin, input.salaryMax, input.salaryCurrency, input.fixedSalaryCents) ? 'Remuneração: ' + formatPublicSalary(input.salaryMin, input.salaryMax, input.salaryCurrency, input.fixedSalaryCents) : '',
     ...Object.entries(adFieldLabels).flatMap(([key,label]) => data[key as keyof AdFields] ? [label + ': ' + data[key as keyof AdFields]] : []),
   ].filter(Boolean);
   return [input.brand + ' — Oportunidade de emprego', input.title, basics.join('\n'),

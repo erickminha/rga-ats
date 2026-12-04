@@ -1,5 +1,6 @@
 'use server';
 
+import { parseSalary } from '@/lib/talent-profile';
 import { adFieldsFromForm } from '@/lib/rga-productivity';
 
 import { revalidatePath } from 'next/cache';
@@ -102,7 +103,12 @@ async function savePostingForm(postingId: string | null, formData: FormData): Pr
     return { error: 'Modalidade inválida.' };
   if (!COMMITMENTS.includes(commitment as never)) return { error: 'Tipo de contratação inválido.' };
 
+  let fixedSalaryCents: number | null | undefined;
+  try {
+    if (formData.has('fixedSalary')) fixedSalaryCents = parseSalary(String(formData.get('fixedSalary')).trim());
+  } catch { return { error: 'Informe o salário em reais, como 3.500,50.' }; }
   const input = {
+    fixedSalaryCents,
     title,
     location: String(formData.get('location') ?? '').trim() || undefined,
     workplaceType: workplaceType as WorkplaceType,

@@ -1,3 +1,4 @@
+import { nativeRgaEnabled, rgaTalentBank } from '@/server/rga-workspace';
 import { queueTalentSummary } from '@/server/talent-summary';
 import { availableStageWhere } from '@/server/stages';
 import { reserveRequest } from '@/server/request-limit';
@@ -15,6 +16,9 @@ import { textFields, type ExtractResult } from '@/server/text';
 import { invalidateContactCounts, invalidatePipelineCounts } from '@/server/lists/cache';
 
 export type ApplicationInput = {
+  sourceAddress?: string;
+  requestOrigin?: string;
+  challenge?: string;
   orgSlug: string;
   postingSlug: string;
   name: string;
@@ -60,6 +64,28 @@ export async function submitApplication(input: ApplicationInput) {
   const org = await db.organization.findUnique({ where: { slug: input.orgSlug } });
   if (!org) throw new Error('Organization not found');
 
+  const bank = rgaTalentBank(org);
+  if (bank) {
+    if (!nativeRgaEnabled() || !input.resume?.data.length || !input.challenge || input.challenge.length > 2048)
+      throw new Error('Use o banco de talentos oficial.');
+    if (!await reserveRequest('rga-native-apply', [org.id], 120, 60000))
+      throw new Error('Limite de candidaturas atingido.');
+    if (input.sourceAddress && !await reserveRequest('rga-apply-source', [org.id, input.sourceAddress], 10, 60000))
+      throw new Error('Limite de candidaturas atingido.');
+    if (input.requestOrigin && new URL(input.requestOrigin).hostname !== process.env.TURNSTILE_HOSTNAME)
+      throw new Error('Origem de candidatura inválida.');
+    if (!await reserveRequest('rga-apply-posting', [org.id, input.postingSlug], 30, 60000))
+      throw new Error('Limite de candidaturas atingido.');
+    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST', body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!, response: input.challenge }),
+      signal: AbortSignal.timeout(5000),
+    });
+    const result = response.ok && await response.json();
+    if (result?.success !== true || result.action !== 'apply' || result.hostname !== process.env.TURNSTILE_HOSTNAME) {
+      console.warn('[application] CHALLENGE_REJECTED');
+      throw new Error('Validação da candidatura indisponível.');
+    }
+  }
   const posting = await db.posting.findFirst({
     where: { orgId: org.id, slug: input.postingSlug, state: 'PUBLISHED' },
   });
@@ -86,6 +112,10 @@ export async function submitApplication(input: ApplicationInput) {
   let signals: { links: string[]; phones: string[] } | null = null;
   if (input.resume) {
     const { file, extracted } = await storeExtractedResume(org.id, input.resume);
+    if (bank && ['FAILED', 'UNSUPPORTED', 'TOO_LARGE', 'MISSING'].includes(extracted.status)) {
+      await discardUnlinkedFile(org.id, file.id);
+      throw new Error('Documento inválido.');
+    }
     resume = { fileId: file.id, extracted };
     if (extracted.text) {
       signals = extractSignals(extracted.text, extracted.links, { targetsInText: extracted.format !== 'pdf' });
@@ -110,8 +140,9 @@ export async function submitApplication(input: ApplicationInput) {
     if (contact) {
       const previous = await tx.opportunity.findFirst({
         where: { orgId: org.id, postingId: posting.id, contactId: contact.id, origin: 'APPLIED',
-          createdAt: { gte: new Date(Date.now() - 15 * 60_000) } },
+          ...(bank ? {} : { createdAt: { gte: new Date(Date.now() - 15 * 60_000) } }) },
       });
+      if (bank && previous && !previous.applicationResumeId) throw new Error('Revise a candidatura existente.');
       if (previous) return { ...previous, contactName: contact.name, repeated: true };
     }
     if (!contact) {

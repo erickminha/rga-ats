@@ -1,3 +1,4 @@
+import { rgaTalentBank } from '@/server/rga-workspace';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { canManageRecruiting, requireSession } from '@/lib/session';
@@ -25,7 +26,7 @@ export default async function NewPostingPage({ searchParams }: { searchParams: S
     <div className="max-w-2xl">
       <PageHeader title="Nova vaga" subtitle="Rascunhos ficam privados até a publicação." />
       <div className="mx-6 mb-8 mt-4 rounded-card bg-surface p-5">
-        <NewPostingForm
+        <NewPostingForm schedules={process.env.RGA_WORK_SCHEDULES?.split("|").map(s => s.trim()).filter(Boolean)} rga={!!org && !!rgaTalentBank(org)}
           isAgency={isAgency}
           initialClientId={initialClientId}
           groups={groups.map((g) => ({ id: g.id, name: g.name }))}

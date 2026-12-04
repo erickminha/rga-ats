@@ -26,22 +26,51 @@ function textMatch(expression: Prisma.Sql, value: string) {
   return Prisma.sql`public.rga_fold(${expression}) LIKE public.rga_fold(${likePattern(value)}) ESCAPE '\\'`;
 }
 
-function predicate(f: TalentFilters) {
+const nameKey = Prisma.sql`trim(regexp_replace(public.rga_fold(c.name), '[^[:alnum:]]+', ' ', 'g'))`;
+export function identityRank(query: string) {
+  const words = query.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!words.length) return Prisma.sql`0`;
+  const normalized = words.join(' ');
+  const digits = phoneDigits(query);
+  const phone = /^[0-9+().\s-]+$/.test(query) && digits.length >= 5
+    ? Prisma.sql`WHEN EXISTS (SELECT 1 FROM unnest(c.phones || ARRAY[coalesce(c."careerProfile"->>'whatsapp','')]) p
+      WHERE regexp_replace(p, '[^0-9]', '', 'g') LIKE ${'%' + digits + '%'}) THEN 3` : Prisma.empty;
+  const matches = words.map(word => Prisma.sql`strpos(${nameKey}, ${word}) > 0`);
+  return Prisma.sql`CASE WHEN ${nameKey} = ${normalized} THEN 4
+    WHEN lower(trim(${query})) = ANY(SELECT lower(e) FROM unnest(c.emails) e) THEN 4
+    ${phone}
+    WHEN starts_with(${nameKey}, ${normalized}) THEN 3
+    WHEN ${Prisma.join(matches, ' AND ')} THEN 2 ELSE 0 END`;
+}
+const readableCv = Prisma.sql`${eligible} AND NOT EXISTS (SELECT 1 FROM "Opportunity" o
+  WHERE o."orgId" = c."orgId" AND o."contactId" = c.id AND o.confidential)`;
+
+export const sourceDates = Prisma.sql`LEFT JOIN LATERAL (
+        SELECT bool_or(r.created) AS imported, min(public.rga_source_timestamp(r.snapshot->'origemPlanilha'->>'dataOrigem')) AS original
+        FROM "ImportRef" r WHERE r."orgId" = c."orgId" AND r.kind = 'contact' AND r."internalId" = c.id
+      ) source ON true`;
+export const registeredAt = Prisma.sql`CASE WHEN source.imported THEN source.original ELSE coalesce(source.original, c."createdAt") END`;
+
+function predicate(f: TalentFilters, forReuse = false) {
   const parts: Prisma.Sql[] = [];
   if (f.q) {
-    const pattern = likePattern(f.q);
+    const pattern = likePattern(f.q.trim().replace(/\s+/g, ' '));
+    const canSearchDocument = forReuse ? readableCv : Prisma.sql`true`;
     const digits = phoneDigits(f.q);
     const matchPhone = /^[0-9+().\s-]+$/.test(f.q) && digits.length >= 5
       ? Prisma.sql`OR EXISTS (SELECT 1 FROM unnest(c.phones || ARRAY[coalesce(c."careerProfile"->>'whatsapp','')]) p
         WHERE regexp_replace(p, '[^0-9]', '', 'g') LIKE ${`%${digits}%`})`
       : Prisma.empty;
     parts.push(Prisma.sql`(
-      public.rga_talent_text(c.name, c.headline, c.location, c.emails, c.phones, c.tags, c."careerProfile")
+      ${identityRank(f.q)} > 0 OR
+      (${readableCv} AND EXISTS (SELECT 1 FROM "TalentCvText" cv WHERE cv."orgId" = c."orgId" AND cv."contactId" = c.id
+        AND ${textMatch(Prisma.sql`cv.text`, f.q)}))
+      OR public.rga_talent_text(c.name, c.headline, c.location, c.emails, c.phones, c.tags, c."careerProfile")
         LIKE public.rga_fold(${pattern}) ESCAPE '\\'
-      OR (c."resumeText" IS NOT NULL AND ${textMatch(Prisma.sql`c."resumeText"`, f.q)})
-      OR EXISTS (SELECT 1 FROM "StoredFile" f WHERE f."contactId" = c.id AND f."orgId" = c."orgId"
+      OR (${canSearchDocument} AND c."resumeText" IS NOT NULL AND ${textMatch(Prisma.sql`c."resumeText"`, f.q)})
+      OR (${canSearchDocument} AND EXISTS (SELECT 1 FROM "StoredFile" f WHERE f."contactId" = c.id AND f."orgId" = c."orgId"
        AND f."resumeVersion" AND f."deletePendingAt" IS NULL AND f."resumeContent" IS NOT NULL
-       AND public.rga_fold(f."resumeContent") LIKE public.rga_fold(${pattern}) ESCAPE '\\')
+       AND public.rga_fold(f."resumeContent") LIKE public.rga_fold(${pattern}) ESCAPE '\\'))
       OR (${eligible} AND NOT EXISTS (SELECT 1 FROM "Opportunity" o WHERE o."orgId" = c."orgId" AND o."contactId" = c.id AND o.confidential) AND EXISTS (SELECT 1 FROM "TalentSummary" t WHERE t."contactId" = c.id AND t."orgId" = c."orgId"
         AND ${textMatch(Prisma.sql`t."searchText"`, f.q)}))
       ${matchPhone}
@@ -69,29 +98,55 @@ function predicate(f: TalentFilters) {
   return parts;
 }
 
-export async function searchTalents(ctx: SessionContext, filters: TalentFilters, { poolId, after }: { poolId?: string; after?: string } = {}) {
-  requireRecruitingAccess(ctx);
-  const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(filters)];
+export async function talentScope(ctx: SessionContext, filters: TalentFilters, poolId?: string, forReuse = false) {
+  const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(filters, forReuse)];
   let pool = null;
   if (poolId) {
     pool = await db.talentPool.findFirst({ where: { id: poolId, orgId: ctx.orgId } });
     if (!pool) throw new TalentProfileError('Grupo indisponível.');
     if (pool.kind === 'STATIC') where.push(Prisma.sql`EXISTS (SELECT 1 FROM "_PoolMembers" m WHERE m."A" = c.id AND m."B" = ${pool.id})`);
     else if (pool.rules && typeof pool.rules === 'object' && !Array.isArray(pool.rules)) {
-      where.push(...predicate(pickTalentFilters(pool.rules)));
+      where.push(...predicate(pickTalentFilters(pool.rules), forReuse));
       if (typeof pool.rules.origin === 'string') where.push(Prisma.sql`EXISTS (
         SELECT 1 FROM "Opportunity" o WHERE o."contactId" = c.id AND o."orgId" = c."orgId" AND o.origin::text = ${pool.rules.origin}
       )`);
     }
   }
-  if (after) {
-    const cursor = await db.contact.findFirst({ where: { id: after, orgId: ctx.orgId, isAnonymized: false }, select: { updatedAt: true } });
-    if (cursor) where.push(Prisma.sql`(c."updatedAt", c.id) < (${cursor.updatedAt}, ${after})`);
-  }
-  const rows = await db.$queryRaw<{ id: string; eligible: boolean; hasResume: boolean }[]>`
-     SELECT c.id, ${eligible} AS eligible, ${hasResume} AS "hasResume"
-     FROM "Contact" c WHERE ${Prisma.join(where, ' AND ')}
-     ORDER BY c."updatedAt" DESC, c.id DESC LIMIT ${limit + 1}
+  return { where, pool };
+}
+
+export async function searchTalents(ctx: SessionContext, filters: TalentFilters, { poolId, after, suggestedIds, forReuse }: { forReuse?: boolean; poolId?: string; after?: string; suggestedIds?: string[] } = {}) {
+  requireRecruitingAccess(ctx);
+  const { where, pool } = await talentScope(ctx, filters, poolId, forReuse);
+  if (suggestedIds) where.push(Prisma.sql`c.id = ANY(${suggestedIds}::text[]) AND ${readableCv}`);
+  const rank = suggestedIds ? Prisma.sql`-array_position(${suggestedIds}::text[], c.id)` : filters.q ? identityRank(filters.q) : Prisma.sql`0`;
+  const rows = await db.$queryRaw<{ id: string; eligible: boolean; hasResume: boolean; maskedEmail: string | null; excerpt: string | null; registeredAt: Date | null }[]>`
+    WITH ranked AS (
+      SELECT c.id, ${rank} AS rank, ${eligible} AS eligible, ${hasResume} AS "hasResume",
+        ${registeredAt} AS "registeredAt"
+      FROM "Contact" c
+      ${sourceDates} WHERE ${Prisma.join(where, ' AND ')}
+    ), page AS (
+      SELECT * FROM ranked r
+      ${after ? Prisma.sql`WHERE (r.rank, coalesce(r."registeredAt", '-infinity'), r.id) <
+        (SELECT rank, coalesce("registeredAt", '-infinity'), id FROM ranked WHERE id = ${after})` : Prisma.empty}
+      ORDER BY rank DESC, "registeredAt" DESC NULLS LAST, id DESC LIMIT ${limit + 1}
+    )
+    SELECT page.*, left(c.emails[1], 1) || '•••@' || split_part(c.emails[1], '@', 2) AS "maskedEmail", CASE WHEN ${readableCv} THEN (
+      SELECT string_agg(left(line, 230), E'\n' ORDER BY pos) FROM (
+        SELECT trim(part) AS line, pos FROM regexp_split_to_table(coalesce(nullif(cv.text,''), c."resumeText", (
+          SELECT f."resumeContent" FROM "StoredFile" f WHERE f."orgId"=c."orgId" AND f."contactId"=c.id AND f."resumeVersion"
+            AND f."deletePendingAt" IS NULL AND f."resumeContent" IS NOT NULL
+          ORDER BY (f.id = c."resumeFileId") DESC NULLS LAST, f."createdAt" DESC, f.id DESC LIMIT 1
+        )), '[[:cntrl:]]+|[.!?][[:space:]]+') WITH ORDINALITY fragments(part,pos)
+        WHERE public.rga_fold(part) ~ '(experiencia|trabalh|atuacao|atuei|formacao|curso|competencia|habilidade|desenvolv|responsavel|graduacao|tecnic|certifica|atividade|objetivo|interesse)'
+          AND part !~ '[@]|[[:digit:]]{6,}'
+        ORDER BY pos LIMIT 4
+      ) snippets
+    ) END AS excerpt
+    FROM page JOIN "Contact" c ON c.id = page.id
+    LEFT JOIN "TalentCvText" cv ON cv."contactId" = c.id AND cv."orgId" = c."orgId"
+    ORDER BY page.rank DESC, page."registeredAt" DESC NULLS LAST, page.id DESC
   `;
   const selected = rows.slice(0, limit);
   const people = new Map((await db.contact.findMany({
@@ -104,7 +159,7 @@ export async function searchTalents(ctx: SessionContext, filters: TalentFilters,
       const person = people.get(row.id);
       if (!person) return [];
       const { talentSummary, _count, ...profile } = person;
-      return [{ ...profile, eligible: row.eligible, hasResume: row.hasResume,
+      return [{ ...profile, maskedEmail: row.maskedEmail, registeredAt: row.registeredAt, excerpt: row.excerpt, eligible: row.eligible && !_count.opportunities, hasResume: row.hasResume,
         summaryPreview: row.eligible && !_count.opportunities ? (talentSummary?.reviewedText ?? talentSummary?.headline)?.slice(0, 200) : undefined }];
     }),
     next: rows.length > limit ? selected.at(-1)?.id : undefined,

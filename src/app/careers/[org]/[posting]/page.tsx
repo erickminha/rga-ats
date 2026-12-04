@@ -1,3 +1,4 @@
+import { rgaTalentBank, nativeRgaEnabled } from '@/server/rga-workspace';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { adFieldLabels, readAdFields, type AdFields } from '@/lib/rga-productivity';
@@ -43,8 +44,9 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
   if (!org || !posting) notFound();
 
   const { description, requirements } = publicPostingText(posting.content);
+  const bank = rgaTalentBank(org);
   const advertisement = readAdFields(posting.content);
-  const salary = formatPublicSalary(posting.salaryMin, posting.salaryMax, posting.salaryCurrency);
+  const salary = formatPublicSalary(posting.salaryMin, posting.salaryMax, posting.salaryCurrency, posting.fixedSalaryCents);
   const client = publicClientName(posting);
   const logo = publicPostingLogo(posting, org.kind === 'AGENCY');
   const path = careersPath(orgSlug);
@@ -89,8 +91,8 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
           </div> : null)}
         </dl>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          {!applied && !isSampleSlug(orgSlug) ? <a href="#candidatura" className={buttonClass({ variant: 'primary' })}>Quero me candidatar</a> : null}
-          {!applied ? <CareersShare /> : null}
+          {!applied && !isSampleSlug(orgSlug) ? <a href={bank ?? "#candidatura"} className={buttonClass({ variant: 'primary' })}>Quero me candidatar</a> : null}
+          {!applied ? <CareersShare url={bank ?? undefined} /> : null}
         </div>
       </header>
 
@@ -113,6 +115,9 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
             <h2 id="apply-title" className="text-xl font-medium">Portal de demonstração</h2>
             <p className="mt-2 text-sm text-ink-2">{candidate.sampleError}</p>
           </>
+        ) : bank && !nativeRgaEnabled() ? (
+          <><h2 id="apply-title" className="text-xl font-medium">Banco de talentos da RGA</h2>
+            <a href={bank} className="underline">Abrir formulário oficial</a></>
         ) : applied ? (
           <div className="flex flex-col items-center py-5 text-center">
             <CheckCircle2 size={30} aria-hidden="true" className="text-positive" />
@@ -123,7 +128,7 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
         ) : (
           <>
             <h2 id="apply-title" className="mb-5 text-xl font-medium">Candidate-se a esta vaga</h2>
-            <ApplyForm orgSlug={orgSlug} postingSlug={slug} networkOptIn={talentNetworkAllowed() && org.talentNetworkEnabled} collectEeo={EEOEnabled() && org.collectEeo}
+            <ApplyForm siteKey={bank ? process.env.TURNSTILE_SITE_KEY : undefined} orgSlug={orgSlug} postingSlug={slug} networkOptIn={talentNetworkAllowed() && org.talentNetworkEnabled} collectEeo={EEOEnabled() && org.collectEeo}
               utm={{ source: utm_source, medium: utm_medium, campaign: utm_campaign }} />
           </>
         )}

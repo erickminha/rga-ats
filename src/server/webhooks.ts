@@ -70,6 +70,7 @@ export async function processWebhooks(): Promise<number> {
     const events = await db.event.findMany({
       where: {
         orgId: endpoint.orgId,
+        NOT: { verb: 'talent.reused' },
         occurredAt: { gt: endpoint.lastEventAt ?? endpoint.createdAt },
         ...(endpoint.eventTypes.length ? { verb: { in: endpoint.eventTypes } } : {}),
       },
