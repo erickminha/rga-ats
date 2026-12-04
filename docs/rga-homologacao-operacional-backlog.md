@@ -9,7 +9,7 @@ Base consultada: `homolog`, commit `d91d780c5b7e54466ba68a9dda6f75822ee46090`. R
 | H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | Executado parcialmente; WhatsApp aprovado, ajustes e segurança pendentes |
 | H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Não testado |
 | H03 | Candidato: cadastro fictício no banco, extração e sincronização pelas planilhas, consentimento, currículo e duplicidade | Não testado |
-| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | Iniciado: seleção individual; demais ações não testadas |
+| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | REPROVADO — bloqueante P0: busca individual não encontrou registro esperado; UX de mineração inviável; demais ações não testadas |
 | H05 | Candidato: link DISC e resposta com instrumento autorizado para teste; recrutadora: revisão humana | Não testado |
 | H06 | Recrutadora: parecer editável, referências e verificações complementares quando legalmente cabíveis, revisão, emissão e versionamento | Não testado |
 | H07 | Cliente: compartilhamento autorizado de parecer/finalistas, retorno do gestor, aprovação/reprovação; contratação e encerramento separados | Não testado |
@@ -55,3 +55,32 @@ Revisão publicada, perfil, operação, esperado versus observado, tempo, clique
 ## H01 — execução inicial
 
 Entrar como recrutadora, criar vaga fictícia de Assistente Administrativo em cliente de teste, salvar rascunho, abrir Gerar anúncio da vaga, validar prévia. Só publicar caso o ambiente de teste não exponha a oportunidade a pessoas reais. Depois revisar texto e exportar PNG, conferir marca e campos; não divulgar externamente. Aguardar relato do responsável.
+
+
+## H04 — reprovação operacional da mineração (03/12/2026)
+
+Relato: tela de seleção abre com o título da vaga preenchido na pesquisa e muitos filtros expostos, etapa inicial e confirmação antes de escolher alguém. Busca por nome parcial retornou homônimos, mas não o cadastro de homologação; busca pelo termo distintivo "homologação" não retornou o esperado. Objetivo principal não alcançado. Receio de comunicação involuntária com pessoas reais. Nenhum candidato real deve ser usado para testar. H04 permanece reprovado, etapas posteriores bloqueadas para aceite integral.
+
+### Diagnóstico estático (branch homolog)
+- `src/app/(app)/contacts/busca/page.tsx`: `raw.q ?? posting?.title` injeta título da vaga na consulta inicial; filtros adicionais e formulário de inclusão competem com a busca.
+- `src/server/talent-search.ts`: busca genérica com LIKE em texto agregado e currículos; ordenação exclusivamente por updatedAt/id, paginação de 30; não consulta diretamente TalentCvText, fonte usada pela mineração local de `src/server/rga-assistant.ts`. Causa da ausência do cadastro específico não comprovada; investigar no ambiente, sem dados pessoais no Git.
+- `src/server/talent-reuse.ts` e `src/app/(app)/talent-search-actions.ts`: inclusão cria Opportunity, StageTransition e Event opportunity.created; não chama sendEmail nem cria e-mail programado nessa rotina. A seleção na interface é local. A rotina de cron de e-mails entrega mensagens já agendadas e lembretes/relatórios; automações e webhooks externos do ambiente ainda não conferidos. Não garantir ausência de efeito externo sem auditoria de configuração.
+
+### Plano P0 — reformular mineração antes de homologar seleção
+
+| ID | Entrega | Critério de aceite |
+|---|---|---|
+| BL-012 | Busca de identidade confiável | Investigar cadastro de teste, persistência do portal e associação organização/vaga, filtros e paginação, sincronização, status e indexação. Busca por nome, nome parcial, nome completo, e-mail e telefone normalizado, com acentos/maiúsculas/espaços; priorizar nome exato, prefixo/palavras do nome, depois outros campos. Homônimos distinguíveis por informações profissionais e contato mascarado. Sem IA para busca de identidade. Mostrar motivo de ausência/restrição, não ocultar falha; não duplicar nem contornar consentimento. |
+| BL-013 | UX de mineração — tela inicial limpa | Título "Mineração de candidatos", vaga em contexto separado, pesquisa destacada vazia, placeholder útil, ação Buscar, ação Encontrar candidatos para esta vaga (IA/assistente). Sem filtros ativos implícitos. Filtros opcionais por botão Mais filtros/adicionar filtro, chips removíveis, limpar todos. Exibir total real ou indicar paginação; preservar busca, seleção e posição ao navegar. Remover escolha de etapa e confirmação da tela inicial. |
+| BL-014 | Mineração assistida integrada | Reusar mecanismo existente de mineração local e TalentCvText, sem reativar resumo automático Groq. Buscar texto integral, perfil e versões de CV, com critérios profissionais da vaga; distinguir evidência de experiência, interesse e simples menção. Mostrar motivo e trechos da aderência, lacunas e dados não informados; IA opcional sob demanda, cache/cotas, sem enviar currículo integral ou PII ao provedor sem autorização. Nunca inventar evidência, usar critérios sensíveis, rejeitar ou incluir automaticamente. |
+| BL-015 | Navegação e seleção rápida | Lista compacta ordenada por relevância, painel lateral com currículo/documento e texto, nome/cargo/localidade, evidências, anterior/próximo sem perder contexto. Ação Adicionar à pré-seleção por candidato, ação coletiva após seleção, contador e revisão final. Etapa inicial adequada à vaga por padrão, alterável só na confirmação. Informar já vinculado, falta de autorização ou currículo, manter trilha e prevenir duplicidade. |
+| BL-016 | Comunicação silenciosa e segurança | Nenhuma mensagem, agendamento, convite, DISC ou notificação externa disparada por busca, abrir perfil, pré-seleção ou inclusão no funil. Auditar listeners/webhooks e configurações; teste de integração com caixa de saída vazia, inclusive seleção/desfazer, inclusão em lote e falha. Comunicação explícita separada com prévia e confirmação do destinatário. Usar dados fictícios e ambiente isolado. |
+
+### Referência de produto
+Catho Empresas: https://www.catho.com.br/empresas/ ; Recrutamento Perfeito: https://paraempresas.catho.com.br/recrutamento-perfeito-da-catho/ ; gestão de candidatos: https://www.catho.com.br/ajuda/empresas/gestao-de-candidatos/ . Materiais públicos descrevem busca ativa, refinamento de filtros, compatibilidade e gerenciamento de currículos. Não houve acesso à interface autenticada da Catho; usar princípios, não alegar réplica visual nem copiar marca.
+
+### Ordem sugerida para Codex
+1. Diagnóstico reproduzível da busca e do cadastro ausente, testes de identidade e ranking, conciliação com TalentCvText; validar no banco isolado e depois na homologação.
+2. Redesenho da tela e navegação, com filtros progressivos; manter capacidades avançadas disponíveis sem poluir.
+3. Integrar mineração assistida existente, evidência e seleção silenciosa; teste de e-mail/webhook e permissões.
+4. Re-homologar com recrutadora, nome conhecido, busca por competência, homônimos, navegação e inclusão. Meta proposta: localizar pessoa conhecida em até 10 segundos e pré-selecionar em até 3 ações após busca; medir tempo, cliques e retrabalho, sem sacrificar identidade/consentimento. Não avançar aceite até sucesso real, não implantar sem autorização.
