@@ -286,6 +286,12 @@ describe.skipIf(!hasDb)('Perfis e funil RGA', () => {
     const history = await db.stageTransition.findMany({ where: { opportunityId: applied.id }, orderBy: { occurredAt: 'asc' } });
     expect(history.map(({ toStageId }) => toStageId)).toEqual([ordered[1].id, ordered[4].id, ordered[7].id, ordered[8].id]);
     expect(await db.schedulingLink.count({ where: { opportunityId: applied.id } })).toBe(0);
+    await expect(moveStage(recruiter, applied.id, ordered[5].id, { correctHire: true, note: 'Teste de correção' })).rejects.toThrow(/administração/);
+    await expect(moveStage(ctx, applied.id, ordered[5].id, { correctHire: true, note: '' })).rejects.toThrow(/justificativa/);
+    const corrected = await moveStage(ctx, applied.id, ordered[5].id, { correctHire: true, note: 'Correção de homologação' });
+    expect(corrected).toMatchObject({ id: applied.id, status: 'ACTIVE', stageId: ordered[5].id, hiredAt: null });
+    expect(await db.stageTransition.count({ where: { opportunityId: applied.id } })).toBe(history.length + 1);
+    expect(await db.schedulingLink.count({ where: { opportunityId: applied.id } })).toBe(0);
     expect(allowsAutomaticScheduling(org.id, ordered[2])).toBe(true);
     expect(allowsAutomaticScheduling(org.id, ordered[3])).toBe(true);
     expect(allowsAutomaticScheduling(foreign.org.id, ordered[4])).toBe(true);
