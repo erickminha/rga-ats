@@ -4,7 +4,7 @@ import { recordTalentPreference } from '@/server/talent-profile';
 import { createOrg } from './fixtures';
 import { hasDb } from './setup';
 import { describe,it,expect,vi } from 'vitest';
-import { parseProfileSearch } from '@/lib/assistant-search';
+import { externalMiningTerms, parseProfileSearch } from '@/lib/assistant-search';
 import { interpretMiningCriteria, operationalIntent } from '@/server/rga-assistant';
 describe('Pesquisa por cargo e estado',()=>{
   it('reconhece Amazonas e AM sem tratar UF como cargo',()=>{
@@ -70,6 +70,9 @@ describe.skipIf(!hasDb)('Busca profissional no PostgreSQL', () => {
 
 
 describe('Refinamento explícito da mineração', () => {
+  it('mantém termos não reconhecidos fora da chamada externa', () => {
+    expect(externalMiningTerms(['excel', 'pessoaexemplo', 'empresaexemplo', 'power bi', 'faturamento'])).toEqual(['excel', 'power bi', 'faturamento']);
+  });
   it('bloqueia atributos sensíveis e usa termos locais quando a IA está desabilitada', async () => {
     const ctx = { orgId: 'test-org', userId: 'test-user', accessRole: 'ADMIN' as const };
     vi.stubEnv('RGA_ASSISTANT_ALLOW_EXTERNAL_AI', 'false');
