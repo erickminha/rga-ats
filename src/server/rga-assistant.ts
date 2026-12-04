@@ -60,8 +60,9 @@ export async function askOperationalQuestion(ctx: SessionContext, question: stri
 // A request explicitly made by the recruiter: interpret professional search criteria only.
 export async function interpretMiningCriteria(ctx: SessionContext, request: string, context: string) {
   requireRecruitingAccess(ctx);
-  const disallowed = /\b(?:cpf|rg|religiao|religião|etnia|raça|raca|gestante|gravida|grávida|estado civil|filhos|orientacao sexual|orientação sexual|idade|sexo|genero|gênero|deficiencia|deficiência)\b|@|https?:\/\/|\d{7,}/i;
+  const disallowed = /\b(?:cpf|rg|religiao|religião|etnia|raça|raca|gestante|gravida|grávida|estado civil|filhos|orientacao sexual|orientação sexual|idade|sexo|genero|gênero|deficiencia|deficiência|mulher|mulheres|homem|homens|jovem|jovens|idoso|idosos|casado|casada|solteiro|solteira)\b|@|https?:\/\/|\d{7,}/i;
   if (disallowed.test(request)) return { error: 'Use somente critérios profissionais, sem dados pessoais ou atributos sensíveis.' };
+  if (/\b(?:sem|exceto|excluir|exclua|não|nao|evitar|evite)\b/i.test(request)) return { error: 'O refinamento usa correspondências positivas. Informe as competências desejadas, sem instruções de exclusão.' };
   const terms = parseProfileSearch(request).roles;
   if (!terms.length) return { error: 'Informe competências ou experiência profissional que deseja priorizar.' };
   const fallback = { criteria: terms.join(' '), mode: 'local' as const };
