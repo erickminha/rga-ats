@@ -1,3 +1,4 @@
+import { cleanCriteria } from '@/lib/match-criteria';
 import { askProfessionalProfiles } from '@/server/rga-assistant';
 import { availableStageWhere } from '@/server/stages';
 import { PickTalent, SelectedResume } from '@/components/talent-search-controls';
@@ -36,16 +37,21 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
   const raw = await firstParams(searchParams);
   const posting = raw.posting ? await db.posting.findFirst({
     where: { id: raw.posting, orgId: ctx.orgId, state: { not: 'CLOSED' } },
-    select: { id: true, title: true, location: true, content: true },
+    select: { id: true, title: true, location: true, workplaceType: true, matchCriteria: true, content: true },
   }) : null;
   if (raw.posting && !posting) notFound();
 
   const filters = pickTalentFilters(raw);
   const assisted = raw.assistida === '1';
-  const suggest = posting && (assisted || (!Object.keys(filters).length && !raw.pool && !raw.after && raw.todos !== '1'));
-  const criteria = posting && (assisted ? [filters.q || posting.title, ...publicPostingText(posting.content).requirements].join(' ') : posting.title);
-  const matches = suggest && criteria ? await askProfessionalProfiles(ctx, criteria, { mining: true, recent: raw.ordem === 'recente' }) : null;
-  const sources = new Map(matches?.sources.flatMap(s => s.contactId ? [[s.contactId, s] as const] : []));
+  const suggest = posting && (assisted || (!filters.q && !raw.after && raw.todos !== '1'));
+  const criteria = posting && [filters.q, posting.title, ...cleanCriteria(posting.matchCriteria).map(c => c.label),
+    ...publicPostingText(posting.content).requirements].filter(Boolean).join(' ');
+  const offset = /^\d{1,9}$/.test(raw.inicio ?? '') ? Number(raw.inicio) : 0;
+  const matches = suggest && criteria ? await askProfessionalProfiles(ctx, criteria, {
+    mining: true, recent: true, filters: { ...filters, q: undefined }, pool: raw.pool, offset,
+    location: posting.workplaceType === 'REMOTE' ? undefined : posting.location ?? undefined,
+  }) : null;
+  const sources = new Map(matches?.sources.slice(0,12).flatMap(s => s.contactId ? [[s.contactId, s] as const] : []));
   const [groups, stages, indicators, result] = await Promise.all([
     db.talentPool.findMany({ where: { orgId: ctx.orgId }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     posting ? db.stage.findMany({ where: { ...availableStageWhere(ctx.orgId, posting.id), type: { not: 'HIRED' } }, orderBy: { order: 'asc' }, select: { id: true, name: true, type: true } }) : [],
@@ -177,6 +183,7 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
       <p className="text-sm">{matches.answer}</p>
       <Link className="text-sm underline" href={`/contacts/busca?posting=${postingId}&todos=1`}>Ver todo o banco</Link></section>}{results}</TalentReuseForm> : results}
     {raw.after && <Link className="underline" href={'/contacts/busca?' + new URLSearchParams([...next].filter(([key]) => key !== 'after'))}>Voltar ao início dos resultados</Link>}
+    {matches && matches.sources.length > 12 && <Link scroll={false} className="underline" href={'/contacts/busca?' + new URLSearchParams([...next, ['inicio', String(offset + 12)]])}>Carregar mais candidatos</Link>}
     {result.next && <Link className="justify-self-start underline" href={`/contacts/busca?${next.toString()}`}>Próxima página</Link>}
     {!postingId && <TalentGroupEditor filters={filters} />}
     {!postingId && result.pool && <TalentGroupEditor id={result.pool.id} name={result.pool.name} dynamic={result.pool.kind === 'DYNAMIC'} filters={filters} />}

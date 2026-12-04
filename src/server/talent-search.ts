@@ -98,10 +98,8 @@ function predicate(f: TalentFilters, forReuse = false) {
   return parts;
 }
 
-export async function searchTalents(ctx: SessionContext, filters: TalentFilters, { poolId, after, suggestedIds, forReuse }: { forReuse?: boolean; poolId?: string; after?: string; suggestedIds?: string[] } = {}) {
-  requireRecruitingAccess(ctx);
+export async function talentScope(ctx: SessionContext, filters: TalentFilters, poolId?: string, forReuse = false) {
   const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(filters, forReuse)];
-  if (suggestedIds) where.push(Prisma.sql`c.id = ANY(${suggestedIds}::text[]) AND ${readableCv}`);
   let pool = null;
   if (poolId) {
     pool = await db.talentPool.findFirst({ where: { id: poolId, orgId: ctx.orgId } });
@@ -114,6 +112,13 @@ export async function searchTalents(ctx: SessionContext, filters: TalentFilters,
       )`);
     }
   }
+  return { where, pool };
+}
+
+export async function searchTalents(ctx: SessionContext, filters: TalentFilters, { poolId, after, suggestedIds, forReuse }: { forReuse?: boolean; poolId?: string; after?: string; suggestedIds?: string[] } = {}) {
+  requireRecruitingAccess(ctx);
+  const { where, pool } = await talentScope(ctx, filters, poolId, forReuse);
+  if (suggestedIds) where.push(Prisma.sql`c.id = ANY(${suggestedIds}::text[]) AND ${readableCv}`);
   const rank = suggestedIds ? Prisma.sql`-array_position(${suggestedIds}::text[], c.id)` : filters.q ? identityRank(filters.q) : Prisma.sql`0`;
   const rows = await db.$queryRaw<{ id: string; eligible: boolean; hasResume: boolean; maskedEmail: string | null; excerpt: string | null; registeredAt: Date | null }[]>`
     WITH ranked AS (

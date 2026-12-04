@@ -151,3 +151,9 @@ PostgreSQL 17 descartável na interface de loopback, separado do Neon. A suíte 
 3. Registrar o observado, o tempo e os cliques. A recrutadora e o responsável pela homologação decidem o aceite.
 
 O fluxo nativo RGA fica bloqueado por padrão. Uma eventual reativação exige decisão administrativa, `RGA_NATIVE_APPLICATIONS=true`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` e `TURNSTILE_HOSTNAME`. O Turnstile valida tokens de uso único. O cabeçalho opcional `RGA_TRUSTED_CLIENT_IP_HEADER` deve vir de um proxy que sobrescreva valores enviados pelo cliente. As cotas de organização, vaga e e-mail continuam ativas. A configuração do scanner, armazenamento privado, IAM do Drive e credenciais publicadas exige conferência no ambiente autorizado. A migração deste PR também precisa integrar o procedimento normal de publicação.
+
+### Ajustes finais do PR #64
+
+As sugestões consultam cargo, critérios profissionais e requisitos da vaga no índice local dos currículos. O banco aplica os filtros antes de ordenar por aderência, preferência local em vagas presenciais e híbridas, data de origem e identificador. Vagas remotas dispensam preferência geográfica. A navegação oferece lotes de 12 com a ação “Carregar mais candidatos”.
+
+Validação técnica com dados fictícios em PostgreSQL local: TypeScript e build concluídos, 1.112 testes aprovados em 106 arquivos. Em Chromium, a busca inicialmente vazia, filtros recolhidos, carregamento do próximo lote, busca por identidade, expansão de resumo e pré-seleção foram exercitados em 1440, 390 e 320 px. A simulação com o PR #63 encontrou conflitos em seis arquivos, que exigirão conciliação na integração futura daquele PR. A homologação operacional aguarda revisão publicada e aceite humano.

@@ -122,3 +122,25 @@ describe.skipIf(!hasDb)('busca e reaproveitamento no banco de talentos', () => {
     expect(new Set([...a.rows, ...b.rows].map((row) => row.id)).size).toBe(36);
   });
 });
+
+describe.skipIf(!hasDb)('sugestões locais para a vaga', () => {
+  it('ordena por evidência, localidade presencial e data original e filtra antes da paginação', async () => {
+    const { askProfessionalProfiles } = await import('@/server/rga-assistant');
+    const { org, admin } = await createOrg();
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'TEAM_MEMBER' };
+    for (let i = 0; i < 16; i++) {
+      const contact = await db.contact.create({ data: { orgId: org.id, name: 'Pessoa sintética ' + i,
+        location: i === 0 ? 'Manaus' : 'Recife', createdAt: new Date(Date.UTC(2000+i,0,1)),
+        consents: { create: { orgId: org.id, purpose: 'PROFILE_STORAGE' } } } });
+      await db.talentCvText.create({ data: { orgId: org.id, contactId: contact.id, inputHash: 'fixture',
+        text: i === 15 ? 'Objetivo: contabilidade' : 'Experiência em contabilidade' } });
+    }
+    const options = { mining: true, recent: true };
+    const run = (extra: Parameters<typeof askProfessionalProfiles>[2]) =>
+      askProfessionalProfiles(ctx, 'HOMOLOGAÇÃO TESTE contabilidade', { ...options, ...extra });
+    expect((await run({location:'Manaus, AM'})).sources[0].contactName).toBe('Pessoa sintética 0');
+    expect((await run({})).sources[0].contactName).toBe('Pessoa sintética 14');
+    expect((await run({filters:{city:'Manaus'}})).sources).toHaveLength(1);
+    expect((await run({offset:12})).sources).toHaveLength(4);
+  });
+});
