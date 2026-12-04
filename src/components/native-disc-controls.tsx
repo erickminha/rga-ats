@@ -14,14 +14,15 @@ export function DiscInvite({ opportunityId, test }: { opportunityId: string; tes
   const [confirmed, setConfirmed] = useState(false);
   return <div className="grid gap-3">
     <label className="text-sm">Prazo em dias <input className="w-20 rounded-field border border-line p-1" type="number" min={1} max={30} value={days} onChange={e => setDays(+e.target.value)} /></label>
-    <button className={buttonClass({ variant: 'secondary' })} disabled={busy} onClick={() => start(async () => {
+    <button className={buttonClass({ variant: 'primary' })} disabled={busy} onClick={() => start(async () => {
+      if (result?.url && !window.confirm('Gerar novo link invalida o convite anterior. Continuar?')) return;
       const invite = await issueDiscAction(opportunityId, days, test);
       setResult(invite);
       setDraft(invite.message ?? '');
       setConfirmed(false);
       setNotice('');
     })}>
-      {test ? 'Solicitar DISC fictício' : 'Solicitar ou renovar DISC'}
+      {busy ? 'Gerando convite…' : result?.url ? 'Renovar link DISC' : test ? 'Gerar link DISC fictício' : 'Gerar link DISC'}
     </button>
     {result?.error && <p role="alert">{result.error}</p>}
     {result?.url && <div className="grid gap-2">
@@ -45,7 +46,7 @@ export function DiscInvite({ opportunityId, test }: { opportunityId: string; tes
             try { await navigator.clipboard.writeText(draft); setNotice('Mensagem copiada.'); }
             catch { setNotice('Selecione e copie a mensagem manualmente.'); }
           }}>Copiar mensagem</button>
-          {confirmed && draft.includes(result.url) && result.phone && <a className="underline" href={'https://wa.me/' + result.phone + '?text=' + encodeURIComponent(draft)} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+          {confirmed && draft.includes(result.url) && result.phone && <a className={buttonClass({ variant: 'primary' })} href={'https://wa.me/' + result.phone + '?text=' + encodeURIComponent(draft)} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>}
           <button className="underline" disabled={!confirmed || !draft.includes(result.url) || busy} onClick={() => {
             if (!window.confirm('Confirma que você enviou o convite DISC por WhatsApp?')) return;
             start(async () => {
