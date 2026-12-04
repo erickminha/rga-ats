@@ -9,7 +9,7 @@ Base consultada: `homolog`, commit `d91d780c5b7e54466ba68a9dda6f75822ee46090`. R
 | H01 | Recrutadora: abertura de vaga, vínculo com empresa e anúncio institucional; PNG, texto, link de candidatura | Executado parcialmente; WhatsApp aprovado, ajustes e segurança pendentes |
 | H02 | Cliente: link de acompanhamento da vaga, atualização de etapas e permissões | Não testado |
 | H03 | Candidato: cadastro fictício no banco, extração e sincronização pelas planilhas, consentimento, currículo e duplicidade | Não testado |
-| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | REPROVADO — bloqueante P0: busca individual não encontrou registro esperado; UX de mineração inviável; demais ações não testadas |
+| H04 | Recrutadora: busca e inclusão na vaga, triagem, agendamento, entrevista, ficha e histórico | Em re-homologação: primeira impressão aprovada (8/8); busca individual e demais ações pendentes |
 | H05 | Candidato: link DISC e resposta com instrumento autorizado para teste; recrutadora: revisão humana | Não testado |
 | H06 | Recrutadora: parecer editável, referências e verificações complementares quando legalmente cabíveis, revisão, emissão e versionamento | Não testado |
 | H07 | Cliente: compartilhamento autorizado de parecer/finalistas, retorno do gestor, aprovação/reprovação; contratação e encerramento separados | Não testado |
@@ -97,3 +97,88 @@ O responsável aprovou o conceito de "Sugestões para esta vaga", solicitando tr
 
 ### Pacote de implementação Codex
 [Prompt consolidado H01–H04](prompt-codex-homologacao-h01-h04.md): BL-001 a BL-019, execução priorizada P0, P1, P2, testes, evidências, PR para homolog e autorização de deploy preservada. BL-002/003 permanecem pontos de verificação/regressão até as respectivas homologações, sem antecipar novos módulos. Estado: instruções registradas; correções ainda não executadas ou homologadas.
+
+## Implementação e evidências para re-homologação
+
+Base de implementação `d91d780` em `homolog`. Os documentos deste ciclo foram recuperados da revisão `fab1f92`. O commit de código `49eb9a6` inclui a migração aditiva, as interfaces e os testes de regressão. **H01 continua com ressalvas e H04 continua reprovado até nova validação humana da revisão publicada.** H02, H03, H05, H06 e H07 continuam pendentes de aceite.
+
+| Item | Resultado desta revisão | Evidência e condição para aceite |
+|---|---|---|
+| BL-001 | Implementado, identidade visual pendente de conferência | A arte usa o logotipo da organização e, na ausência dele, o ícone RGA existente em `public/brand/rga`. A consulta em homolog identificou a organização sem logotipo configurado. A administração pode cadastrar a marca gráfica aprovada uma vez nas configurações da organização. |
+| BL-002 | Regressão técnica do fluxo existente | `rga-privacy`, `rga-recruiting-operation` e `rga-professional-opinion` exercitam escopo, compartilhamento, revogação e documento por participação. Cabe ao cliente conferir contagens, etapas e conteúdo autorizado em H02. |
+| BL-003 | Regressão técnica do parecer existente | `rga-professional-opinion` e `rga-operational-references` cobrem revisão, versões, acesso e referências. A avaliação do editor pela recrutadora permanece em H06. |
+| BL-004 | Implementado e testado localmente | O navegador gravou R$ 3.500,50 como 350050 em `Posting.fixedSalaryCents`. A edição histórica usa os campos de faixa já existentes. A migração não faz conversão retroativa. |
+| BL-005 | Implementado e testado localmente | Cadastro com escala personalizada de 08h às 17h e prazo vazio. O banco preservou a escala e não criou data. A lista aceita configuração em `RGA_WORK_SCHEDULES`, com as opções separadas por barra vertical. |
+| BL-006 | Implementado e testado localmente | Quatro modelos, prévia, fundo PNG com limites de tamanho e dimensões, escolha do padrão por organização, JPEG e PNG. Chromium conferiu o padrão após recarga, com leitura privada do fundo. A impressão e a cópia continuam disponíveis. |
+| BL-007 | Implementado e testado localmente | Página pública, anúncio, compartilhamento e feeds utilizam o destino institucional. A URL padrão é https://tinyurl.com/rga-banco-talentos . Configuração central em `rga-workspace.ts`, com substituição HTTPS administrativa por `RGA_TALENT_BANK_URL`. |
+| BL-008 | Implementado e testado localmente | O texto continua disponível por WhatsApp. Os testes de navegador exercitaram JPEG com texto por Web Share simulado e o fallback de download/cópia. A entrega no aplicativo e os dispositivos das recrutadoras dependem de conferência humana. |
+| BL-009 | Implementado e investigado | O servidor bloqueia o fluxo RGA por padrão. Na modalidade nativa, exige arquivo e valida o conteúdo. A transação associa arquivo, contato e participação, com compensação de upload. A investigação agregada está abaixo. |
+| BL-010 | Implementado, configuração publicada pendente | `applications.ts`, `apply-form.tsx` e `rga-access-pipeline.test.ts`. Verificação Turnstile no servidor, finalidade e hostname fixos, prazo de resposta, limites persistidos, tamanho e validação do documento. Testes usam verificador simulado. |
+| BL-011 | Avaliado, mantido link externo | Uma leitura sem autenticação do destino oficial retornou HTTP 401 com indicação de login Google. O percurso incorporado com upload e consentimento não pôde ser validado. O link externo mantém a origem oficial e a sincronização existentes. |
+| BL-012 | Implementado e testado localmente | Identidade normalizada e priorizada, pesquisa sem IA, telefone, e-mail, paginação estável e autorização da transcrição. `rga-talent-search.test.ts` inclui marcador fictício, nome acentuado, variações e menção em currículo de terceiro. |
+| BL-013 | Implementado e testado localmente | Verificadas consulta inicial vazia, filtros recolhidos, ação de busca e revisão posterior. Capturas em três larguras estão abaixo. |
+| BL-014 | Implementado e testado localmente | A tela reutiliza `askProfessionalProfiles`, lê `TalentCvText`, textos privados e campos profissionais. A ação assistida incorpora critérios da vaga e retorna fontes e lacunas localmente. Sem chamadas automáticas ao Groq e sem alteração de cotas ou sincronização. |
+| BL-015 | Implementado e testado localmente | Os cartões permitem adicionar/desfazer, navegar pelos detalhes e revisar o lote. A seleção persiste entre páginas. `availableStageWhere` e `reuseTalents` conferem a etapa e o vínculo no servidor. |
+| BL-016 | Implementado e testado localmente | Inclusão registra `talent.reused` na auditoria interna. O despachante exclui esse evento, inclusive para webhooks que recebem todos os tipos. Testes conferem ausência de e-mail, link de agenda, DISC e entrega do evento. |
+| BL-017 | Implementado e testado localmente | Caixa expansível de altura limitada. Usa resumo existente ou trechos profissionais do texto autorizado, com aviso de indisponibilidade. Chromium verificou a expansão no próprio cartão. |
+| BL-018 | Implementado, autorização do Drive real pendente de aceite | O botão utiliza a ação autenticada que resolve o original no Drive. Há prévia privada do arquivo interno e acesso à ficha para recuperação. `rga-drive.test.ts` usa fontes simuladas. |
+| BL-019 | Implementado e testado localmente | A consulta interpreta datas da origem de importação e trata a data ausente como desconhecida. Cadastro nativo e candidatura identificada na vaga têm rótulos distintos. O desempate por recência nas sugestões é opcional e posterior à aderência. |
+
+### Reconciliação da candidatura
+
+Consulta somente de leitura na branch Neon `homolog`, com janela de 03/12/2026 no horário de Brasília, organização RGA, origem APPLIED e marcador informado. Houve uma candidatura naquele dia. O contato contém o marcador no nome e está associado à vaga, com autorização vigente para armazenamento. O cadastro estava identificável, sem bloqueio de retenção, e a participação não tinha currículo associado. O predicado textual da busca antiga correspondeu ao registro na consulta atual. A persistência e a ausência do anexo estão confirmadas. Os parâmetros da tela e a revisão publicada no instante do relato não foram registrados, o que impede atribuir uma causa única à falha original.
+
+A submissão nativa grava Contact, Opportunity e ConsentRecord. Quando existe arquivo aceito, StoredFile aponta para o armazenamento privado e Opportunity.applicationResumeId identifica a versão usada na participação. A entrada oficial por formulário/planilha percorre o importador e a sincronização existentes. A investigação preservou o registro. Foram observados zero endpoints de webhook ativos para a organização naquele momento. Configurações externas ao ATS permanecem sujeitas à conferência administrativa.
+
+### Execução e evidências
+
+| Verificação final | Resultado observado |
+|---|---|
+| `npm ci` e geração do Prisma Client | Concluídos com o lockfile do projeto |
+| `npm run typecheck` | Concluído |
+| `npm test` | 1.111 testes aprovados em 106 arquivos, com migrações e integração em PostgreSQL descartável |
+| `npm run build` | Compilação de produção, TypeScript e geração de rotas concluídos |
+| Inclusão pelo Chromium | Duas pessoas fictícias escolhidas em páginas diferentes, duas participações e dois eventos internos. Zero EmailMessage, SchedulingLink, NativeDisc e WebhookDelivery na base do navegador |
+
+PostgreSQL 17 descartável na interface de loopback, separado do Neon. A suíte aplica as migrações do zero. O navegador usou outra base local, conta fictícia e dados sintéticos. Medida local da busca pelo marcador até a abertura da revisão de uma pessoa, com Chromium e sessão já autenticada: 657 ms em 1440 px, 711 ms em 390 px e 867 ms em 320 px. A pré-seleção exigiu um clique em Adicionar após a pesquisa. Os tempos representam essa massa de teste.
+
+[Mineração em 1440 px](evidencias-homologacao-operacional/mineracao-1440.jpg) · [390 px](evidencias-homologacao-operacional/mineracao-390.jpg) · [320 px](evidencias-homologacao-operacional/mineracao-320.jpg) · [Prévia do anúncio fictício](evidencias-homologacao-operacional/anuncio.jpg)
+
+### Re-homologação H01 e H04
+
+1. Após uma publicação autorizada, registrar o SHA servido, o perfil e o dispositivo. Em H01, criar rascunho fictício com valor fracionário e sem prazo. Conferir a arte, a marca, o padrão após recarga, os downloads e o link oficial. Para conferir divulgação, usar somente uma vaga em ambiente isolado de candidatos reais.
+2. Em H04, abrir a mineração pela vaga e pesquisar o marcador do teste. Conferir o vínculo existente e verificar o histórico. Para exercitar nova inclusão, usar candidatos fictícios autorizados, selecionar em páginas diferentes, desfazer uma escolha e revisar a etapa. Conferir o resumo, a data de origem, o currículo e a ausência de fila de comunicação.
+3. Registrar o observado, o tempo e os cliques. A recrutadora e o responsável pela homologação decidem o aceite.
+
+O fluxo nativo RGA fica bloqueado por padrão. Uma eventual reativação exige decisão administrativa, `RGA_NATIVE_APPLICATIONS=true`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` e `TURNSTILE_HOSTNAME`. O Turnstile valida tokens de uso único. O cabeçalho opcional `RGA_TRUSTED_CLIENT_IP_HEADER` deve vir de um proxy que sobrescreva valores enviados pelo cliente. As cotas de organização, vaga e e-mail continuam ativas. A configuração do scanner, armazenamento privado, IAM do Drive e credenciais publicadas exige conferência no ambiente autorizado. A migração deste PR também precisa integrar o procedimento normal de publicação.
+
+### Ajustes finais do PR #64
+
+As sugestões consultam cargo, critérios profissionais e requisitos da vaga no índice local dos currículos. O banco aplica os filtros antes de ordenar por aderência, preferência local em vagas presenciais e híbridas, data de origem e identificador. Vagas remotas dispensam preferência geográfica. A navegação oferece lotes de 12 com a ação “Carregar mais candidatos”.
+
+Validação técnica com dados fictícios em PostgreSQL local: TypeScript e build concluídos, 1.112 testes aprovados em 106 arquivos. Em Chromium, a busca inicialmente vazia, filtros recolhidos, carregamento do próximo lote, busca por identidade, expansão de resumo e pré-seleção foram exercitados em 1440, 390 e 320 px. A simulação com o PR #63 encontrou conflitos em seis arquivos, que exigirão conciliação na integração futura daquele PR. A homologação operacional aguarda revisão publicada e aceite humano.
+
+
+## Re-homologação operacional H04 — 04/12/2026
+
+Responsável informou deploy concluído após integração dos PRs #64 e #65. HEAD consultado: `78098833c7e8fe6df27b979b7aab2d310b8c2e23`; revisão/SHA efetivamente servido ainda não verificado de forma independente.
+
+### H04.1 — Primeira impressão: APROVADO (8/8)
+
+Confirmação explícita do responsável no ambiente publicado:
+- [x] Barra de pesquisa inicialmente vazia.
+- [x] Filtros recolhidos.
+- [x] Sugestões de candidatos aparecem automaticamente.
+- [x] Candidatos sugeridos apresentam aderência à vaga, segundo avaliação do responsável.
+- [x] Interface limpa e agradável.
+- [x] Botão Resumo do currículo presente.
+- [x] Botão Currículo presente.
+- [x] Data de cadastro exibida discretamente.
+
+Aceite parcial de apresentação/UX inicial. Ainda não comprova funcionamento dos botões, exatidão das datas, busca por identidade, navegação e seleção ou comunicação silenciosa em produção. H04 não está encerrado.
+
+### H04.2 — Busca pelo candidato conhecido: pendente
+
+Pesquisar o marcador HOMOLOGAÇÃO na vaga de teste; confirmar identidade do registro esperado, posição nos resultados e vínculo existente. Não selecionar pessoas reais, não duplicar a participação, não enviar mensagens. Aguardar confirmação antes de passar a outro teste.
+
+Registro exclusivamente documental na branch de homologação operacional; nenhuma alteração de código ou novo deploy.
