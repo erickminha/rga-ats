@@ -92,14 +92,14 @@ export function AdComposer({ published, initial, title, defaultLayout, defaultBa
       });
       ctx.fillStyle = accent; ctx.fillRect(44, height - 105, 992, 60);
       ctx.fillStyle = '#fff'; ctx.font = '600 24px Arial';
-      ctx.fillText('PROCESSO SELETIVO  •  RGA CONSULTORIA DE RH', 76, height - 67, 928);
+      ctx.fillText(bank ? 'PROCESSO SELETIVO  •  RGA CONSULTORIA DE RH' : 'PROCESSO SELETIVO  •  OPORTUNIDADE PROFISSIONAL', 76, height - 67, 928);
       const toBlob = (type: string) => new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error()), type, 0.93));
       const [png, jpeg] = await Promise.all([toBlob('image/png'), toBlob('image/jpeg')]);
       if (active) setArt({ preview: objectUrl(png), jpeg: new File([jpeg], 'anuncio-rga.jpg', { type: 'image/jpeg' }) });
     }
     render().catch(() => { if (active) setArtError('Não foi possível carregar a arte. Confira o logotipo e o fundo.'); });
     return () => { active = false; urls.forEach(url => URL.revokeObjectURL(url)); };
-  }, [layout, draft, background, defaultBackground, removeBackground, logoId, title]);
+  }, [layout, draft, background, defaultBackground, removeBackground, logoId, title, bank]);
   function downloadJpeg() {
     if (!art) return;
     const url = URL.createObjectURL(art.jpeg);
