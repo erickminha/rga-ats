@@ -30,20 +30,20 @@ export function MiningAssistant({ postingId, title, location, workplace, require
         {requirements.length ? <><p className="mt-2 text-sm font-medium">Critérios cadastrados</p><ul className="list-disc pl-5 text-sm">{requirements.slice(0,8).map((r,i) => <li key={i}>{r}</li>)}</ul></> : <p className="text-sm">Sem requisitos adicionais cadastrados.</p>}
         <p className="mt-2 text-sm">Vou pesquisar as evidências profissionais disponíveis. O que você deseja priorizar?</p>
       </div>
-      {initialMode && <p role="status" className="text-sm">{initialMode === 'ai' ? 'Interpretação por IA solicitada; pesquisa e evidências locais.' : 'Pesquisa local, sem interpretação externa.'} {applied && 'Critérios adicionais: ' + applied}</p>}
+      {initialMode && <p role="status" className="text-sm">{'Pesquisa e evidências locais.'} {applied && 'Critérios adicionais: ' + applied}</p>}
       <form className="grid gap-2" action={() => start(async () => {
         setNotice('');
         try {
           const result = await refineMiningAction(postingId, request);
           if ('error' in result) { setNotice(result.error ?? 'Não foi possível interpretar.'); return; }
-          setNotice(result.mode === 'ai' ? 'Critérios interpretados. Consultando o banco local.' : 'IA externa indisponível ou limite atingido. Consultando critérios locais.');
+          setNotice(result.mode === 'ai' ? 'Critérios interpretados. Consultando o banco local.' : 'Interpretação externa não utilizada. Consultando critérios locais.');
           search(result.criteria, result.mode);
         } catch { setNotice('Não foi possível concluir a solicitação. Tente a busca pelos critérios da vaga.'); }
       })}>
         <label className="grid gap-1 text-sm">Refinar em linguagem natural
           <textarea className={inputClass} rows={2} required maxLength={300} value={request} onChange={e => setRequest(e.target.value)} placeholder="Ex.: priorize emissão de notas fiscais e Excel"/>
         </label>
-        <p className="text-xs text-ink-2">Use somente competências e atividades, sem nomes ou dados pessoais. A interpretação externa recebe termos profissionais; os currículos são pesquisados localmente.</p>
+        <p className="text-xs text-ink-2">Use somente competências e atividades, sem nomes ou dados pessoais. A interpretação externa recebe apenas termos de um vocabulário profissional permitido; os currículos são pesquisados localmente.</p>
         <button disabled={pending || !request.trim()} className={buttonClass({ variant: 'primary' })}>{pending ? 'Interpretando critérios…' : 'Refinar com IA'}</button>
       </form>
       <button type="button" disabled={pending} className={btnTonal} onClick={() => search('', 'local')}>Buscar pelos critérios da vaga</button>
