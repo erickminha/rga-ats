@@ -23,8 +23,18 @@ export async function setPostingStagesAction(id: string, form: FormData) {
 }
 
 export async function correctHireAction(id: string, form: FormData) {
-  await moveStage(await requireSession(), id, String(form.get('stage') ?? ''), { correctHire: true, note: String(form.get('note') ?? '') });
-  revalidatePath('/candidates/' + id);
-  revalidatePath('/pipeline');
-  revalidatePath('/postings/[id]', 'page');
+  const ctx = await requireSession();
+  const stage = String(form.get('stage') ?? '');
+  try {
+    const updated = await moveStage(ctx, id, stage, { correctHire: true, note: String(form.get('note') ?? '') });
+    if (updated.status !== 'ACTIVE' || updated.stageId !== stage || updated.hiredAt !== null) {
+      return { error: 'A participação não retornou à etapa solicitada. Confira o histórico.' };
+    }
+    revalidatePath('/candidates/' + id);
+    revalidatePath('/pipeline');
+    revalidatePath('/postings/[id]', 'page');
+    return { href: '/pipeline?' + new URLSearchParams({ view: 'kanban', ...(updated.postingId ? { posting: updated.postingId } : {}) }) };
+  } catch {
+    return { error: 'Não foi possível reabrir a seleção. Confira a permissão administrativa, a etapa e a justificativa.' };
+  }
 }

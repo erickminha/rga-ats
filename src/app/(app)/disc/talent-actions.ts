@@ -23,5 +23,5 @@ export async function talentDiscAction(form: FormData) {
   }
   revalidatePath('/disc');
   revalidatePath('/contacts/' + contact);
-  redirect('/disc?' + new URLSearchParams({ profissional: contact, aviso: message }).toString());
+  redirect('/disc?' + new URLSearchParams({ modo: 'talentos', profissional: contact, aviso: message }).toString());
 }

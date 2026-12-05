@@ -1,3 +1,4 @@
+import { MiningAssistant } from '@/components/mining-assistant';
 import { cleanCriteria } from '@/lib/match-criteria';
 import { askProfessionalProfiles } from '@/server/rga-assistant';
 import { availableStageWhere } from '@/server/stages';
@@ -78,7 +79,7 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
   ]) : [[], []];
   const linked = new Set(prior.map((row) => row.contactId));
   const suggestions = posting ? publicPostingText(posting.content).requirements.slice(0, 6).map((term) => term.slice(0, 130)) : [];
-  const next = new URLSearchParams({ ...(raw.todos ? { todos: '1' } : {}), ...(assisted ? { assistida: '1' } : {}), ...filters, q: filters.q ?? '', ...(raw.pool ? { pool: raw.pool } : {}),
+  const next = new URLSearchParams({ ...(raw.todos ? { todos: '1' } : {}), ...(assisted ? { assistida: '1' } : {}), ...(raw.miningMode ? { miningMode: raw.miningMode } : {}), ...filters, q: filters.q ?? '', ...(raw.pool ? { pool: raw.pool } : {}),
     ...(postingId ? { posting: postingId } : {}), ...(result.next ? { after: result.next } : {}),
     ...(fromPipeline ? { from: 'pipeline' } : {}), ...(initialStage ? { stage: initialStage } : {}) });
 
@@ -171,13 +172,14 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
         </div>
       </details>
       <button className={btnTonal}>Buscar</button>
-      {posting && <button className={btnTonal} name="assistida" value="1">Encontrar candidatos com IA</button>}
+      
       {Object.entries({...filters, pool: raw.pool}).filter(([key,v]) => key !== 'q' && v).map(([key,value]) => {
         const params = new URLSearchParams(next); params.delete(key); params.delete('after');
         return <Link key={key} href={'/contacts/busca?' + params} className="text-sm underline">Remover {value}</Link>;
       })}
       {Object.keys(filters).length > 0 && <Link className="text-sm underline" href={'/contacts/busca?' + new URLSearchParams(posting ? { posting: posting.id } : {})}>Limpar todos</Link>}
     </Form>
+    {posting && <MiningAssistant postingId={posting.id} title={posting.title} location={posting.location} workplace={posting.workplaceType === 'REMOTE' ? 'Remota' : posting.workplaceType === 'HYBRID' ? 'Híbrida' : 'Presencial'} requirements={[...cleanCriteria(posting.matchCriteria).map(c => c.label), ...publicPostingText(posting.content).requirements]} query={next.toString()} applied={assisted ? filters.q ?? '' : ''} initialMode={raw.miningMode ?? ''} />}
     {'error' in result && <p role="alert">{result.error}</p>}
     {postingId ? <TalentReuseForm key={postingId} postingId={postingId} stages={stages} initialStage={initialStage}>{matches && <section id="sugestoes" className="grid gap-1"><h2 className="font-semibold">Sugestões para esta vaga</h2>
       <p className="text-sm">{matches.answer}</p>

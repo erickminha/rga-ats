@@ -5,7 +5,7 @@ import { editDiscAction, emailDiscAction, issueDiscAction, manageDiscAction, rec
 import type { localDiscInterpretation } from '@/lib/native-disc';
 import { buttonClass } from '@/components/ui/button';
 
-export function DiscInvite({ opportunityId, test }: { opportunityId: string; test: boolean }) {
+export function DiscInvite({ opportunityId, test, hasActiveInvite = false }: { opportunityId: string; test: boolean; hasActiveInvite?: boolean }) {
   const [notice, setNotice] = useState('');
   const [days, setDays] = useState(7);
   const [result, setResult] = useState<Awaited<ReturnType<typeof issueDiscAction>>>();
@@ -14,15 +14,17 @@ export function DiscInvite({ opportunityId, test }: { opportunityId: string; tes
   const [confirmed, setConfirmed] = useState(false);
   return <div className="grid gap-3">
     <label className="text-sm">Prazo em dias <input className="w-20 rounded-field border border-line p-1" type="number" min={1} max={30} value={days} onChange={e => setDays(+e.target.value)} /></label>
-    <button className={buttonClass({ variant: 'secondary' })} disabled={busy} onClick={() => start(async () => {
+    <button className={buttonClass({ variant: 'primary' })} disabled={busy} onClick={() => start(async () => {
+      if ((result?.url || hasActiveInvite) && !window.confirm('Gerar novo link invalida o convite anterior. Continuar?')) return;
       const invite = await issueDiscAction(opportunityId, days, test);
       setResult(invite);
       setDraft(invite.message ?? '');
       setConfirmed(false);
       setNotice('');
     })}>
-      {test ? 'Solicitar DISC fictício' : 'Solicitar ou renovar DISC'}
+      {busy ? 'Gerando convite…' : (result?.url || hasActiveInvite) ? 'Renovar link DISC' : test ? 'Gerar link DISC fictício' : 'Gerar link DISC'}
     </button>
+    {hasActiveInvite && !result?.url && <p className="text-xs text-ink-2">Já existe um convite ativo. Por segurança, o link anterior não pode ser recuperado; renovar invalida o anterior.</p>}
     {result?.error && <p role="alert">{result.error}</p>}
     {result?.url && <div className="grid gap-2">
       <label className="text-sm">Link individual <input readOnly value={result.url} className="block w-full rounded-field border border-line p-2" onFocus={event => event.target.select()} /></label>
@@ -45,7 +47,7 @@ export function DiscInvite({ opportunityId, test }: { opportunityId: string; tes
             try { await navigator.clipboard.writeText(draft); setNotice('Mensagem copiada.'); }
             catch { setNotice('Selecione e copie a mensagem manualmente.'); }
           }}>Copiar mensagem</button>
-          {confirmed && draft.includes(result.url) && result.phone && <a className="underline" href={'https://wa.me/' + result.phone + '?text=' + encodeURIComponent(draft)} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+          {confirmed && draft.includes(result.url) && result.phone && <a className={buttonClass({ variant: 'primary' })} href={'https://wa.me/' + result.phone + '?text=' + encodeURIComponent(draft)} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>}
           <button className="underline" disabled={!confirmed || !draft.includes(result.url) || busy} onClick={() => {
             if (!window.confirm('Confirma que você enviou o convite DISC por WhatsApp?')) return;
             start(async () => {

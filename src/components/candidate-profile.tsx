@@ -1,4 +1,4 @@
-import { correctHireAction } from '@/app/(app)/operational-stage-actions';
+import { CorrectHireForm } from '@/components/correct-hire-form';
 import { ProfessionalReferences } from '@/components/professional-references';
 import { readReferenceAnswers, referenceOpinionLine, referenceQuestions, referenceStatuses } from '@/lib/professional-references';
 import { OriginalResume } from '@/components/original-resume';
@@ -656,7 +656,7 @@ export async function CandidateProfile({ id }: { id: string }) {
           {!contact.isAnonymized && <CompetencyInterviewForm key={`competency-${opportunity.id}`} id={opportunity.id}
             plan={readPlan(opportunity.posting?.competencyPlan)} review={readInterview(assessment?.competencyInterview)}
             requirements={postingRequirements(opportunity.posting?.matchCriteria, opportunity.posting?.content)} postingId={opportunity.postingId} />}
-          {!contact.isAnonymized && opportunity.postingId && <Link className="underline" href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>Solicitar ou acompanhar DISC</Link>}
+          {!contact.isAnonymized && opportunity.postingId && <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>Solicitar DISC / acompanhar avaliação</Link>}
           {!contact.isAnonymized && <RecruitingAssessmentForm key={opportunity.id}
             id={opportunity.id} screening={textRecord(assessment?.screening)} disc={disc} discComplete={discComplete}
             discFileId={assessment?.discFileId ?? null} previousDiscs={previousDiscs.filter(row => textRecord(row.disc).instrument !== simulationDiscInstrument).map((row) => ({
@@ -664,15 +664,7 @@ export async function CandidateProfile({ id }: { id: string }) {
             }))} />}
           {isAdmin(ctx) && !contact.isAnonymized && opportunity.status === 'HIRED' && <details className={surface + ' p-4'}>
             <summary>Corrigir contratação registrada</summary>
-            <form className="mt-3 grid gap-2" action={correctHireAction.bind(null, opportunity.id)}>
-              <label className="grid gap-1">Etapa de retorno <select className={inputClass} name="stage" required>
-                <option value="">Selecionar etapa</option>
-                {stages.filter(stage => stage.type !== 'HIRED' && !stage.disabled && !stage.postingExclusions.some(row => row.postingId === opportunity.postingId))
-                  .map(stage => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
-              </select></label>
-              <label className="grid gap-1">Justificativa <textarea className={textareaClass} name="note" maxLength={2000} required /></label>
-              <button className={btnTonal}>Reabrir seleção e registrar correção</button>
-            </form>
+            <CorrectHireForm id={opportunity.id} stages={stages.filter(stage => stage.type !== 'HIRED' && !stage.disabled && !stage.postingExclusions.some(row => row.postingId === opportunity.postingId)).map(({ id, name }) => ({ id, name }))} />
           </details>}
           {!contact.isAnonymized && <ProfessionalReferences id={opportunity.id} templates={readWhatsappTemplates(org?.whatsappTemplates)}
             status={referenceCheck?.status ?? 'NOT_REQUESTED'}

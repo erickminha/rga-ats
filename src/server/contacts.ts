@@ -118,7 +118,7 @@ export async function findDuplicates(
   const name = contact.name?.trim() ?? '';
   const ids = await db.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM "Contact" c WHERE c."orgId" = ${orgId} AND c.id <> ${contact.id} AND NOT c."isAnonymized"
-      AND ((${name} <> '' AND lower(trim(c.name)) = lower(${name}))
+      AND ((${name} <> '' AND public.rga_fold(trim(c.name)) = public.rga_fold(${name}))
         OR EXISTS (SELECT 1 FROM unnest(c.emails) e WHERE lower(trim(e)) = ANY(${emails}::text[]))
         OR EXISTS (SELECT 1 FROM unnest(c.phones) p
           WHERE regexp_replace(regexp_replace(p, '[^0-9]', '', 'g'), '^55(?=[0-9]{10,11}$)', '') = ANY(${phones}::text[]))
