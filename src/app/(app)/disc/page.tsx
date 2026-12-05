@@ -20,8 +20,17 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   if (!legacy && (params.modo === 'talentos' || (params.modo !== 'vagas' && !!(params.profissional || params.busca || params.estado || params.aviso)))) return <TalentDiscCentral ctx={ctx} params={params} />;
   const since = params.desde && /^\d{4}-\d{2}-\d{2}$/.test(params.desde) ? new Date(params.desde + 'T00:00:00-03:00') : null;
   const deadline = new Date();
+  const confirmedWhatsapp = new Set((await db.$queryRaw<{ id: string }[]>`
+    SELECT DISTINCT d.id
+    FROM "Event" e
+    JOIN "NativeDisc" d ON d.id = e.payload->>'assessmentId' AND d."opportunityId" = e."subjectId"
+    WHERE e."orgId" = ${ctx.orgId}
+      AND e."subjectType" = 'opportunity' AND e.verb = 'disc.whatsapp_confirmed'
+      AND d."submittedAt" IS NULL AND d."cancelledAt" IS NULL AND d."expiresAt" > ${deadline}
+  `).map(row => row.id));
   const cases: Record<string, Prisma.NativeDiscWhereInput> = {
-    aguardando: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0 },
+    gerado: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0, emailedAt: null, id: { notIn: [...confirmedWhatsapp] } },
+    aguardando: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0, OR: [{ emailedAt: { not: null } }, { id: { in: [...confirmedWhatsapp] } }] },
     preenchendo: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: { gt: 0 } },
     processamento: { submittedAt: { not: null }, reviewedAt: null, results: { path: ['analysis'], equals: Prisma.AnyNull } },
     revisao: { submittedAt: { not: null }, reviewedAt: null, NOT: { results: { path: ['analysis'], equals: Prisma.AnyNull } } },
@@ -68,7 +77,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
         <option value="">Todos</option>{staff.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
       </select></label>
       <label className="grid text-sm">Situação <select name="situacao" defaultValue={params.situacao} className="rounded-field border border-line p-2">
-        {Object.entries({ '': 'Todas', novo: 'Não solicitado', aguardando: 'Aguardando resposta', preenchendo: 'Em preenchimento',
+        {Object.entries({ '': 'Todas', novo: 'Não solicitado', gerado: 'Convite gerado', aguardando: 'Aguardando resposta', preenchendo: 'Em preenchimento',
           processamento: 'Aguardando processamento', revisao: 'Aguardando revisão', concluido: 'Concluído', expirado: 'Expirado', cancelado: 'Cancelado' }).map(([value,label]) =>
           <option key={value} value={value}>{label}</option>)}
       </select></label>
@@ -86,7 +95,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
         const label = row.reviewedAt ? 'Concluído' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
-          +row.expiresAt <= Date.now() ? 'Expirado' : row.revision ? 'Em preenchimento' : 'Aguardando resposta';
+          +row.expiresAt <= Date.now() ? 'Expirado' : row.revision ? 'Em preenchimento' : (row.emailedAt || confirmedWhatsapp.has(row.id)) ? 'Aguardando resposta' : 'Convite gerado';
         const scores = row.results as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
         const analysis = scores && (scores.analysis ?? localDiscInterpretation(scores));
         const version = (row.scoringKey as { version?: string } | null)?.version;

@@ -30,7 +30,10 @@ export function MiningAssistant({ postingId, title, location, workplace, require
         {requirements.length ? <><p className="mt-2 text-sm font-medium">Critérios cadastrados</p><ul className="list-disc pl-5 text-sm">{requirements.slice(0,8).map((r,i) => <li key={i}>{r}</li>)}</ul></> : <p className="text-sm">Sem requisitos adicionais cadastrados.</p>}
         <p className="mt-2 text-sm">Vou pesquisar as evidências profissionais disponíveis. O que você deseja priorizar?</p>
       </div>
-      {initialMode && <p role="status" className="text-sm">{'Pesquisa e evidências locais.'} {applied && 'Critérios adicionais: ' + applied}</p>}
+      {initialMode && <div className="flex flex-wrap items-center gap-2">
+        <p role="status" className="text-sm">Pesquisa e evidências locais. {applied && 'Critérios adicionais: ' + applied}</p>
+        {applied && <button type="button" className={btnTonal} disabled={pending} onClick={() => search('', 'local')}>Remover refinamento</button>}
+      </div>}
       <form className="grid gap-2" action={() => start(async () => {
         setNotice('');
         try {

@@ -61,6 +61,7 @@ export async function recordDiscWhatsappAction(token: string) {
   const ctx = await requireSession();
   try {
     await recordDiscWhatsapp(ctx, token);
+    revalidatePath('/disc');
     revalidatePath('/candidates/[id]', 'page');
     return { message: 'Envio informado registrado no histórico.' };
   } catch {

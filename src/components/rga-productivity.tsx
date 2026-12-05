@@ -58,7 +58,16 @@ export function AdComposer({ published, initial, title, defaultLayout, defaultBa
         }
         if (line) lines.push(line);
       }
-      const height = Math.max(1350, 410 + lines.length * 42);
+      ctx.font = 'bold 52px Arial';
+      const titleLines: string[] = [];
+      for (const word of title.trim().split(/\s+/)) {
+        const last = titleLines.length - 1;
+        const combined = last >= 0 ? titleLines[last] + ' ' + word : word;
+        if (last >= 0 && ctx.measureText(combined).width <= 928) titleLines[last] = combined;
+        else titleLines.push(word);
+      }
+      const titleExtra = (titleLines.length - 1) * 60;
+      const height = Math.max(1350, 410 + titleExtra + lines.length * 42);
       if (height > 4400) { setArtError('O texto ocupa muitas linhas. Reduza o anúncio para a arte ou use o PDF.'); return; }
       canvas.height = height;
       const accent = layout === 'Faixa institucional' ? '#075985' : layout === 'Destaque do cargo' ? '#60265e' : layout === 'Cartão de oportunidade' ? '#155e63' : '#193242';
@@ -81,10 +90,10 @@ export function AdComposer({ published, initial, title, defaultLayout, defaultBa
       ctx.font = '600 27px Arial'; ctx.fillText('RECRUTAMENTO E SELEÇÃO', 255, 99, 730);
       ctx.font = 'bold 40px Arial'; ctx.fillText('Oportunidade profissional', 255, 142, 730);
       ctx.fillStyle = accent; ctx.font = 'bold 52px Arial';
-      ctx.fillText(title, 76, 246, 928);
-      ctx.fillStyle = accent; ctx.fillRect(76, 273, 928, 4);
+      titleLines.forEach((line, index) => ctx.fillText(line, 76, 246 + index * 60, 928));
+      ctx.fillStyle = accent; ctx.fillRect(76, 273 + titleExtra, 928, 4);
       lines.forEach((line,i) => {
-        const y = 326 + i * 42;
+        const y = 326 + titleExtra + i * 42;
         const heading = /^(Atividades e informações|Requisitos|Benefícios:|Remuneração:|Candidate-se:)/i.test(line);
         ctx.fillStyle = heading ? accent : '#161D27';
         ctx.font = heading ? 'bold 30px Arial' : '30px Arial';

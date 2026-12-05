@@ -1,5 +1,6 @@
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
 import { appLocale } from '@/lib/i18n';
+import { dateBR } from '@/lib/i18n/pt-BR/recruiting';
 import { notFound } from 'next/navigation';
 import { PoweredBySource } from '@/components/powered-by';
 import { db } from '@/lib/db';
@@ -87,7 +88,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       include: {
         stage: { select: { name: true, order: true } },
         posting: { select: { title: true } },
-        interviews: { select: { state: true } },
+        interviews: { select: { state: true, startAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     }),
@@ -137,7 +138,14 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           const people = opportunities.filter(o => o.postingId === posting.id);
           const open = people.filter(o => o.status === 'ACTIVE');
           const completed = people.filter(o => o.status === 'HIRED');
-          const interviewed = people.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).length;
+          const interviewed = new Set(people.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).map(o => o.contactId)).size;
+          const interviewDays = new Map<string, { date: string; count: number }>();
+          for (const interview of people.flatMap(o => o.interviews).filter(iv => iv.state === 'COMPLETED').sort((a, b) => b.startAt.getTime() - a.startAt.getTime())) {
+            const date = dateBR(interview.startAt);
+            const entry = interviewDays.get(date) ?? { date, count: 0 };
+            entry.count++;
+            interviewDays.set(date, entry);
+          }
           return <article key={posting.id} className="rounded-card border border-line bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-semibold">{posting.title}</h3><span className="text-sm">{posting.location || 'Localidade não informada'}</span></div>
             <p className="mt-2 text-sm text-ink-2">{clientName || org.name} · Acompanhamento da seleção</p>
@@ -149,6 +157,14 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
               const count = open.filter(o => o.stageId === stage.id).length;
               return count > 0 ? <div key={stage.id} className="flex items-center justify-between gap-3 text-sm"><span>{stage.name}</span><strong>{count}</strong></div> : null;
             })}</div>}
+            {interviewDays.size > 0 && <div className="mt-5 border-t border-line pt-4">
+              <h4 className="text-sm font-medium">Entrevistas realizadas nas últimas datas registradas</h4>
+              <ul className="mt-2 grid gap-2 text-sm">
+                {[...interviewDays.values()].slice(0, 5).map(({ date, count }) => <li key={date} className="flex justify-between gap-3">
+                  <span>{date}</span><span>{count} {count === 1 ? 'entrevista' : 'entrevistas'}</span>
+                </li>)}
+              </ul>
+            </div>}
           </article>;
         })}
         <p className="text-xs text-ink-2">Os indicadores refletem os registros disponíveis no momento da consulta. Entrevistas concluídas contam atividades, não necessariamente pessoas distintas.</p>
