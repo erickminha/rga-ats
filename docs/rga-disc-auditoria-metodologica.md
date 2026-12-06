@@ -46,3 +46,9 @@ No parecer, o preenchimento nativo exige avaliação da mesma participação, ch
 Repetição integral no modo experimental gera inconclusão e opção de reteste por novo convite, com preservação da ocorrência. No caminho autorizado, a política provisoriamente suportada é revisão humana do sinal, sem invalidar a avaliação automaticamente. Outras políticas ou limiares dependem do manual e de validação.
 
 O PR #67 entrega o modelo do parecer e a interação compartilhada do DISC. O PR metodológico está em branch separada, empilhado no #67 para reaproveitar os mesmos estados e evitar diffs concorrentes no editor. Sua diferença trata apenas do DISC e da fonte elegível para preencher o parecer.
+
+## Evidências técnicas
+
+`npm ci`, geração do Prisma, TypeScript, build de produção e suíte PostgreSQL 17 descartável. A suíte passou com **1.118 testes em 107 arquivos**. Os dez testes de DISC cobrem, entre outros casos, integridade dos rankings, empate, vetores sintéticos comparativos, chave por item, manifesto incompleto, imutabilidade da versão, isolamento, expiração, reenvio, interpretação e revisão de ocorrência. Vetores de um manual oficial seguem pendentes.
+
+Em Chromium, a conta ADMIN fictícia operou a Central em 1440 px. O candidato respondeu em 390 px com exemplo não pontuado, recebeu aviso de inconclusão e concluiu depois com novo convite. A ocorrência original foi mantida e revista. A ficha revisada identificou a simulação, e o campo de síntese no parecer permaneceu vazio. A base de navegador registrou zero e-mails e zero eventos de envio de DISC. [Tentativa inconclusiva](evidencias-disc-metodologia/tentativa-inconclusiva-mobile.png) · [Ficha simulada](evidencias-disc-metodologia/ficha-simulacao-mobile.png)
