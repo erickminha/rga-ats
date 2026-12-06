@@ -1,6 +1,7 @@
 export const simulationDiscInstrument = 'DISC RGA · Simulação';
 export const pilotDiscVersion = 'rga-piloto-sem-pontuacao-1';
-export const pilotDiscConsentVersion = 'rga-piloto-adesao-1';
+export const pilotDiscConsentVersion = 'rga-piloto-adesao-2';
+export const pilotDiscLimit = 10;
 export function isPilotDiscKey(value: unknown) {
   return !!value && typeof value === 'object' && 'version' in value && value.version === pilotDiscVersion;
 }
