@@ -15,13 +15,13 @@ export async function issueDiscAction(opportunityId: string, days: number, simul
     const { token, name, title, organization, phones, careerProfile } = await createDiscInvite(ctx, opportunityId, days, simulation === true, pilot === true);
     const url = origin + '/avaliacao-disc#' + token;
     const template = readWhatsappTemplates(organization.whatsappTemplates).disc;
-    const message = pilot ? 'Olá, ' + name + '! A RGA convida você a participar voluntariamente de um teste experimental de usabilidade do questionário DISC. Participar ou recusar não interfere na sua candidatura. Não serão gerados perfil ou pontuação para seleção. ' + url : !simulation && template
+    const message = pilot ? 'Olá, ' + name + '! A RGA convida você a participar voluntariamente de um teste experimental do questionário DISC. Participar ou recusar não interfere na sua candidatura. As somas experimentais serão usadas somente para conferir o método, nunca na seleção. ' + url : !simulation && template
       ? messageFor('disc', { name, job: title, brand: organization.name, discUrl: url }, template)
       : discMessage(name, title, url);
     const phone = simulation ? null : [readCareerProfile(careerProfile).whatsapp ?? '', ...phones].map(whatsappPhone).find(Boolean);
     revalidatePath('/disc');
     return { url, message, phone };
-  } catch { return { error: 'Não foi possível gerar o convite. Confira a participação, o prazo e a autorização da metodologia.' }; }
+  } catch (error) { return { error: error instanceof Error && error.message === 'Limite de 10 convites de validação atingido.' ? error.message : 'Não foi possível gerar o convite. Confira a participação, o prazo e a autorização da metodologia.' }; }
 }
 
 export async function manageDiscAction(id: string, action: 'cancel' | 'prepare' | 'review' | 'recalculate') {
