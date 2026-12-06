@@ -9,6 +9,8 @@ on:
   issue_comment:
     types: [created]
   pull_request_target:
+    # Internal homologation PRs use CI and security checks, not the public CLA workflow.
+    branches: [main]
     types: [opened, closed, synchronize]
 
 permissions:
