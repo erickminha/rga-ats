@@ -1,0 +1,91 @@
+name: Verificações de segurança
+
+on:
+  pull_request:
+  push:
+    branches: [homolog]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regressions:
+    name: Dependências e segredos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - name: Testar a política de auditoria
+        run: node --test scripts/security/npm-audit-gate.test.mjs
+      - name: Bloquear novas ocorrências altas ou críticas
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          security_path=scripts/security
+          if [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            if git cat-file -e "$BASE_SHA:$security_path" 2>/dev/null; then
+              git show "$BASE_SHA:$security_path/npm-audit-gate.mjs" > "$RUNNER_TEMP/npm-audit-gate.mjs"
+              git show "$BASE_SHA:$security_path/npm-audit-baseline.json" > "$RUNNER_TEMP/npm-audit-base.json"
+              node "$RUNNER_TEMP/npm-audit-gate.mjs" --check "$RUNNER_TEMP/npm-audit-base.json"
+              exit
+            fi
+          fi
+          node "$security_path/npm-audit-gate.mjs" --check "$security_path/npm-audit-baseline.json"
+      - name: Gerar SBOM npm a partir do lockfile
+        run: npm sbom --package-lock-only --sbom-format cyclonedx > "$RUNNER_TEMP/npm.cdx.json"
+      - name: Verificar segredos novos com relatório restrito ao executor
+        if: always()
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          cd "$RUNNER_TEMP"
+          archive=gitleaks_8.30.1_linux_x64.tar.gz
+          curl --proto '=https' -fsSL --retry 2 "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$archive" -o "$archive"
+          printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb "$archive" | sha256sum -c -
+          tar -xzf "$archive" gitleaks
+          range=HEAD
+          if [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            range="$BASE_SHA..HEAD"
+          fi
+          printf '[extend]\nuseDefault = true\n' > gitleaks-default.toml
+          if ! ./gitleaks git --config gitleaks-default.toml --gitleaks-ignore-path "$RUNNER_TEMP" --ignore-gitleaks-allow --redact=100 --no-banner --log-opts="$range" "$GITHUB_WORKSPACE" > gitleaks.log 2>&1; then
+            echo "::error::O scanner encontrou um possível segredo ou não concluiu. Faça a triagem em ambiente privado."
+            exit 1
+          fi
+      - name: Aplicar gate npm estrito em auditoria manual de homolog
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/homolog'
+        run: node scripts/security/npm-audit-gate.mjs --release
+
+  manual-image:
+    name: Auditar imagem local de homolog
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/homolog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Construir imagem sem publicar
+        run: docker build --build-arg "RGA_ATS_SOURCE_REVISION=$GITHUB_SHA" -t rga-ats-audit .
+      - name: Gerar inventário e verificar dependências e sistema base
+        run: |
+          cd "$RUNNER_TEMP"
+          archive=trivy_0.77.0_Linux-64bit.tar.gz
+          curl --proto '=https' -fsSL --retry 2 "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/$archive" -o "$archive"
+          printf '%s  %s\n' c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 "$archive" | sha256sum -c -
+          tar -xzf "$archive" trivy
+          image=$(docker image inspect --format '{{.Id}}' rga-ats-audit)
+          printf 'Imagem local verificada: %s\n' "$image"
+          ./trivy image --quiet --image-src docker --format cyclonedx --output image.cdx.json "$image"
+          ./trivy image --quiet --image-src docker --format json --output image-scan.json --scanners vuln "$image"
+          jq -e '(.Results | type == "array" and length > 0) and ([.Results[] | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0)' image-scan.json || {
+            echo "::error::Há achados altos ou críticos na imagem. Reproduza a triagem em ambiente privado."
+            exit 1
+          }
