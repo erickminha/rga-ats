@@ -148,7 +148,7 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
         <ArrowLeft /> Vagas
       </Link>
 
-      <div className={`${surface} p-5`}>
+      <div className={`${surface} rga-posting-summary p-5`}>
         <div className="flex items-start justify-between gap-3">
           <Orb seed={posting.id} size={40} />
           <Badge tone={state.tone}>{state.label}</Badge>
@@ -173,7 +173,7 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
           <Link className={buttonClass({ variant: 'tonal', size: 'sm' })} href={`/pipeline?posting=${posting.id}&view=kanban`}>Abrir funil desta vaga</Link>
           <Link className={buttonClass({ variant: 'ghost', size: 'sm' })} href={`/pipeline?posting=${posting.id}&status=archived`}>Ver participações encerradas</Link>
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <dl className="rga-posting-metrics mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {Object.entries(summary).map(([key, value]) => <div key={key}>
             <dt className="text-xs text-ink-2">{labels[key as keyof typeof labels]}</dt>
             <dd className="text-xl font-medium">{value.toLocaleString('pt-BR')}</dd>

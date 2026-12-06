@@ -979,3 +979,119 @@ body:has(.rga-workspace) .rga-surface { border: 1px solid var(--color-line); }
     border-radius: 12px;
   }
 }
+
+/* ---------- Rodada 3 — jornadas operacionais (visual-only) ----------
+ * These hooks are intentionally attached to existing interactive nodes. They
+ * improve scan order and responsive affordances without changing DOM order,
+ * links, handlers, data, permissions or drag-and-drop contracts.
+ */
+.rga-workspace .rga-candidate-identity {
+  border-top: 3px solid var(--rga-blue);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--rga-blue) 5%, var(--color-surface)), var(--color-surface) 55%);
+}
+.rga-workspace .rga-candidate-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 1rem;
+}
+.rga-workspace .rga-candidate-context > :first-child {
+  font-weight: 600;
+}
+.rga-workspace .rga-postings-toolbar,
+.rga-workspace .rga-interviews-section {
+  border: 1px solid var(--rga-border-soft);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklab, var(--color-surface) 88%, var(--color-recessed));
+  padding: 0.75rem;
+}
+.rga-workspace .rga-postings-toolbar form {
+  flex: 1 1 16rem;
+}
+.rga-workspace .rga-posting-summary {
+  border-top: 3px solid var(--rga-purple);
+}
+.rga-workspace .rga-posting-metrics > div {
+  min-width: 7rem;
+  border-radius: 10px;
+  background: var(--color-recessed);
+  padding: 0.65rem 0.75rem;
+}
+.rga-workspace .rga-posting-metrics dd {
+  color: var(--rga-blue);
+  font-variant-numeric: tabular-nums;
+}
+.rga-workspace .rga-stage-column {
+  min-height: 12rem;
+}
+.rga-workspace .rga-stage-column > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -0.25rem -0.25rem 0.75rem;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-recessed) 90%, var(--color-surface));
+  padding: 0.5rem;
+}
+.rga-workspace .rga-stage-card[draggable='true'] {
+  cursor: grab;
+}
+.rga-workspace .rga-stage-card[draggable='true']:active {
+  cursor: grabbing;
+  box-shadow: var(--rga-shadow-hover);
+}
+.rga-workspace .rga-talent-table {
+  scrollbar-color: var(--rga-border-strong) transparent;
+}
+.rga-workspace .rga-talent-table::after {
+  content: '';
+  position: sticky;
+  right: 0;
+  display: block;
+  width: 1.5rem;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-surface) 85%, transparent));
+}
+.rga-workspace .rga-interview-row {
+  min-height: 4.5rem;
+}
+.rga-workspace .rga-interview-row:focus-visible,
+.rga-workspace .rga-interview-row:hover {
+  background: color-mix(in oklab, var(--color-info) 7%, var(--color-surface));
+}
+.rga-workspace .rga-empty-inline {
+  border: 1px dashed var(--rga-border-strong);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-surface) 72%, transparent);
+  padding: 1rem;
+}
+@media (max-width: 767px) {
+  .rga-workspace .rga-candidate-identity {
+    padding: 1rem;
+  }
+  .rga-workspace .rga-candidate-context {
+    align-items: stretch;
+  }
+  .rga-workspace .rga-postings-toolbar {
+    padding: 0.625rem;
+  }
+  .rga-workspace .rga-postings-toolbar form {
+    max-width: none;
+    min-width: 100%;
+  }
+  .rga-workspace .rga-posting-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rga-workspace .rga-interview-row {
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+  .rga-workspace .rga-interview-row > div:last-child {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+  }
+}

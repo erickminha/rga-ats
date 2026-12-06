@@ -28,12 +28,12 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
   };
   return (
     <>
-      <PageHeader title="Empresas clientes" subtitle="Consulte os clientes da agência e as vagas vinculadas." />
+      <PageHeader
+        title="Empresas clientes"
+        subtitle="Consulte os clientes da agência e as vagas vinculadas."
+        actions={<Link href="/clients/new" className={buttonClass({ variant: 'primary' })}><Plus /> Cadastrar empresa</Link>}
+      />
       <div className="mx-6 mt-4 grid max-w-5xl gap-5 pb-8">
-        <Link href="/clients/new" className={buttonClass({ variant: 'primary', className: 'justify-self-start ring-2 ring-[#1581c9] ring-offset-2' })}>
-          <Plus /> Cadastrar empresa
-        </Link>
-
         <form action="/clients" method="get" className={`${surface} grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]`}>
           <label className="grid gap-1.5 text-sm">
             Buscar empresa

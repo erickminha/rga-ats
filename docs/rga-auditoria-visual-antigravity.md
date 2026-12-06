@@ -1,66 +1,76 @@
-# Auditoria visual transversal — RGA ATS | Rodada 2
+# Auditoria visual transversal — RGA ATS | Rodada 3
 
-## Escopo e isolamento
+## Escopo, base e isolamento
 
 - Repositório: `erickminha/rga-ats`
-- Base incorporada: `origin/homolog` em `c300da64b664b4facb7bb3b7dca0d8171cb9d6bd`
-- Branch de trabalho: `design/rga-visual-refinement`
-- PR: #69, mantido em draft; sem merge, deploy, release ou Cloud Build.
-- Escopo: apresentação visual, hierarquia, legibilidade, densidade, responsividade e consistência; sem alteração de lógica, regras, eventos, permissões, dados de produção, integrações, infraestrutura, dependências ou contratos.
-- Áreas preservadas: DISC, avaliação DISC, ficha/controles nativos DISC, parecer profissional, editor e geração de documentos.
+- Base/merge-base: `origin/homolog` em `c300da64b664b4facb7bb3b7dca0d8171cb9d6bd`.
+- Branch: `design/rga-visual-refinement`; PR #69 permanece draft, sem merge, deploy, release ou Cloud Build.
+- Missão: evolução de apresentação por jornada, sem alteração de lógica, dados, regras, eventos, permissões, contratos, integrações ou infraestrutura.
+- Áreas protegidas: DISC, parecer profissional, autenticação, banco, API, server actions, componentes funcionais compartilhados sob responsabilidade de outros agentes.
+- Ambiente: PostgreSQL 16 descartável local, fixtures sintéticas e conta ADMIN fictícia autenticada pelo formulário normal. Nenhum Neon, segredo real, PII ou serviço produtivo foi acessado.
 
-A validação foi feita em PostgreSQL 16 local descartável (`rga_ats_local`), sem acesso ao Neon, com uma organização fictícia, contas ADMIN/LIMITED_TEAM_MEMBER/TEAM_MEMBER, três vagas, três empresas, oito talentos, seis etapas de funil, três entrevistas, pool estático, nota e tarefa. As contas de teste foram criadas diretamente no banco local com o mesmo hash/fluxo de credenciais usado pelo produto e autenticadas pelo formulário normal.
+## Diagnóstico e intervenção por jornada
 
-## Matriz da Rodada 2
-
-| Rota | Estado autenticado | Problema observado antes | Refinamento aplicado | Evidência |
+| Jornada/rota | Problema real observado | Intervenção visual da Rodada 3 | Evidência autenticada | Resultado |
 |---|---|---|---|---|
-| `/postings` | 3 vagas: rascunho, publicada e interna; filtros e busca | Cabeçalho e tabela com hierarquia plana, excesso de ruído visual e overflow pouco claro | Cabeçalho editorial compartilhado; tabela com wrapper sem recorte do conteúdo, tokens de superfície, cabeçalho e hover legíveis | [antes](evidencias/rga-visual/rodada-2/antes/postings.webp) · [depois](evidencias/rga-visual/rodada-2/depois/postings.webp) |
-| `/pipeline` | 7 participações em 6 etapas; modo lista | Estrutura densa e sem reforço editorial consistente | Cabeçalho compartilhado, tokens de cartões/estágios e foco/hover escopados; DnD preservado | [depois capturado](evidencias/rga-visual/rodada-2/depois/pipeline.webp) |
-| `/contacts` | 8 talentos, tags, pool e observação longa | Tabela/lista com baixa separação visual e contexto fraco | Cabeçalho editorial, superfícies e campos adaptáveis; textos longos permanecem navegáveis | [antes](evidencias/rga-visual/rodada-2/antes/contacts.webp) · [depois](evidencias/rga-visual/rodada-2/depois/contacts.webp) |
-| `/clients` | 2 empresas ativas e 1 inativa | Cards e filtros sem uma gramática editorial uniforme | Cabeçalho, superfícies, estados e controles alinhados ao workspace | [antes](evidencias/rga-visual/rodada-2/antes/clients.webp) · [depois](evidencias/rga-visual/rodada-2/depois/clients.webp) |
-| `/interviews` | 2 futuras e 1 concluída | Agenda funcional, mas com hierarquia discreta | Cabeçalho, agrupamento de estados e superfícies compartilhadas | [antes](evidencias/rga-visual/rodada-2/antes/interviews.webp) · [depois](evidencias/rga-visual/rodada-2/depois/interviews.webp) |
-| `/tasks` | 1 tarefa pendente, formulário e filtros | Formulário e resumo com pouca diferenciação | Cabeçalho, campos, cards, foco e responsividade compartilhados | [depois capturado](evidencias/rga-visual/rodada-2/depois/tasks.webp) |
-| `/dashboard` | Métricas, funil e agenda preenchidos | Referência visual já aprovada | Preservado como referência; tokens novos não alteram seu fluxo | Sessão autenticada validada no navegador sandbox |
-| `/settings`, `/search`, `/review`, `/reports` | Rotas compiladas e inventariadas | Sem alteração funcional | Camada escopada ao workspace; áreas DISC/parecer preservadas | Verificação de build; captura pendente |
+| `/candidates/[id]` (ficha) | Identidade, contexto da vaga, status e ações competiam no mesmo agrupamento; ficha longa precisava de um ponto focal mais claro. | Superfície de identidade com acento institucional e contexto/status separado visualmente, preservando `CandidateStatusControls`, currículo, compartilhar, tags, links, histórico e áreas DISC/parecer. Arquivo: `src/components/candidate-profile.tsx`. | [ficha depois](evidencias/rga-visual/rodada-3/depois/candidate-profile.webp) | PASS visual na renderização ADMIN; interação funcional não destrutiva. Antes equivalente da ficha não foi capturado nesta rodada. |
+| `/postings` | Toolbar misturava navegação, chips, filtros e busca; tabela densa precisava de uma região de operação identificável. | Toolbar responsiva com superfície e busca flexível, mantendo todos os chips, tabs, query params e ações. Arquivo: `src/app/(app)/postings/screen.tsx`. | [vagas depois](evidencias/rga-visual/rodada-3/depois/postings.webp) · [antes rodada 2](evidencias/rga-visual/rodada-2/antes/postings.webp) | PASS visual autenticado; par antes/depois tem viewport histórica de 893×768. |
+| `/postings/[id]` | Resumo e cinco contagens eram uma superfície contínua com pouca hierarquia numérica. | Cabeçalho/resumo com acento de contexto e métricas em células visuais, sem alterar contagens, links, forms, `details`, permissões ou áreas de avaliação. Arquivo: `src/app/(app)/postings/[id]/page.tsx`. | Inspecionado autenticadamente; screenshot específica do detalhe não foi capturada nesta sessão. | PASS de inspeção; evidência formal do detalhe está BLOQUEADA. |
+| `/postings/new` | Formulário longo tinha campos visualmente uniformes e exigia leitura vertical. | Preservação da estrutura e dos controles compartilhados; a jornada foi inspecionada autenticadamente para não introduzir wrappers que alterassem formulário. | [formulário depois](evidencias/rga-visual/rodada-3/depois/posting-new.webp) | PASS de não regressão visual; não foi adicionada lógica nem novo campo. |
+| `/pipeline?view=kanban` | Colunas e cartões tinham pouca affordance de arraste, estado vazio e cabeçalho de coluna. | Colunas com altura mínima/cabeçalho sticky e cartões draggable com cursor/estado visual; DnD, `dataTransfer`, drop zones, confirmações e regras de etapa preservados. Arquivo: `src/components/recruiting-board.tsx` e `globals.css`. | [Kanban depois](evidencias/rga-visual/rodada-3/depois/pipeline-kanban.webp) · [antes rodada 2](evidencias/rga-visual/rodada-2/depois/pipeline.webp) | PASS de renderização autenticada; DnD não foi mutado. Persistência pós-reload e papel restrito permanecem pendentes de execução formal. |
+| `/contacts` / banco | Tabela densa precisava de uma indicação de overflow intencional sem perder seleção e carregamento incremental. | Hook visual de tabela de talentos com scrollbar e pista de leitura lateral; seleção, paginação, cache, virtualização e bulk actions preservados. Arquivo: `src/components/contacts-table.tsx`. | [antes rodada 2](evidencias/rga-visual/rodada-2/antes/contacts.webp) | PASS de escopo; screenshot carregada da lista não foi duplicada nesta rodada por carregamento prolongado do servidor local. |
+| `/clients` | CTA separado do cabeçalho e filtros/resultados pouco associados. | CTA existente movido para o slot visual de ações do `PageHeader`; href, permissão, texto e ícone preservados. Arquivo: `src/app/(app)/clients/page.tsx`. | [empresas depois](evidencias/rga-visual/rodada-3/depois/clients.webp) · [antes rodada 2](evidencias/rga-visual/rodada-2/antes/clients.webp) | PASS visual autenticado. |
+| `/interviews` | Linhas da agenda comprimiam identificação e status; vazio parcial era texto solto. | Linha com hook de foco/hover responsivo e vazio parcial em superfície tracejada. Arquivo: `src/app/(app)/interviews/screen.tsx`. | [entrevistas depois](evidencias/rga-visual/rodada-3/depois/interviews.webp) · [antes rodada 2](evidencias/rga-visual/rodada-2/antes/interviews.webp) | PASS visual autenticado. |
 
-### Nota sobre dimensões
+A auditoria paralela também identificou riscos adicionais documentados para futura iteração: truncamento de nomes/e-mails longos no banner de duplicidades, formulário de vaga sem agrupamento visual suficiente, tabela do banco com rail oculto em mobile, ações hover-only no rail, feedback de erro/pending em formulários, e densidade de notetaker/feedback. Eles não foram convertidos em mudanças funcionais nesta rodada.
 
-Os screenshots autenticados disponíveis nesta execução foram produzidos pelo navegador sandbox em viewport efetiva de **893×768**. A ferramenta de navegador usada nesta sessão não expôs controle de viewport para gerar honestamente 1440×900, 1024×768 e 390×844. Portanto, não há PNG/WebP artificialmente rotulado como desktop/tablet/mobile. A cobertura de 1440/1024/390 deve ser complementada em uma execução com controle de viewport; esta limitação não invalida os pares autenticados existentes.
+## Iconografia, acessibilidade e responsividade
 
-## Alterações implementadas
+A rodada reutiliza a iconografia Lucide/SVG existente em ações já rotuladas e não adiciona dependências, raster, fontes externas ou novos ícones ambíguos. O CSS permanece escopado a `.rga-workspace`, usa tokens RGA e reforça `:focus-visible`, contraste, superfícies, estados de tabela/Kanban, `min-width` e scroll intencional. Não foram ocultadas colunas, ações, campos ou mensagens. A inspeção autenticada confirmou a sessão ADMIN, navegação, filtros, formulário, ficha, lista Kanban, empresas e entrevistas.
 
-1. `src/components/page-header.tsx`: cabeçalho editorial compartilhado com marcador institucional, breadcrumb textual “Workspace RGA”, título com escala responsiva, subtítulo com largura legível e ações alinhadas; props e comportamento inalterados.
-2. `src/app/(app)/postings/screen.tsx`: classes semânticas apenas na tabela e no wrapper (`rga-data-table-wrap`, `rga-data-table`, `rga-data-table__row`), mantendo links, filtros, menus, publicação e contratos existentes.
-3. `src/app/globals.css`: camada escopada ao workspace com tokens derivados de `--color-*`, grid extremamente sutil no canvas, cabeçalho editorial, foco visível, superfícies, tabela com overflow externo, estados de hover e adaptação mobile. As cores anteriormente fixas em tabela, campos, estágios e estados foram substituídas por `color-mix`/tokens para compatibilidade com claro/escuro.
+A ferramenta de navegador sandbox não expõe controle de viewport. As capturas novas foram preservadas com a dimensão efetiva retornada pela ferramenta, não rotuladas artificialmente como 1440×900, 1024×768 ou 390×844. Portanto, a matriz obrigatória de três viewports, zoom 200%, modo escuro e papel `LIMITED_TEAM_MEMBER` permanece **BLOQUEADA**, não declarada como cumprida. As capturas são evidência de renderização, não prova isolada de comportamento.
 
-Não foram adicionadas dependências. Não houve alteração em `src/lib`, `src/server`, Prisma, autenticação, handlers, componentes DISC, pareceres ou integrações.
+As seis capturas novas foram verificadas com Pillow e têm exatamente **893×768 px**, em RGB: `candidate-profile.webp`, `clients.webp`, `interviews.webp`, `pipeline-kanban.webp`, `posting-new.webp` e `postings.webp`.
 
-## Testes e validação
+## Arquivos da Rodada 3
 
-- `npm ci`: executado anteriormente na preparação da branch; lockfile sem alteração.
+Código alterado, exclusivamente visual:
+
+- `src/app/globals.css`
+- `src/app/(app)/clients/page.tsx`
+- `src/app/(app)/interviews/screen.tsx`
+- `src/app/(app)/postings/[id]/page.tsx`
+- `src/app/(app)/postings/screen.tsx`
+- `src/components/candidate-profile.tsx`
+- `src/components/contacts-table.tsx`
+- `src/components/recruiting-board.tsx`
+
+Evidências novas:
+
+- `docs/evidencias/rga-visual/rodada-3/depois/clients.webp`
+- `docs/evidencias/rga-visual/rodada-3/depois/candidate-profile.webp`
+- `docs/evidencias/rga-visual/rodada-3/depois/interviews.webp`
+- `docs/evidencias/rga-visual/rodada-3/depois/pipeline-kanban.webp`
+- `docs/evidencias/rga-visual/rodada-3/depois/posting-new.webp`
+- `docs/evidencias/rga-visual/rodada-3/depois/postings.webp`
+
+Não foram alterados `src/server/`, `src/lib/` de lógica, `src/app/api/`, `prisma/`, configurações de build/deploy, dependências, lockfile, testes existentes, DISC, parecer ou infraestrutura.
+
+## Gate técnico
+
+- `npm ci`: executado na preparação da branch; lockfile sem alteração.
 - `npx prisma migrate deploy`: concluído no PostgreSQL local descartável; 53 migrações aplicadas.
-- Seed fictício: concluído; dados não reais e isolados localmente.
-- Login ADMIN pelo formulário normal: aprovado em `http://127.0.0.1:3005`.
-- Sessão autenticada: dashboard, vagas, funil, talentos, empresas, entrevistas e tarefas carregaram com dados fictícios.
-- `npm run typecheck`: aprovado.
-- `npm run build`: aprovado; compilação das rotas concluída, 69 páginas estáticas geradas.
-- `npm test`: 68 arquivos aprovados, 38 ignorados; 637 testes aprovados e 480 ignorados. Permanece 1 falha em `src/server/text/__tests__/host.test.ts`: o ambiente retornou `Memory grew by more than 512 MB` onde o teste espera `ran out of heap`. Nenhum teste, limite ou código de extração foi alterado.
-- `git diff --check`: executado após a atualização deste relatório, sem erros de whitespace.
+- Fixtures: sintéticas, reproduzíveis pelo script fora do repositório `/tmp/seed-rga-round2.cjs`.
+- Login ADMIN: aprovado pelo fluxo normal em `http://127.0.0.1:3005`.
+- `npm run typecheck`: **PASS** após as mudanças da Rodada 3.
+- `npm test`: **1 falha preexistente reproduzida**, 68 arquivos aprovados, 38 ignorados; 637 testes aprovados, 480 ignorados, 1 falha em `src/server/text/__tests__/host.test.ts`. No HEAD da Rodada 3 e em worktree limpo de `origin/homolog` (`c300da6`) o teste recebe `Memory grew by more than 512 MB` onde espera `ran out of heap`. Nenhum teste, limite ou código de extração foi alterado.
+- `npm run build`: **PASS**; Next.js compilou e gerou 69 páginas.
+- `git diff --check`: **PASS**; sem erros de whitespace.
 
-## Interações e limites
+## Critérios eliminatórios e risco residual
 
-A sessão autenticada confirmou navegação e renderização de filtros, busca, links, formulário de tarefa, ações de vaga, listagem de talentos, agenda e permissões visíveis para ADMIN. Não foram executadas mutações destrutivas nem mensagens, e nenhum dado real foi acessado. DnD, edição completa, teclado, zoom, dark mode e a conta LIMITED_TEAM_MEMBER ainda precisam de uma rodada manual/automatizada com viewport controlável para evidência formal.
+Não há alteração funcional, segredo, dado real, integração externa nova, merge ou deploy. Typecheck e build passaram; a única falha da suíte foi reproduzida no baseline homolog, portanto é preexistente e deve ser submetida ao aceite explícito do responsável. Permanecem bloqueios honestos para a aprovação visual final: não há comparativos equivalentes novos para todas as rotas; viewport 1440/1024/390, zoom, tema escuro, teclado completo, DnD persistente e papel restrito não foram formalmente cobertos nesta sessão. A auditoria independente deve considerar esses limites; esta branch não declara autoaprovação nem nota final.
 
 ## Auditoria do diff
 
-Arquivos alterados nesta Rodada 2:
-
-- `src/app/globals.css`
-- `src/app/(app)/postings/screen.tsx`
-- `src/components/page-header.tsx`
-- `docs/rga-auditoria-visual-antigravity.md`
-- `docs/evidencias/rga-visual/rodada-2/antes/*.webp`
-- `docs/evidencias/rga-visual/rodada-2/depois/*.webp`
-
-Arquivos de DISC, parecer profissional, autenticação, banco, integrações e infraestrutura não foram alterados. O script de seed permaneceu fora do repositório em `/tmp/seed-rga-round2.cjs`.
+O diff da Rodada 3 foi revisado contra o merge-base `c300da64b664b4facb7bb3b7dca0d8171cb9d6bd`. A única mudança estrutural é o uso do slot de `actions` do cabeçalho para renderizar o mesmo link de cadastro de empresa; href, texto, permissão e ícone são idênticos. As demais mudanças são classes/seletores visuais. Não houve merge, deploy, release, alteração de PRs Codex ou acesso a ambientes produtivos.
