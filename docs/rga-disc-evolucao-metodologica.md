@@ -1,6 +1,6 @@
 # ADR — Evolução do DISC RGA: motor experimental e ativação do instrumento atual
 
-Status: decisão de arquitetura e backlog de investigação (2026-11-26). Não é autorização de uso real nem entrega de novo instrumento.
+Status: decisão de arquitetura e backlog de investigação (2026-11-26). A [auditoria de finalização](rga-disc-finalizacao-metodologica.md) registra a decisão vigente de bloqueio para candidatos reais.
 
 ## Preservar o que existe
 Central DISC por profissional e fluxo nativo por participação, permissões, tokens de convite com expiração, respostas e revisão, histórico, resultados externos, PDF privado, reaproveitamento autorizado e integração ao parecer. Não introduzir segundo servidor, Python, PHP, Django, Svelte ou banco adicional.
@@ -18,7 +18,7 @@ Central DISC por profissional e fluxo nativo por participação, permissões, to
 5. Não adicionar chamadas externas para pontuar. Se houver interpretação assistida futura, manter opt-in, cotas, dados mínimos e revisão humana. Nenhuma decisão automática de contratação.
 
 ## Instrumento atual — bloqueio exato
-O fluxo nativo usa src/lib/native-disc.ts e src/server/native-disc.ts. São dez grupos de quatro adjetivos ordenados de 4 a 1 sem repetição. A chave provisória associa todas as linhas a D/I/S/C pela posição; a soma por dimensão vai de 10 a 40, com total 100. Não há evidência registrada de que esse mapeamento seja a correção oficial. RGA_DISC_APPROVED_KEY requer JSON com version inédita, reference documental e mapping com dez linhas, cada uma contendo D/I/S/C exatamente uma vez. O código verifica estrutura, não validade científica nem titularidade. Não configurar uma versão fictícia para contornar o bloqueio.
+O fluxo nativo usa `src/lib/native-disc.ts` e `src/server/native-disc.ts`. São dez grupos de quatro adjetivos ordenados de 4 a 1 sem repetição. A chave provisória associa D/I/S/C às posições de cada linha. A soma por dimensão vai de 10 a 40 e o total é 100. Essa regra permanece experimental. Após o PR #68, `RGA_DISC_APPROVED_KEY` requer manifesto versionado com edição, modalidade, finalidade, referências de manual, evidência, licença e aprovação, além da correspondência por ID para os 40 itens. O código verifica a estrutura e a imutabilidade da versão. A comprovação científica e a titularidade exigem validação documental antes de configurar a chave.
 
 Para homologar o instrumento vigente: obter formulário/origem e versão, direito de utilização/digitalização, chave verdadeira (cada adjetivo por linha), regras de pesos/normalização/empates e exemplos anonimizados de entrada e resultado esperado; reproduzir o cálculo antigo e comparar. Se o método não corresponder à soma posicional, adaptar o motor e validar os exemplos antes de configurar a chave. Evidência adequada de uso profissional e revisão humana permanecem requisitos para aplicação em recrutamento. Configuração em homologação, teste de convites/respostas/relatório com dados fictícios e aceite explícito antes de uso real. Não modificar RGA_DISC_TEST_ORG_ID, RGA_DISC_APPROVED_KEY ou permissões apenas para permitir convites.
 
