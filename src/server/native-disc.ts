@@ -68,16 +68,16 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   const expiresAt = new Date(Date.now() + days * 86400000);
   await db.$transaction(async tx => {
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId) ||
-        !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available }, select: { id: true } })) {
+        !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, ...(pilot ? { posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } } : {}) }, select: { id: true } })) {
       throw new Error('Participação indisponível.');
     }
-    if (!simulation) await checkImmutableKey(tx, ctx.orgId, scoringKey(false));
-    await tx.nativeDisc.updateMany({ where: { opportunityId, submittedAt: null, cancelledAt: null, ...(pilot ? { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } } : { NOT: { scoringKey: { path: ['version'], equals: pilotDiscVersion } } }) }, data: { cancelledAt: new Date() } });
+    if (!simulation && 'mapping' in key) await checkImmutableKey(tx, ctx.orgId, key);
+    await tx.nativeDisc.updateMany({ where: { opportunityId, submittedAt: null, cancelledAt: null, ...(pilot ? { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } } : { OR: [{ simulation: false }, { simulation: true, NOT: { scoringKey: { path: ['version'], equals: pilotDiscVersion } } }] }) }, data: { cancelledAt: new Date() } });
     const invite = await tx.nativeDisc.create({ data: {
       opportunityId, createdById: ctx.userId!, tokenHash: fingerprint(token), expiresAt,
       questionnaireVersion, scoringKey: key, simulation,
     }, select: { id: true } });
-    await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: 'disc.invited', subjectType: 'opportunity',
+    await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: pilot ? 'disc.pilot_invited' : 'disc.invited', subjectType: 'opportunity',
       subjectId: opportunityId, payload: { assessmentId: invite.id, simulation, ...(pilot ? { pilot: true } : {}), expiresAt: expiresAt.toISOString() } });
   });
   return { token, name: opportunity.contact.name, title: opportunity.posting.title,
@@ -113,10 +113,10 @@ export async function emailDisc(ctx: SessionContext, token: string, origin: stri
 export async function cancelDisc(ctx: SessionContext, id: string) {
   requireRecruitingAccess(ctx);
   await db.$transaction(async tx => {
-    const row = await tx.nativeDisc.findFirst({ where: { id, opportunity: { orgId: ctx.orgId } }, select: { opportunityId: true } });
+    const row = await tx.nativeDisc.findFirst({ where: { id, opportunity: { orgId: ctx.orgId } }, select: { opportunityId: true, simulation: true, scoringKey: true } });
     if (!row) return;
     const updated = await tx.nativeDisc.updateMany({ where: { id, submittedAt: null, cancelledAt: null }, data: { cancelledAt: new Date() } });
-    if (updated.count) await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: 'disc.cancelled', subjectType: 'opportunity',
+    if (updated.count) await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: row.simulation && isPilotDiscKey(row.scoringKey) ? 'disc.pilot_cancelled' : 'disc.cancelled', subjectType: 'opportunity',
       subjectId: row.opportunityId, payload: { assessmentId: id } });
   });
 }
@@ -159,7 +159,7 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
         data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results } : {}) },
       });
       if (update.count && submit) await emitEvent(tx, { orgId, actorType: 'candidate', actorId: contactId,
-        verb: 'disc.submitted', subjectType: 'opportunity', subjectId: row.opportunityId, payload: { assessmentId: row.id, ...(pilot ? { pilot: true, consentVersion: pilotDiscConsentVersion } : {}), ...(!pilot && repeated ? { quality: inconclusive ? 'inconclusive' : 'attention' } : {}) } });
+        verb: pilot ? 'disc.pilot_submitted' : 'disc.submitted', subjectType: 'opportunity', subjectId: row.opportunityId, payload: { assessmentId: row.id, ...(pilot ? { pilot: true, consentVersion: pilotDiscConsentVersion } : {}), ...(!pilot && repeated ? { quality: inconclusive ? 'inconclusive' : 'attention' } : {}) } });
       return update.count === 1;
     });
     if (!updated) return { error: 'O preenchimento mudou em outra aba ou o link venceu. Recarregue para conferir.' };
