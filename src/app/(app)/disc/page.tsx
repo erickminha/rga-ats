@@ -6,8 +6,8 @@ import { canManageRecruiting, isAdmin, requireSession } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { DiscInterpretationEditor, DiscInvite, DiscManage } from '@/components/native-disc-controls';
-import { realDiscAvailable } from '@/server/native-disc';
-import { authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { pilotDiscAvailable, pilotDiscUsage, realDiscAvailable } from '@/server/native-disc';
+import { isPilotDiscKey, authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const colors = { D: '#B42318', I: '#F9C82B', S: '#23734D', C: '#116DA9' };
 const date = (when: Date) => when.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -28,6 +28,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       AND e."subjectType" = 'opportunity' AND e.verb = 'disc.whatsapp_confirmed'
       AND d."submittedAt" IS NULL AND d."cancelledAt" IS NULL AND d."expiresAt" > ${deadline}
   `).map(row => row.id));
+  const pilotCompleted = { simulation: true, scoringKey: { path: ['version'], equals: 'rga-piloto-sem-pontuacao-1' }, submittedAt: { not: null } } satisfies Prisma.NativeDiscWhereInput;
   const inconclusiveResult = { results: { path: ['quality'], equals: 'inconclusive' } } satisfies Prisma.NativeDiscWhereInput;
   const cases: Record<string, Prisma.NativeDiscWhereInput> = {
     gerado: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0, emailedAt: null, id: { notIn: [...confirmedWhatsapp] } },
@@ -35,9 +36,9 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     preenchendo: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: { gt: 0 } },
     inconclusivo: inconclusiveResult,
     sinalizado: { results: { path: ['quality'], equals: 'attention' }, reviewedAt: null },
-    processamento: { NOT: inconclusiveResult, submittedAt: { not: null }, reviewedAt: null, results: { path: ['analysis'], equals: Prisma.AnyNull } },
+    processamento: { NOT: [inconclusiveResult, pilotCompleted], submittedAt: { not: null }, reviewedAt: null, results: { path: ['analysis'], equals: Prisma.AnyNull } },
     revisao: { submittedAt: { not: null }, reviewedAt: null, NOT: { results: { path: ['analysis'], equals: Prisma.AnyNull } } },
-    concluido: { reviewedAt: { not: null } },
+    concluido: { OR: [{ reviewedAt: { not: null } }, pilotCompleted] },
     expirado: { expiresAt: { lte: deadline }, submittedAt: null, cancelledAt: null },
     cancelado: { cancelledAt: { not: null } },
   };
@@ -56,17 +57,21 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     contact: { isAnonymized: false, retentionHold: false,
       ...(params.candidato ? { name: { contains: params.candidato, mode: 'insensitive' } } : {}) },
   }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: 100, select: {
-    id: true, status: true, contact: { select: { name: true, emails: true } }, posting: { select: { title: true, clientCompany: { select: { name: true } } } },
+    id: true, status: true, contact: { select: { name: true, emails: true } }, posting: { select: { title: true, state: true, clientCompany: { select: { name: true } } } },
     _count: { select: { nativeDiscs: { where: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline } } } } },
     nativeDiscs: { where: filterDiscs, orderBy: { createdAt: 'desc' }, take: 20,
       select: { id: true, createdById: true, simulation: true, scoringKey: true, createdAt: true, emailedAt: true, expiresAt: true, submittedAt: true, cancelledAt: true, reviewedAt: true, revision: true, results: true } },
   } });
   const test = ctx.orgId === process.env.RGA_DISC_TEST_ORG_ID;
-  const canInvite = test || realDiscAvailable();
+  const real = realDiscAvailable();
+  const pilot = !real && isAdmin(ctx) && pilotDiscAvailable(ctx.orgId);
+  const usage = pilot ? await pilotDiscUsage(ctx.orgId) : null;
+  const canInvite = test || real || (pilot && !!usage && usage.issued < usage.limit);
   return <main className="grid gap-4 p-5">
     <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
     <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
-    {!canInvite && <p className="text-sm">Geração de convites bloqueada: a administração precisa configurar a metodologia DISC autorizada. Não é possível gerar links reais enquanto essa etapa estiver pendente.</p>}
+    {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Validação controlada DISC · {usage.issued}/{usage.limit} convites</h2><p>{usage.completed} respostas concluídas. Pontuações experimentais exclusivamente para conferência do método; sem classificação de candidatos, uso em parecer ou seleção. Cada emissão ou renovação consome um convite.</p>{usage.issued >= usage.limit && <p>Limite atingido. Revise os resultados antes de ampliar a validação.</p>}</section>}
+    {!canInvite && !pilot && <p className="text-sm">Geração de convites bloqueada: a administração precisa configurar a metodologia DISC autorizada. Não é possível gerar links reais enquanto essa etapa estiver pendente.</p>}
     {isAdmin(ctx) && <Link className="underline" href="/settings/ia">Configurar inteligência artificial</Link>}
     <form className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="modo" value="vagas" />
@@ -90,25 +95,31 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     {opportunities.map(item => <section key={item.id} className="rga-card grid gap-3 p-4">
       <h2 className="font-semibold"><Link href={'/candidates/' + item.id}>{item.contact.name}</Link></h2>
       <p>{item.posting?.title} {item.posting?.clientCompany && '· ' + item.posting.clientCompany.name}</p>
-      {canInvite && item.status === 'ACTIVE' && (!test || (item.contact.emails.length > 0 &&
-        item.contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) &&
-        <DiscInvite opportunityId={item.id} test={test} hasActiveInvite={item._count.nativeDiscs > 0} />}
+      {canInvite && item.status === 'ACTIVE' && (() => {
+        const fictional = test && item.contact.emails.length > 0 && item.contact.emails.every(email => email.toLowerCase().endsWith('.invalid'));
+        if (fictional || real || (pilot && usage && usage.issued < usage.limit && item.posting && item.posting.state !== 'CLOSED')) return <DiscInvite opportunityId={item.id} test={fictional} pilot={!fictional && !real && pilot} hasActiveInvite={item._count.nativeDiscs > 0} />;
+        return null;
+      })()}
       {item.status !== 'ACTIVE' && <p className="text-sm">Convite indisponível: a participação não está ativa.</p>}
-      {test && item.status === 'ACTIVE' && (!item.contact.emails.length || item.contact.emails.some(email => !email.toLowerCase().endsWith('.invalid'))) && <p className="text-sm">Simulação indisponível: use um cadastro fictício com e-mail terminado em .invalid.</p>}
+      {test && !pilot && !real && item.status === 'ACTIVE' && (!item.contact.emails.length || item.contact.emails.some(email => !email.toLowerCase().endsWith('.invalid'))) && <p className="text-sm">Simulação indisponível: use um cadastro fictício com e-mail terminado em .invalid.</p>}
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
+        const pilotRow = row.simulation && isPilotDiscKey(row.scoringKey);
         const inconclusive = isInconclusiveDisc(row.results);
         const flagged = isFlaggedDisc(row.results);
         const historical = !row.simulation && !authorizedDiscKey(row.scoringKey);
         const qualityReviewed = inconclusive && (row.results as Record<string, unknown>).qualityReviewed === true;
-        const label = historical ? 'Histórico · metodologia não confirmada' : inconclusive ? 'Inconclusivo' : row.reviewedAt ? 'Concluído' : flagged ? 'Sinalizado para revisão' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
+        const label = pilotRow && row.submittedAt ? 'Participação voluntária concluída' : historical ? 'Histórico · metodologia não confirmada' : inconclusive ? 'Inconclusivo' : row.reviewedAt ? 'Concluído' : flagged ? 'Sinalizado para revisão' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
           +row.expiresAt <= Date.now() ? 'Expirado' : row.revision ? 'Em preenchimento' : (row.emailedAt || confirmedWhatsapp.has(row.id)) ? 'Aguardando resposta' : 'Convite gerado';
-        const scores = (inconclusive ? null : row.results) as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
+        const experimental = pilotRow && isAdmin(ctx) ? (row.results as { experimentalScores?: Scores; experimentalQuality?: string } | null) : null;
+        const scores = (pilotRow || inconclusive ? null : row.results) as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
         const analysis = scores && (scores.analysis ?? localDiscInterpretation(scores));
         const version = (row.scoringKey as { version?: string } | null)?.version;
         return <article className="grid gap-2 border-t border-line pt-3" key={row.id}>
-          <h3 className="font-medium">{label}{row.simulation && ' · Simulação'}</h3>
+          <h3 className="font-medium">{label}{pilotRow ? ' · Validação experimental' : row.simulation && ' · Simulação'}</h3>
           <p className="text-sm">{staffNames.get(row.createdById) ?? 'Responsável indisponível'} · Criado em {date(row.createdAt)} · Prazo até {date(row.expiresAt)}{row.emailedAt && ' · Enviado em ' + date(row.emailedAt)}{row.submittedAt && ' · Respondido em ' + date(row.submittedAt)}</p>
+          {experimental?.experimentalQuality === 'repeated' && <p className="text-sm">Sequência repetida: tentativa experimental sem pontuação.</p>}
+          {experimental?.experimentalScores && <section className="grid gap-2 rounded-card border border-line p-3"><p className="font-medium">Conferência matemática · não usar em seleção</p>{dimensions.map(d => <div key={d} className="grid grid-cols-[4rem_1fr] items-center gap-2"><span>{d} {experimental.experimentalScores![d]}</span><div aria-hidden="true" className="h-2 rounded bg-[#F5F5F5]"><div className="h-2 rounded" style={{ backgroundColor: colors[d], width: (experimental.experimentalScores![d] / 40 * 100) + '%' }} /></div></div>)}<p className="text-sm">Soma posicional provisória, sem norma ou perfil profissional validado.</p></section>}
           {inconclusive && <p className="text-sm">Tentativa preservada, sem pontuação. {qualityReviewed ? 'Ocorrência revisada.' : 'Aguardando revisão da ocorrência.'} Gere outro link se precisar solicitar nova tentativa.</p>}
           {inconclusive && !qualityReviewed && <DiscManage id={row.id} action="review" label="Revisar ocorrência inconclusiva" />}
           {flagged && <p className="text-sm">A tentativa tem um sinal de qualidade que merece conferência humana. Considere o contexto ou solicite uma nova tentativa.</p>}
@@ -121,7 +132,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
           </>}
           {!row.submittedAt && !row.cancelledAt && <DiscManage id={row.id} action="cancel" />}
           {!historical && row.submittedAt && !row.reviewedAt && scores?.analysis && <DiscInterpretationEditor id={row.id} revision={row.revision} analysis={scores.analysis} />}
-          {!historical && !flagged && !inconclusive && row.submittedAt && !row.reviewedAt && (!scores?.analysis || scores.aiPending) && <DiscManage id={row.id} action="prepare" />}
+          {!pilotRow && !historical && !flagged && !inconclusive && row.submittedAt && !row.reviewedAt && (!scores?.analysis || scores.aiPending) && <DiscManage id={row.id} action="prepare" />}
           {!historical && row.submittedAt && !row.reviewedAt && scores?.analysis && <DiscManage id={row.id} action="review" label={flagged ? "Revisar ocorrência e concluir avaliação" : undefined} />}
           {isAdmin(ctx) && realDiscAvailable() && row.reviewedAt && !row.simulation && <DiscManage id={row.id} action="recalculate" />}
           {row.reviewedAt && <Link className="underline" href={'/candidates/' + item.id}>Abrir ficha e preparar parecer</Link>}

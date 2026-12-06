@@ -75,6 +75,31 @@ import { db } from '@/lib/db';
 import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
+  it('permite piloto voluntário com participante real e somas isoladas sem gerar parecer', async () => {
+    const { org, stages, admin } = await createOrg();
+    const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga piloto', slug: 'disc-piloto', state: 'INTERNAL' } });
+    const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, emails: ['voluntario@example.com'] });
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_WORKSPACE_ID', org.id);
+    vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
+    try {
+      await expect(createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true)).rejects.toThrow();
+      await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow();
+      const invite = await createDiscInvite(ctx, opportunity.id, 7, false, true);
+      expect(await candidateDisc(invite.token)).toMatchObject({ pilot: true });
+      expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toHaveProperty('error');
+      expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true, pilotConsent: true })).toEqual({ done: true });
+      const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      expect(row.simulation).toBe(true);
+      expect(row.results).toEqual({ pilot: true, consentVersion: 'rga-piloto-adesao-2', experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version });
+      await expect(prepareDisc(ctx, row.id)).rejects.toThrow();
+      await expect(reviewDisc(ctx, row.id)).rejects.toThrow();
+      expect(await db.recruitingAssessment.findUnique({ where: { opportunityId: opportunity.id } })).toBeNull();
+      for (let i = 1; i < 10; i++) await createDiscInvite(ctx, opportunity.id, 7, false, true);
+      await expect(createDiscInvite(ctx, opportunity.id, 7, false, true)).rejects.toThrow('Limite de 10 convites');
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_invited' } })).toBe(10);
+    } finally { vi.unstubAllEnvs(); }
+  });
   it('permite configurar IA apenas a administradores e limita modelos autorizados', async () => {
     const { org, admin } = await createOrg();
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
