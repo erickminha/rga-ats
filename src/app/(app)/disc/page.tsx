@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { DiscInterpretationEditor, DiscInvite, DiscManage } from '@/components/native-disc-controls';
 import { realDiscAvailable } from '@/server/native-disc';
-import { dimensions, localDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { dimensions, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const colors = { D: '#B42318', I: '#F9C82B', S: '#23734D', C: '#116DA9' };
 const date = (when: Date) => when.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -28,11 +28,13 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       AND e."subjectType" = 'opportunity' AND e.verb = 'disc.whatsapp_confirmed'
       AND d."submittedAt" IS NULL AND d."cancelledAt" IS NULL AND d."expiresAt" > ${deadline}
   `).map(row => row.id));
+  const inconclusiveResult = { results: { path: ['quality'], equals: 'inconclusive' } } satisfies Prisma.NativeDiscWhereInput;
   const cases: Record<string, Prisma.NativeDiscWhereInput> = {
     gerado: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0, emailedAt: null, id: { notIn: [...confirmedWhatsapp] } },
     aguardando: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0, OR: [{ emailedAt: { not: null } }, { id: { in: [...confirmedWhatsapp] } }] },
     preenchendo: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: { gt: 0 } },
-    processamento: { submittedAt: { not: null }, reviewedAt: null, results: { path: ['analysis'], equals: Prisma.AnyNull } },
+    inconclusivo: inconclusiveResult,
+    processamento: { NOT: inconclusiveResult, submittedAt: { not: null }, reviewedAt: null, results: { path: ['analysis'], equals: Prisma.AnyNull } },
     revisao: { submittedAt: { not: null }, reviewedAt: null, NOT: { results: { path: ['analysis'], equals: Prisma.AnyNull } } },
     concluido: { reviewedAt: { not: null } },
     expirado: { expiresAt: { lte: deadline }, submittedAt: null, cancelledAt: null },
@@ -78,7 +80,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       </select></label>
       <label className="grid text-sm">Situação <select name="situacao" defaultValue={params.situacao} className="rounded-field border border-line p-2">
         {Object.entries({ '': 'Todas', novo: 'Não solicitado', gerado: 'Convite gerado', aguardando: 'Aguardando resposta', preenchendo: 'Em preenchimento',
-          processamento: 'Aguardando processamento', revisao: 'Aguardando revisão', concluido: 'Concluído', expirado: 'Expirado', cancelado: 'Cancelado' }).map(([value,label]) =>
+          inconclusivo: 'Inconclusivo', processamento: 'Aguardando processamento', revisao: 'Aguardando revisão', concluido: 'Concluído', expirado: 'Expirado', cancelado: 'Cancelado' }).map(([value,label]) =>
           <option key={value} value={value}>{label}</option>)}
       </select></label>
       <button className="rounded-field border border-line px-4 py-2 font-medium">Buscar candidatos</button>
@@ -94,14 +96,18 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       {test && item.status === 'ACTIVE' && (!item.contact.emails.length || item.contact.emails.some(email => !email.toLowerCase().endsWith('.invalid'))) && <p className="text-sm">Simulação indisponível: use um cadastro fictício com e-mail terminado em .invalid.</p>}
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
-        const label = row.reviewedAt ? 'Concluído' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
+        const inconclusive = isInconclusiveDisc(row.results);
+        const qualityReviewed = inconclusive && (row.results as Record<string, unknown>).qualityReviewed === true;
+        const label = inconclusive ? 'Inconclusivo' : row.reviewedAt ? 'Concluído' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
           +row.expiresAt <= Date.now() ? 'Expirado' : row.revision ? 'Em preenchimento' : (row.emailedAt || confirmedWhatsapp.has(row.id)) ? 'Aguardando resposta' : 'Convite gerado';
-        const scores = row.results as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
+        const scores = (inconclusive ? null : row.results) as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
         const analysis = scores && (scores.analysis ?? localDiscInterpretation(scores));
         const version = (row.scoringKey as { version?: string } | null)?.version;
         return <article className="grid gap-2 border-t border-line pt-3" key={row.id}>
           <h3 className="font-medium">{label}{row.simulation && ' · Simulação'}</h3>
           <p className="text-sm">{staffNames.get(row.createdById) ?? 'Responsável indisponível'} · Criado em {date(row.createdAt)} · Prazo até {date(row.expiresAt)}{row.emailedAt && ' · Enviado em ' + date(row.emailedAt)}{row.submittedAt && ' · Respondido em ' + date(row.submittedAt)}</p>
+          {inconclusive && <p className="text-sm">Tentativa preservada, sem pontuação. {qualityReviewed ? 'Ocorrência revisada.' : 'Aguardando revisão da ocorrência.'} Gere outro link se precisar solicitar nova tentativa.</p>}
+          {inconclusive && !qualityReviewed && <DiscManage id={row.id} action="review" label="Revisar ocorrência inconclusiva" />}
           {scores && analysis && <>
             <p>{analysis.profile} · {version} · {scores.provider === 'manual' ? 'Revisão humana' : scores.provider && scores.provider !== 'local' ? 'IA · ' + scores.model : 'Modelo local'}</p>
             {dimensions.map(d => <div key={d} className="grid grid-cols-[3rem_1fr] items-center gap-2">
@@ -111,7 +117,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
           </>}
           {!row.submittedAt && !row.cancelledAt && <DiscManage id={row.id} action="cancel" />}
           {row.submittedAt && !row.reviewedAt && scores?.analysis && <DiscInterpretationEditor id={row.id} revision={row.revision} analysis={scores.analysis} />}
-          {row.submittedAt && !row.reviewedAt && (!scores?.analysis || scores.aiPending) && <DiscManage id={row.id} action="prepare" />}
+          {!inconclusive && row.submittedAt && !row.reviewedAt && (!scores?.analysis || scores.aiPending) && <DiscManage id={row.id} action="prepare" />}
           {row.submittedAt && !row.reviewedAt && scores?.analysis && <DiscManage id={row.id} action="review" />}
           {isAdmin(ctx) && row.reviewedAt && !row.simulation && <DiscManage id={row.id} action="recalculate" />}
           {row.reviewedAt && <Link className="underline" href={'/candidates/' + item.id}>Abrir ficha e preparar parecer</Link>}

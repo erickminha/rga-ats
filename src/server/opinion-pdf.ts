@@ -1,4 +1,5 @@
 import { PDFDocument, PageSizes, StandardFonts, rgb } from 'pdf-lib';
+import { rgaTalentBank } from '@/server/rga-workspace';
 import { db } from '@/lib/db';
 import { readBrand } from '@/lib/brand';
 import { appLocale } from '@/lib/i18n';
@@ -115,13 +116,13 @@ export async function makeOpinionPdf({
 }
 
 export async function orgOpinionBrand(orgId: string) {
-  const org = await db.organization.findUnique({ where: { id: orgId }, select: { name: true, brand: true, logoFile: true } });
+  const org = await db.organization.findUnique({ where: { id: orgId }, select: { name: true, slug: true, brand: true, logoFile: true } });
   if (!org) return null;
   const file = org.logoFile;
   const mime = file?.mime ?? '';
   const bytes = file?.orgId === orgId && !file.deletePendingAt && file.size <= 3_000_000 && ['image/png', 'image/jpeg'].includes(mime)
     ? await readStoredFile(file.key).catch(() => undefined) : undefined;
-  return { name: org.name, color: readBrand(org.brand).color, logo: bytes ? { bytes, mime } : undefined };
+  return { name: org.name, rga: Boolean(rgaTalentBank({ id: orgId, slug: org.slug })), color: readBrand(org.brand).color, logo: bytes ? { bytes, mime } : undefined };
 }
 
 export function pdfResponse(bytes: Uint8Array, download = false) {

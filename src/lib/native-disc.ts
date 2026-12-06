@@ -22,6 +22,12 @@ export const groups = [
 export type ScoringKey = { version: string; mapping: readonly (readonly Dimension[])[] };
 export const provisionalKey: ScoringKey = { version: 'rga-posicional-provisoria-1', mapping: groups.map(() => dimensions) };
 
+export const inconclusiveDiscMessage = 'Seu teste foi inconclusivo. Por favor, mantenha a atenção e marque as opções que realmente refletem seus traços de personalidade.';
+
+export function isInconclusiveDisc(value: unknown) {
+  return !!value && typeof value === 'object' && 'quality' in value && value.quality === 'inconclusive';
+}
+
 export function validGroup(value: unknown): value is number[] {
   return Array.isArray(value) && value.length === 4 && [1, 2, 3, 4].every(rank => value.includes(rank));
 }

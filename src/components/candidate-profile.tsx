@@ -1,11 +1,12 @@
+import { rgaTalentBank } from '@/server/rga-workspace';
 import { CorrectHireForm } from '@/components/correct-hire-form';
 import { ProfessionalReferences } from '@/components/professional-references';
 import { readReferenceAnswers, referenceOpinionLine, referenceQuestions, referenceStatuses } from '@/lib/professional-references';
 import { OriginalResume } from '@/components/original-resume';
 import { ResumePreview } from '@/components/resume-preview';
-import { dimensions, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
+import { dimensions, discProfile, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
 import { OpinionEditor } from '@/components/opinion-editor';
-import { opinionTemplates } from '@/lib/professional-opinion';
+import { opinionTemplates, rgaOpinionLayout } from '@/lib/professional-opinion';
 import { recommendationLabels, requirementLabels } from '@/lib/competency-assessment';
 import { availabilityLabels, formatSalary, readCareerProfile } from '@/lib/talent-profile';
 import { aiConfigured as opinionAiConfigured } from '@/server/ai-client';
@@ -113,7 +114,7 @@ export async function CandidateProfile({ id }: { id: string }) {
         contact: { include: { resumeFile: true, caseStudies: { orderBy: { position: 'asc' } } } },
         applicationResume: true,
         referenceCheck: { include: { references: { orderBy: { createdAt: 'asc' }, include: { attempts: { orderBy: { occurredAt: 'desc' } } } } } },
-        recruitingAssessment: { include: { opinionVersions: { orderBy: { version: 'desc' }, select: { version: true, issuedAt: true } } } },
+        recruitingAssessment: { include: { opinionVersions: { orderBy: { version: 'desc' }, select: { version: true, issuedAt: true, content: true } } } },
         posting: {
           include: {
             planSteps: { orderBy: { order: 'asc' } },
@@ -137,7 +138,7 @@ export async function CandidateProfile({ id }: { id: string }) {
     }),
     db.organization.findUnique({
       where: { id: ctx.orgId },
-      select: { name: true, hideFeedbackUntilSubmitted: true, requireOfferApproval: true, opinionTemplate: true, referenceQuestionnaire: true, whatsappTemplates: true },
+      select: { name: true, slug: true, hideFeedbackUntilSubmitted: true, requireOfferApproval: true, opinionTemplate: true, referenceQuestionnaire: true, whatsappTemplates: true },
     }),
     db.stage.findMany({ where: { orgId: ctx.orgId }, orderBy: { order: 'asc' }, include: { postingExclusions: true } }),
     db.archiveReason.findMany({ where: { orgId: ctx.orgId }, orderBy: { name: 'asc' } }),
@@ -243,15 +244,18 @@ export async function CandidateProfile({ id }: { id: string }) {
   const testDisc = ctx.orgId === process.env.RGA_DISC_TEST_ORG_ID && contact.emails.length > 0
     && contact.emails.every(email => email.toLowerCase().endsWith('.invalid'));
   const native = !contact.isAnonymized && !contact.retentionHold && !opportunity.confidential ? await db.nativeDisc.findFirst({
-    where: { opportunityId: id, reviewedAt: { not: null }, simulation: testDisc, opportunity: { orgId: ctx.orgId } },
-    orderBy: [{ reviewedAt: 'desc' }, { id: 'desc' }], select: { results: true, answers: true, scoringKey: true, simulation: true },
+    where: { opportunityId: id, ...(testDisc ? {} : { simulation: false }), opportunity: { orgId: ctx.orgId } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { results: true, answers: true, scoringKey: true, simulation: true, submittedAt: true, reviewedAt: true, cancelledAt: true, expiresAt: true, revision: true },
   }) : null;
   const nativeResult = native?.results as Record<string, unknown> | null;
-  const nativeAnalysis = validatedDiscInterpretation(nativeResult?.analysis);
+  const nativeInconclusive = isInconclusiveDisc(nativeResult);
+  const nativeAnalysis = native?.reviewedAt && !native.cancelledAt && !nativeInconclusive
+    ? validatedDiscInterpretation(nativeResult?.analysis) : null;
   const nativeScores = native && nativeAnalysis ? scoreDisc(native.answers, native.scoringKey as unknown as ScoringKey) : null;
-  const nativeBehavior = nativeScores && nativeAnalysis ? [
+  const nativeBehavior = nativeScores && nativeAnalysis && !native?.simulation ? [
     dimensions.map(d => d + ' ' + nativeScores[d]).join(' · '),
-    native?.simulation ? 'SIMULAÇÃO — sem validade para seleção real' : 'Tendências autorrelatadas — DISC',
+    'Tendências autorrelatadas — DISC',
     nativeAnalysis.expected, nativeAnalysis.detail, nativeAnalysis.attention, nativeAnalysis.environment, nativeAnalysis.interview,
   ].join('\n') : '';
   const referenceCheck = opportunity.referenceCheck;
@@ -266,16 +270,23 @@ export async function CandidateProfile({ id }: { id: string }) {
   const preferences = readCareerProfile(contact.careerProfile);
   const review = readInterview(assessment?.competencyInterview);
   const opinionPrefill = {
-    education: preferences.education || resume?.education.map(({ degree, field, school }) => [degree, field, school].filter(Boolean).join(' · ')).join('\n') || '',
-    history: preferences.experience || resume?.experience.map(({ title, company }) => [title, company].filter(Boolean).join(' · ')).join('\n') || '',
+    education: preferences.education || resume?.education.map(({ degree, field, school, start, end }) =>
+      [degree, field, school, [start, end].filter(Boolean).join(' a ')].filter(Boolean).join(' · ')).join('\n') || '',
+    history: preferences.experience || resume?.experience.map(({ title, company, start, end }) =>
+      [title, company, [start, end].filter(Boolean).join(' a ')].filter(Boolean).join(' · ')).join('\n') || '',
     experience: contact.headline ?? '',
     interview: (review?.completed ? review.answers.map((answer, i) => answer.evidence ? review.questions[i] + '\n' + answer.evidence : '').filter(Boolean).join('\n\n') : '') || visibleFeedback[0]?.summary || '',
-    competencies: (review?.answers.flatMap((answer, i) => answer.score === null ? [] : [review.questions[i] + ' — ' + review.scale[answer.score - 1]]).join('\n') || preferences.skills || ''),
+    competencies: [
+      review?.completed ? review.answers.flatMap((answer, i) => answer.score === null ? [] :
+        [review.questions[i] + ' — ' + review.scale[answer.score - 1]]).join('\n') : '',
+      preferences.skills || resume?.skills.length ? 'Competências declaradas: ' + (preferences.skills || resume?.skills.join(', ')) : '',
+    ].filter(Boolean).join('\n\n'),
     requirements: review?.requirements.filter(({ result }) => result !== 'UNVERIFIED').map(({ label, result }) => label + ' — ' + requirementLabels[result as keyof typeof requirementLabels]).join('\n') || '',
     behavior: nativeBehavior || (discComplete ? [['D', 'I', 'S', 'C'].filter(d => disc[d]).map(d => d.toUpperCase() + ' ' + disc[d]).join(' · '), disc.profile, disc.traits, disc.development].filter(Boolean).join('\n') : ''),
-    strengths: nativeAnalysis?.strengths.join('\n') || (discComplete ? disc.strengths ?? '' : ''),
+    strengths: (nativeBehavior ? nativeAnalysis?.strengths.join('\n') : '') || (discComplete ? disc.strengths ?? '' : ''),
     instruments: [review?.completed ? 'Entrevista por competências' : '', nativeBehavior || discComplete ? 'Inventário comportamental DISC (tendências autorrelatadas)' : ''].filter(Boolean).join('\n'),
-    recommendation: review?.recommendation ? [recommendationLabels[review.recommendation as keyof typeof recommendationLabels], review.justification].filter(Boolean).join('\n') : '',
+    concerns: nativeBehavior && nativeAnalysis ? nativeAnalysis.attention : '',
+    recommendation: review?.completed && review.recommendation ? [recommendationLabels[review.recommendation as keyof typeof recommendationLabels], review.justification].filter(Boolean).join('\n') : '',
   };
   const availability = preferences.availability;
   const selectionFacts = [
@@ -656,7 +667,22 @@ export async function CandidateProfile({ id }: { id: string }) {
           {!contact.isAnonymized && <CompetencyInterviewForm key={`competency-${opportunity.id}`} id={opportunity.id}
             plan={readPlan(opportunity.posting?.competencyPlan)} review={readInterview(assessment?.competencyInterview)}
             requirements={postingRequirements(opportunity.posting?.matchCriteria, opportunity.posting?.content)} postingId={opportunity.postingId} />}
-          {!contact.isAnonymized && opportunity.postingId && <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>Solicitar DISC / acompanhar avaliação</Link>}
+          {native && <section className={surface + ' grid gap-2 p-4'}>
+            <h3 className="font-medium">Avaliação DISC {native.simulation ? 'simulada' : 'da participação'}</h3>
+            {native.simulation && <p className="text-sm">Simulação para homologação, sem validade para seleção.</p>}
+            <p className="text-sm">{nativeInconclusive ? 'Tentativa inconclusiva, sem pontuação' :
+              native.cancelledAt ? 'Convite cancelado' : native.reviewedAt ? 'Revisado pela equipe' :
+              native.submittedAt ? 'Aguardando revisão humana' : native.expiresAt <= new Date() ? 'Convite expirado' :
+              native.revision ? 'Em preenchimento' : 'Convite gerado'}</p>
+            {nativeScores && nativeAnalysis && <>
+              <p className="text-sm">DISC RGA · {textRecord(native.scoringKey).version} · {dimensions.map(d => d + ' ' + nativeScores[d]).join(' · ')}</p>
+              <p className="text-sm">{discProfile(nativeScores)} · {nativeAnalysis.expected}</p>
+            </>}
+          </section>}
+          {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && opportunity.postingId &&
+            <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>
+              {native?.submittedAt && !native.reviewedAt ? 'Abrir revisão e histórico DISC' : 'Solicitar DISC / acompanhar avaliação'}
+            </Link>}
           {!contact.isAnonymized && <RecruitingAssessmentForm key={opportunity.id}
             id={opportunity.id} screening={textRecord(assessment?.screening)} disc={disc} discComplete={discComplete}
             discFileId={assessment?.discFileId ?? null} previousDiscs={previousDiscs.filter(row => textRecord(row.disc).instrument !== simulationDiscInstrument).map((row) => ({
@@ -682,10 +708,10 @@ export async function CandidateProfile({ id }: { id: string }) {
               attempts: attempts.map(attempt => ({ id: attempt.id, at: attempt.occurredAt.toISOString(),
                 channel: attempt.channel, result: attempt.result, actor: staffName(attempt.actorId) })),
             }))} />}
-          {!contact.isAnonymized && <OpinionEditor referenceOptions={referenceOptions} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
+          {!contact.isAnonymized && <OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
             templates={opinionTemplates(org?.opinionTemplate).filter((item) => !item.inactive)}
             revision={assessment?.opinionDraftAt?.toISOString() ?? ''}
-            issued={assessment?.opinionVersions.map(({ version, issuedAt }) => ({ version, date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
+            issued={assessment?.opinionVersions.map(({ version, issuedAt, content }) => ({ version, docx: textRecord(content)._layout === rgaOpinionLayout, date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
             author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} />}
           {isAdmin(ctx) && !contact.isAnonymized ? (
             <PrivacyControls contactId={contact.id} onHold={contact.retentionHold} />

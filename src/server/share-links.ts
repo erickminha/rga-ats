@@ -130,7 +130,7 @@ const selectionForShortlist = {
   id: true, contactId: true, contact: { select: { name: true, headline: true } },
   applicationResume: { select: { id: true, orgId: true, contactId: true, deletePendingAt: true } },
   recruitingAssessment: { select: { opinion: true, opinionFinalizedAt: true,
-    opinionVersions: { orderBy: { version: 'desc' as const }, take: 1, select: { version: true, issuedAt: true } },
+    opinionVersions: { orderBy: { version: 'desc' as const }, take: 1, select: { version: true, issuedAt: true, content: true } },
     discFile: { select: { id: true, orgId: true, contactId: true, deletePendingAt: true } },
   } },
 } as const;
@@ -194,7 +194,7 @@ export async function readShortlistShare(payload: SharePayload) {
     const opinion = assessment?.opinionFinalizedAt && approval?.opinionHash === 'v2:' + versionHash ? content :
       assessment?.opinionFinalizedAt && approval?.opinionHash === hash(legacy) ? safeOpinion(legacy) : null;
     const opinionPdf = assessment?.opinionFinalizedAt && version && approval?.opinionPdfHash === versionHash
-      ? { content, version: version.version, issuedAt: version.issuedAt } : null;
+      ? { content, version: version.version, issuedAt: version.issuedAt, layout: textRecord(version.content)._layout } : null;
     const resumeId = publicFile(payload.orgId, candidate.contactId, candidate.applicationResume);
     const discId = publicFile(payload.orgId, candidate.contactId, assessment?.discFile ?? null);
     return { id: candidate.id, name: candidate.contact.name, headline: candidate.contact.headline, opinion, opinionPdf,
