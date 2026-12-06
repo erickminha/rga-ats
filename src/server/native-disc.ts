@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { isAdmin, requireRecruitingAccess, type SessionContext } from '@/lib/session';
-import { localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
+import { isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
 import { requestLimitActive, reserveRequest } from './request-limit';
 import { discAiConfiguration, reserveDiscAi } from './disc-ai-settings';
 import { lockIdentifiableContact } from './contact-lock';
@@ -109,7 +109,7 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
   const tokenHash = fingerprint(token);
   // Random invalid tokens never create rate-limit rows.
   const row = await db.nativeDisc.findUnique({ where: { tokenHash }, select: {
-    id: true, opportunityId: true, scoringKey: true, answers: true, revision: true, submittedAt: true,
+    id: true, opportunityId: true, scoringKey: true, answers: true, revision: true, submittedAt: true, results: true,
     expiresAt: true, cancelledAt: true, questionnaireVersion: true, simulation: true,
     opportunity: { select: { orgId: true, contactId: true, confidential: true, contact: { select: { name: true, isAnonymized: true, retentionHold: true, emails: true } },
       posting: { select: { title: true } }, org: { select: { name: true, logoFileId: true } } } },
@@ -119,24 +119,27 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
       (row.simulation && (row.opportunity.orgId !== process.env.RGA_DISC_TEST_ORG_ID || !contact.emails.length || !contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) ||
       +row.expiresAt <= Date.now() || row.questionnaireVersion !== questionnaireVersion) return null;
   if (!await reserveRequest('native-disc', [tokenHash], 100, 3600000)) return null;
-  if (row.submittedAt) return { done: true as const };
+  if (row.submittedAt) return isInconclusiveDisc(row.results) ? { inconclusive: true as const } : { done: true as const };
   if (change) {
     const { answers, revision, submit } = change;
     if (!validDraft(answers) || !Number.isSafeInteger(revision) || (submit && !answers.every(validGroup))) return { error: 'Confira os valores de 1 a 4 em cada grupo.' };
-    const results = submit ? scoreDisc(answers, row.scoringKey as unknown as ScoringKey) : undefined;
+    const inconclusive = submit && answers.every(group => group.every((rank, position) => rank === answers[0][position]));
+    const scores = submit && !inconclusive ? scoreDisc(answers, row.scoringKey as unknown as ScoringKey) : null;
+    const results = inconclusive ? { quality: 'inconclusive' } : scores ?
+      { ...scores, analysis: localDiscInterpretation(scores), provider: 'local', model: 'rga-local-1', tokens: null, aiPending: !row.simulation } : undefined;
     const { orgId, contactId } = row.opportunity;
     const updated = await db.$transaction(async tx => {
       if (!await lockIdentifiableContact(tx, orgId, contactId)) return false;
       const update = await tx.nativeDisc.updateMany({
         where: { id: row.id, revision, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() }, opportunity: available },
-        data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results: { ...results, analysis: localDiscInterpretation(results), provider: 'local', model: 'rga-local-1', tokens: null, aiPending: !row.simulation } } : {}) },
+        data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results } : {}) },
       });
       if (update.count && submit) await emitEvent(tx, { orgId, actorType: 'candidate', actorId: contactId,
-        verb: 'disc.submitted', subjectType: 'opportunity', subjectId: row.opportunityId, payload: { assessmentId: row.id } });
+        verb: 'disc.submitted', subjectType: 'opportunity', subjectId: row.opportunityId, payload: { assessmentId: row.id, ...(inconclusive ? { inconclusive: true } : {}) } });
       return update.count === 1;
     });
     if (!updated) return { error: 'O preenchimento mudou em outra aba ou o link venceu. Recarregue para conferir.' };
-    if (submit) return { done: true as const };
+    if (submit) return inconclusive ? { inconclusive: true as const } : { done: true as const };
     return { saved: revision + 1 };
   }
   return { name: contact.name, title: row.opportunity.posting?.title, organization: row.opportunity.org,
@@ -184,7 +187,7 @@ export async function prepareDisc(ctx: SessionContext, id: string) {
   requireRecruitingAccess(ctx);
   const pending = await db.nativeDisc.findFirst({ where: { id, submittedAt: { not: null }, reviewedAt: null, opportunity: { orgId: ctx.orgId, ...available } },
     include: { opportunity: { select: { contactId: true } } } });
-  if (!pending?.results) throw new Error('Avaliação indisponível.');
+  if (!pending?.results || isInconclusiveDisc(pending.results)) throw new Error('Avaliação indisponível.');
   const current = pending.results as Record<string, unknown>;
   if (current.analysis && current.aiPending !== true) return;
   if (!await reserveRequest('disc-interpretation', [id], 1, 60000)) throw new Error('A interpretação já está em processamento.');
@@ -210,7 +213,7 @@ export async function editDiscInterpretation(ctx: SessionContext, id: string, re
   await db.$transaction(async tx => {
     const row = await tx.nativeDisc.findFirst({ where: { id, submittedAt: { not: null }, reviewedAt: null, opportunity: { orgId: ctx.orgId, ...available } },
       include: { opportunity: { select: { contactId: true } } } });
-    if (!row || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId)) throw new Error('Avaliação indisponível.');
+    if (!row || isInconclusiveDisc(row.results) || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId)) throw new Error('Avaliação indisponível.');
     const scores = scoreDisc(row.answers, row.scoringKey as unknown as ScoringKey);
     const changed = await tx.nativeDisc.updateMany({ where: { id, revision, reviewedAt: null, opportunity: { orgId: ctx.orgId, ...available } },
       data: { revision: { increment: 1 }, results: { ...scores, analysis: { ...analysis, profile: localDiscInterpretation(scores).profile },
@@ -225,16 +228,30 @@ export async function editDiscInterpretation(ctx: SessionContext, id: string, re
 export async function reviewDisc(ctx: SessionContext, id: string) {
   requireRecruitingAccess(ctx);
   await db.$transaction(async tx => {
-    const row = await tx.nativeDisc.findFirst({ where: { id, submittedAt: { not: null }, opportunity: { orgId: ctx.orgId, ...available } },
+    const row = await tx.nativeDisc.findFirst({ where: { id, submittedAt: { not: null }, cancelledAt: null, opportunity: { orgId: ctx.orgId, ...available } },
       include: { opportunity: { select: { contactId: true } } } });
-    if (!row?.results || row.reviewedAt || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId) ||
-      !await tx.opportunity.findFirst({ where: { id: row.opportunityId, orgId: ctx.orgId, ...available }, select: { id: true } })) return;
+    if (!row?.results || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId) ||
+      !await tx.opportunity.findFirst({ where: { id: row.opportunityId, orgId: ctx.orgId, ...available }, select: { id: true } })) {
+      throw new Error('Avaliação DISC indisponível para revisão.');
+    }
+    if (row.reviewedAt) return;
+    if (isInconclusiveDisc(row.results)) {
+      if ((row.results as Record<string, unknown>).qualityReviewed === true) return;
+      const changed = await tx.nativeDisc.updateMany({
+        where: { id, revision: row.revision, reviewedAt: null, cancelledAt: null },
+        data: { results: { quality: 'inconclusive', qualityReviewed: true }, revision: { increment: 1 } },
+      });
+      if (!changed.count) throw new Error('A avaliação mudou. Revise novamente.');
+      await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: 'disc.reviewed_inconclusive', subjectType: 'opportunity',
+        subjectId: row.opportunityId, payload: { assessmentId: id } });
+      return;
+    }
     const scores = scoreDisc(row.answers, row.scoringKey as unknown as ScoringKey);
     const prepared = row.results as Record<string, unknown>;
     const validated = validatedDiscInterpretation(prepared.analysis);
     if (!validated) throw new Error('Prepare a interpretação antes de concluir a revisão.');
     const analysis = { ...validated, profile: localDiscInterpretation(scores).profile };
-    const changed = await tx.nativeDisc.updateMany({ where: { id, revision: row.revision, reviewedAt: null, opportunity: { orgId: ctx.orgId, ...available } }, data: { reviewedAt: new Date(), revision: { increment: 1 } } });
+    const changed = await tx.nativeDisc.updateMany({ where: { id, revision: row.revision, reviewedAt: null, cancelledAt: null, opportunity: { orgId: ctx.orgId, ...available } }, data: { reviewedAt: new Date(), revision: { increment: 1 } } });
     if (!changed.count) throw new Error('A avaliação mudou. Revise novamente.');
     if (!row.simulation) {
       const disc = { D: String(scores.D), I: String(scores.I), S: String(scores.S), C: String(scores.C), scaleMin: '10', scaleMax: '40',
@@ -257,7 +274,7 @@ export async function recalculateDisc(ctx: SessionContext, id: string) {
   await db.$transaction(async tx => {
     const row = await tx.nativeDisc.findFirst({ where: { id, simulation: false, submittedAt: { not: null }, reviewedAt: { not: null },
       opportunity: { orgId: ctx.orgId, ...available } }, include: { opportunity: { select: { contactId: true } } } });
-    if (!row || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId) ||
+    if (!row || isInconclusiveDisc(row.results) || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId) ||
         !await tx.opportunity.findFirst({ where: { id: row.opportunityId, orgId: ctx.orgId, ...available }, select: { id: true } })) throw new Error('Avaliação indisponível.');
     const previousKey = row.scoringKey as unknown as ScoringKey;
     if (previousKey.version === key.version) throw new Error('Não existe uma nova versão aprovada da metodologia.');

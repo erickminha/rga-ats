@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { candidateDiscAction } from '@/app/avaliacao-disc/actions';
-import { groups, instructions, validGroup } from '@/lib/native-disc';
+import { groups, inconclusiveDiscMessage, instructions, validGroup } from '@/lib/native-disc';
 
 type Draft = Extract<Awaited<ReturnType<typeof candidateDiscAction>>, { answers: number[][] }>;
 
@@ -11,6 +11,7 @@ export function CandidateDiscForm() {
   const [draft, setDraft] = useState<Draft>();
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
+  const [inconclusive, setInconclusive] = useState(false);
   const [error, setError] = useState('');
   const [busy, start] = useTransition();
   useEffect(() => {
@@ -21,13 +22,15 @@ export function CandidateDiscForm() {
       setToken(key);
       setDraft(undefined);
       setDone(false);
+      setInconclusive(false);
       setError('');
       candidateDiscAction(key).then(result => {
         if (current !== request) return;
         if (result?.answers) {
           setDraft(result);
           setStep(Math.max(0, result.answers.findIndex(group => !validGroup(group))));
-        } else if (result?.done) setDone(true);
+        } else if (result?.inconclusive) setInconclusive(true);
+        else if (result?.done) setDone(true);
         else setError(result?.error ?? 'Link inválido, expirado ou cancelado.');
       }).catch(() => {
         if (current === request) setError('Não foi possível abrir a avaliação. Recarregue a página.');
@@ -45,7 +48,8 @@ export function CandidateDiscForm() {
       try {
         const result = await candidateDiscAction(token, { answers: draft.answers, revision: draft.revision, submit });
         if (location.hash.slice(1) !== token) return;
-        if (result?.done) setDone(true);
+        if (result?.inconclusive) setInconclusive(true);
+        else if (result?.done) setDone(true);
         else if (typeof result?.saved === 'number') {
           setDraft({ ...draft, revision: result.saved });
           setStep(target);
@@ -57,7 +61,7 @@ export function CandidateDiscForm() {
     {draft?.organization.logoFileId && <img className="h-12 w-fit object-contain" alt={draft.organization.name} src={'/api/logo/' + draft.organization.logoFileId} />}
     <h1 className="text-2xl font-semibold">Avaliação DISC</h1>
     {error && <p role="alert">{error}</p>}
-    {done ? <p role="status">Respostas enviadas. Obrigado por participar!</p> : draft ? <>
+    {inconclusive ? <div role="status" className="grid gap-2"><p>{inconclusiveDiscMessage}</p><p>Peça um novo link à equipe de recrutamento para fazer outra tentativa.</p></div> : done ? <p role="status">Respostas enviadas. Obrigado por participar!</p> : draft ? <>
       <p>{draft.name} · {draft.title}</p>
       <p className="text-sm">{instructions}</p>
       <label className="grid gap-1 text-sm">{completed} de 10 grupos concluídos

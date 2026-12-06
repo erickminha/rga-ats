@@ -63,15 +63,20 @@ export function DiscInvite({ opportunityId, test, hasActiveInvite = false }: { o
   </div>;
 }
 
-export function DiscManage({ id, action }: { id: string; action: 'cancel' | 'prepare' | 'review' | 'recalculate' }) {
+export function DiscManage({ id, action, label }: { id: string; label?: string; action: 'cancel' | 'prepare' | 'review' | 'recalculate' }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState('');
   return <div>
     <button className="underline" disabled={busy} onClick={() => start(async () => {
       if (action === 'recalculate' && !window.confirm('Gerar uma avaliação separada com a nova metodologia aprovada, preservando a anterior?')) return;
-      const result = await manageDiscAction(id, action);
-      setError(result.error ?? '');
-    })}>{action === 'cancel' ? 'Cancelar link' : action === 'prepare' ? 'Enriquecer interpretação (IA, se habilitada)' : action === 'recalculate' ? 'Recalcular com nova chave aprovada' : 'Concluir revisão'}</button>
+      setError('');
+      try {
+        const result = await manageDiscAction(id, action);
+        setError(result.error ?? '');
+      } catch {
+        setError('Não foi possível confirmar a operação. Atualize a página e confira a situação da avaliação.');
+      }
+    })}>{busy ? 'Aguarde…' : label ?? (action === 'cancel' ? 'Cancelar link' : action === 'prepare' ? 'Enriquecer interpretação (IA, se habilitada)' : action === 'recalculate' ? 'Recalcular com nova chave aprovada' : 'Concluir revisão')}</button>
     {error && <p role="alert">{error}</p>}
   </div>;
 }

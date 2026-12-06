@@ -1,3 +1,5 @@
+import { makeRgaOpinionPdf } from '@/server/rga-opinion-document';
+import { rgaOpinionLayout } from '@/lib/professional-opinion';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import { readShortlistShare, resolveShare } from '@/server/share-links';
@@ -17,9 +19,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (kind === 'parecer' && candidate.opinionPdf) {
     const brand = await orgOpinionBrand(share.orgId);
     if (!brand) return missing();
-    const { content, issuedAt, version } = candidate.opinionPdf;
-    return pdfResponse(await makeOpinionPdf({ metadata: { candidate: candidate.name, posting: presentation.title,
-      client: presentation.client, author: '', organization: brand.name }, content, issuedAt, version, color: brand.color, logo: brand.logo }));
+    const { content, issuedAt, version, layout } = candidate.opinionPdf;
+    const document = { metadata: { candidate: candidate.name, posting: presentation.title,
+      client: presentation.client, author: '', organization: brand.name }, content, issuedAt, version, color: brand.color, logo: brand.logo };
+    return pdfResponse(await (layout === rgaOpinionLayout ? makeRgaOpinionPdf(document) : makeOpinionPdf(document)));
   }
   const fileId = kind === 'curriculo' ? candidate.resumeId : kind === 'disc' ? candidate.discId : null;
   if (!fileId) return missing();

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { dimensions, discProfile, groups, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
-const answers = groups.map(() => [4, 3, 2, 1]);
+const repeated = groups.map(() => [4, 3, 2, 1]);
+const answers = groups.map((_, index) => index === 9 ? [3, 4, 2, 1] : [4, 3, 2, 1]);
 
 describe('Instrumento DISC nativo', () => {
   it('preserva a estrutura e soma 100 com a chave provisória', () => {
     expect(groups).toHaveLength(10);
-    expect(scoreDisc(answers, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
+    expect(scoreDisc(repeated, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
     expect(provisionalKey.version).toBe('rga-posicional-provisoria-1');
   });
 
@@ -97,18 +98,32 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       expect(await candidateDisc(invite.token, { answers, revision: 1, submit: true })).toEqual({ done: true });
       const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id, submittedAt: { not: null } } });
       await db.recruitingAssessment.create({ data: { opportunityId: opportunity.id, disc: { profile: 'Histórico' } } });
-      expect(row.results).toMatchObject({ D: 40, provider: 'local', analysis: { profile: 'D/I' } });
+      expect(row.results).toMatchObject({ D: 39, provider: 'local', analysis: { profile: 'D/I' } });
       const edit = { ...localDiscInterpretation({ D: 40, I: 30, S: 20, C: 10 }), detail: 'Texto revisado pela recrutadora.' };
       await expect(editDiscInterpretation({ ...ctx, orgId: other.id }, row.id, row.revision, edit)).rejects.toThrow();
       await editDiscInterpretation(ctx, row.id, row.revision, edit);
       await expect(editDiscInterpretation(ctx, row.id, row.revision, edit)).rejects.toThrow();
+      await expect(reviewDisc({ ...ctx, orgId: other.id }, row.id)).rejects.toThrow('indisponível');
       await reviewDisc(ctx, row.id);
+      await reviewDisc(ctx, row.id);
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.reviewed', subjectId: opportunity.id } })).toBe(1);
       expect((await db.recruitingAssessment.findUniqueOrThrow({ where: { opportunityId: opportunity.id } })).disc).toEqual({ profile: 'Histórico' });
-      expect((await db.nativeDisc.findUniqueOrThrow({ where: { id: row.id } })).results).toMatchObject({ D: 40, provider: 'manual', analysis: { detail: 'Texto revisado pela recrutadora.' } });
+      expect((await db.nativeDisc.findUniqueOrThrow({ where: { id: row.id } })).results).toMatchObject({ D: 39, provider: 'manual', analysis: { detail: 'Texto revisado pela recrutadora.' } });
       expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.submitted' } })).toBe(1);
+      const inconclusive = await createDiscInvite(ctx, extra.id, 7, true);
+      expect(await candidateDisc(inconclusive.token, { answers: repeated, revision: 0, submit: true })).toEqual({ inconclusive: true });
+      expect(await candidateDisc(inconclusive.token)).toEqual({ inconclusive: true });
+      const attempt = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: extra.id } });
+      expect(attempt.results).toEqual({ quality: 'inconclusive' });
+      expect(attempt.answers).toEqual(repeated);
+      await expect(prepareDisc(ctx, attempt.id)).rejects.toThrow('indisponível');
+      await reviewDisc(ctx, attempt.id);
+      expect(await db.nativeDisc.findUniqueOrThrow({ where: { id: attempt.id } })).toMatchObject({
+        reviewedAt: null, results: { quality: 'inconclusive', qualityReviewed: true },
+      });
       const simulation = await createDiscInvite(ctx, extra.id, 7, true);
-      await candidateDisc(simulation.token, { answers, revision: 0, submit: true });
-      const simulated = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: extra.id } });
+      expect(await candidateDisc(simulation.token, { answers, revision: 0, submit: true })).toEqual({ done: true });
+      const simulated = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: extra.id, id: { not: attempt.id } } });
       await reviewDisc(ctx, simulated.id);
       expect(await db.recruitingAssessment.findUnique({ where: { opportunityId: extra.id } })).toBeNull();
       const expiring = await createDiscInvite(ctx, opportunity.id, 1, true);

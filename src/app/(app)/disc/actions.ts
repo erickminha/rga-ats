@@ -29,7 +29,10 @@ export async function manageDiscAction(id: string, action: 'cancel' | 'prepare' 
   try {
     if (action === 'cancel') await cancelDisc(ctx, id);
     else if (action === 'prepare') await prepareDisc(ctx, id);
-    else if (action === 'review') await reviewDisc(ctx, id);
+    else if (action === 'review') {
+      await reviewDisc(ctx, id);
+      revalidatePath('/candidates/[id]', 'page');
+    }
     else if (action === 'recalculate') await recalculateDisc(ctx, id);
     else return { error: 'Operação inválida.' };
     revalidatePath('/disc');
