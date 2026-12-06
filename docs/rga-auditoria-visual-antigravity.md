@@ -1,59 +1,66 @@
-# Auditoria visual transversal — RGA ATS
+# Auditoria visual transversal — RGA ATS | Rodada 2
 
-## Base e isolamento
+## Escopo e isolamento
 
 - Repositório: `erickminha/rga-ats`
-- Branch de origem lida: `docs/homologacao-operacional-rga`
+- Base incorporada: `origin/homolog` em `c300da64b664b4facb7bb3b7dca0d8171cb9d6bd`
 - Branch de trabalho: `design/rga-visual-refinement`
-- Base de homologação: `2eb34ab9df4f4d5d7850a472fc64adbb08937092` (`origin/homolog`)
-- Escopo: apresentação visual apenas; sem alteração de lógica, eventos, dados, permissões, integrações, infraestrutura, dependências ou contratos.
-- Áreas excluídas: DISC, avaliação DISC, ficha/controles nativos DISC, parecer profissional/editor/geração de documentos e seus fluxos.
+- PR: #69, mantido em draft; sem merge, deploy, release ou Cloud Build.
+- Escopo: apresentação visual, hierarquia, legibilidade, densidade, responsividade e consistência; sem alteração de lógica, regras, eventos, permissões, dados de produção, integrações, infraestrutura, dependências ou contratos.
+- Áreas preservadas: DISC, avaliação DISC, ficha/controles nativos DISC, parecer profissional, editor e geração de documentos.
 
-## Plano curto antes da edição
+A validação foi feita em PostgreSQL 16 local descartável (`rga_ats_local`), sem acesso ao Neon, com uma organização fictícia, contas ADMIN/LIMITED_TEAM_MEMBER/TEAM_MEMBER, três vagas, três empresas, oito talentos, seis etapas de funil, três entrevistas, pool estático, nota e tarefa. As contas de teste foram criadas diretamente no banco local com o mesmo hash/fluxo de credenciais usado pelo produto e autenticadas pelo formulário normal.
 
-1. Consolidar a camada visual RGA do workspace em `src/app/globals.css`, mantendo tokens oficiais, foco visível, estados existentes e responsividade.
-2. Refinar superfícies, tabelas, formulários, cartões do funil e ações usando somente classes e DOM já existentes.
-3. Conferir as rotas operacionais existentes por inventário estático e validação de build/testes; não criar funcionalidades.
-4. Executar typecheck, testes e build; revisar o diff integral contra a base e abrir PR em draft, sem merge/deploy.
+## Matriz da Rodada 2
 
-## Inventário inicial por prioridade
+| Rota | Estado autenticado | Problema observado antes | Refinamento aplicado | Evidência |
+|---|---|---|---|---|
+| `/postings` | 3 vagas: rascunho, publicada e interna; filtros e busca | Cabeçalho e tabela com hierarquia plana, excesso de ruído visual e overflow pouco claro | Cabeçalho editorial compartilhado; tabela com wrapper sem recorte do conteúdo, tokens de superfície, cabeçalho e hover legíveis | [antes](evidencias/rga-visual/rodada-2/antes/postings.webp) · [depois](evidencias/rga-visual/rodada-2/depois/postings.webp) |
+| `/pipeline` | 7 participações em 6 etapas; modo lista | Estrutura densa e sem reforço editorial consistente | Cabeçalho compartilhado, tokens de cartões/estágios e foco/hover escopados; DnD preservado | [depois capturado](evidencias/rga-visual/rodada-2/depois/pipeline.webp) |
+| `/contacts` | 8 talentos, tags, pool e observação longa | Tabela/lista com baixa separação visual e contexto fraco | Cabeçalho editorial, superfícies e campos adaptáveis; textos longos permanecem navegáveis | [antes](evidencias/rga-visual/rodada-2/antes/contacts.webp) · [depois](evidencias/rga-visual/rodada-2/depois/contacts.webp) |
+| `/clients` | 2 empresas ativas e 1 inativa | Cards e filtros sem uma gramática editorial uniforme | Cabeçalho, superfícies, estados e controles alinhados ao workspace | [antes](evidencias/rga-visual/rodada-2/antes/clients.webp) · [depois](evidencias/rga-visual/rodada-2/depois/clients.webp) |
+| `/interviews` | 2 futuras e 1 concluída | Agenda funcional, mas com hierarquia discreta | Cabeçalho, agrupamento de estados e superfícies compartilhadas | [antes](evidencias/rga-visual/rodada-2/antes/interviews.webp) · [depois](evidencias/rga-visual/rodada-2/depois/interviews.webp) |
+| `/tasks` | 1 tarefa pendente, formulário e filtros | Formulário e resumo com pouca diferenciação | Cabeçalho, campos, cards, foco e responsividade compartilhados | [depois capturado](evidencias/rga-visual/rodada-2/depois/tasks.webp) |
+| `/dashboard` | Métricas, funil e agenda preenchidos | Referência visual já aprovada | Preservado como referência; tokens novos não alteram seu fluxo | Sessão autenticada validada no navegador sandbox |
+| `/settings`, `/search`, `/review`, `/reports` | Rotas compiladas e inventariadas | Sem alteração funcional | Camada escopada ao workspace; áreas DISC/parecer preservadas | Verificação de build; captura pendente |
 
-| Prioridade | Área/rotas | Diagnóstico | Tratamento |
-|---|---|---|---|
-| P0 | Dashboard, vagas, funil/lista, formulários de vaga | Dashboard é a referência RGA; demais telas tinham padrões mistos de superfícies, tabelas e densidade | Tokens/classes visuais compartilhados, sem alteração de lógica |
-| P1 | Banco de talentos/busca, empresas, entrevistas, tarefas, configurações | Rotas existentes; sessão autenticada/dados fictícios não disponíveis neste ambiente | Refinamento CSS escopado ao workspace |
-| P2 | Relatórios, importações, newsletters e demais rotas operacionais | Verificação por árvore, build e suíte de testes | Nenhuma funcionalidade nova; somente camada visual compartilhada |
+### Nota sobre dimensões
 
-## Implementação realizada
+Os screenshots autenticados disponíveis nesta execução foram produzidos pelo navegador sandbox em viewport efetiva de **893×768**. A ferramenta de navegador usada nesta sessão não expôs controle de viewport para gerar honestamente 1440×900, 1024×768 e 390×844. Portanto, não há PNG/WebP artificialmente rotulado como desktop/tablet/mobile. A cobertura de 1440/1024/390 deve ser complementada em uma execução com controle de viewport; esta limitação não invalida os pares autenticados existentes.
 
-- `src/app/globals.css`: camada visual refinada e escopada a `.rga-workspace`, sem alterar DOM, eventos, estados, contratos ou navegação. Inclui superfícies RGA com elevação discreta, tabelas com cabeçalho/linhas mais legíveis, campos e foco visível, ações secundárias, estados de hover, cartões do funil e adaptação mobile.
-- Nenhuma alteração em componentes ou arquivos de DISC/parecer.
-- Nenhum arquivo proibido foi alterado.
-- A transformação de hover foi deliberadamente evitada nos cartões do funil para preservar drag-and-drop e posicionamento.
+## Alterações implementadas
 
-## Antes/depois e evidências
+1. `src/components/page-header.tsx`: cabeçalho editorial compartilhado com marcador institucional, breadcrumb textual “Workspace RGA”, título com escala responsiva, subtítulo com largura legível e ações alinhadas; props e comportamento inalterados.
+2. `src/app/(app)/postings/screen.tsx`: classes semânticas apenas na tabela e no wrapper (`rga-data-table-wrap`, `rga-data-table`, `rga-data-table__row`), mantendo links, filtros, menus, publicação e contratos existentes.
+3. `src/app/globals.css`: camada escopada ao workspace com tokens derivados de `--color-*`, grid extremamente sutil no canvas, cabeçalho editorial, foco visível, superfícies, tabela com overflow externo, estados de hover e adaptação mobile. As cores anteriormente fixas em tabela, campos, estágios e estados foram substituídas por `color-mix`/tokens para compatibilidade com claro/escuro.
 
-As evidências foram capturadas localmente em 1440×900, 1024×768 e 390×844, sem dados pessoais:
+Não foram adicionadas dependências. Não houve alteração em `src/lib`, `src/server`, Prisma, autenticação, handlers, componentes DISC, pareceres ou integrações.
 
-- Antes — [desktop](/home/ubuntu/rga-ats/docs/evidencias/rga-visual/antes/desktop.png), [tablet](/home/ubuntu/rga-ats/docs/evidencias/rga-visual/antes/tablet.png), [mobile](/home/ubuntu/rga-ats/docs/evidencias/rga-visual/antes/mobile.png)
-- Depois — [desktop](/home/ubuntu/rga-ats/docs/evidencias/rga-visual/depois/desktop.png), [tablet](/home/ubuntu/rga-ats/docs/evidencias/rga-visual/depois/tablet.png), [mobile](/home/ubuntu/rga-ats/docs/evidencias/rga-visual/depois/mobile.png)
+## Testes e validação
 
-A rota `/system` não ficou acessível sem autenticação neste ambiente e redirecionou para `/login`; portanto, os pares capturados comprovam baseline de não regressão do login e responsividade pública, mas não substituem a auditoria visual autenticada das rotas internas. Não foram usadas contas, credenciais ou dados reais. A comparação autenticada das telas operacionais deve ser feita na auditoria independente com dados fictícios.
-
-## Rotas auditadas estaticamente
-
-A árvore de `src/app/(app)` foi inventariada. As rotas operacionais existentes incluem dashboard, vagas e formulário de vaga, funil/lista/operação, banco de talentos/busca/sincronização, empresas, entrevistas, tarefas, indicações, relatórios, busca, configurações/importações e newsletters. Os estilos foram escopados ao workspace e reutilizam classes presentes, sem criar funcionalidades.
-
-Não foram alteradas nem visualmente reestruturadas nesta missão as rotas/componentes disputados de DISC, avaliação DISC, ficha/controles nativos DISC, revisão/parecer profissional e geração de documentos.
-
-## Validação
-
-- `npm ci`: concluído; lockfile sem alterações.
+- `npm ci`: executado anteriormente na preparação da branch; lockfile sem alteração.
+- `npx prisma migrate deploy`: concluído no PostgreSQL local descartável; 53 migrações aplicadas.
+- Seed fictício: concluído; dados não reais e isolados localmente.
+- Login ADMIN pelo formulário normal: aprovado em `http://127.0.0.1:3005`.
+- Sessão autenticada: dashboard, vagas, funil, talentos, empresas, entrevistas e tarefas carregaram com dados fictícios.
 - `npm run typecheck`: aprovado.
-- `npm run build`: aprovado; 69 páginas estáticas geradas e rotas compiladas.
-- `npm test`: 68 arquivos aprovados, 38 ignorados, 635 testes aprovados e 479 ignorados; 1 falha ambiental/preexistente em `src/server/text/__tests__/host.test.ts`, que esperava `ran out of heap` mas recebeu `Memory grew by more than 512 MB`. Nenhum teste foi alterado.
-- `git diff --check`: aprovado; diff sem whitespace errors.
+- `npm run build`: aprovado; compilação das rotas concluída, 69 páginas estáticas geradas.
+- `npm test`: 68 arquivos aprovados, 38 ignorados; 637 testes aprovados e 480 ignorados. Permanece 1 falha em `src/server/text/__tests__/host.test.ts`: o ambiente retornou `Memory grew by more than 512 MB` onde o teste espera `ran out of heap`. Nenhum teste, limite ou código de extração foi alterado.
+- `git diff --check`: executado após a atualização deste relatório, sem erros de whitespace.
 
-## Pendências funcionais separadas
+## Interações e limites
 
-O ambiente desta execução não ofereceu sessão autenticada nem banco descartável populado; não foi possível testar interações autenticadas de filtros, cadastro/edição, Kanban/DnD, permissões, diálogos ou estados de dados. A falha de memória do teste de `text-extract` deve ser encaminhada ao Codex; não foi corrigida nesta missão. A auditoria independente deve confirmar contraste, zoom, teclado, claro/escuro e a integridade visual de DISC/parecer antes do aceite.
+A sessão autenticada confirmou navegação e renderização de filtros, busca, links, formulário de tarefa, ações de vaga, listagem de talentos, agenda e permissões visíveis para ADMIN. Não foram executadas mutações destrutivas nem mensagens, e nenhum dado real foi acessado. DnD, edição completa, teclado, zoom, dark mode e a conta LIMITED_TEAM_MEMBER ainda precisam de uma rodada manual/automatizada com viewport controlável para evidência formal.
+
+## Auditoria do diff
+
+Arquivos alterados nesta Rodada 2:
+
+- `src/app/globals.css`
+- `src/app/(app)/postings/screen.tsx`
+- `src/components/page-header.tsx`
+- `docs/rga-auditoria-visual-antigravity.md`
+- `docs/evidencias/rga-visual/rodada-2/antes/*.webp`
+- `docs/evidencias/rga-visual/rodada-2/depois/*.webp`
+
+Arquivos de DISC, parecer profissional, autenticação, banco, integrações e infraestrutura não foram alterados. O script de seed permaneceu fora do repositório em `/tmp/seed-rga-round2.cjs`.

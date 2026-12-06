@@ -109,8 +109,8 @@ export function PostingsScreen({ data }: { data: Awaited<ReturnType<typeof loadP
             }
           />
         ) : (
-          <div className="overflow-x-auto rounded-card bg-surface">
-            <table className="w-full min-w-[860px] border-collapse text-sm">
+          <div className="rga-data-table-wrap overflow-x-auto rounded-card bg-surface">
+            <table className="rga-data-table w-full min-w-[860px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line text-left">
                   {[
@@ -141,7 +141,7 @@ export function PostingsScreen({ data }: { data: Awaited<ReturnType<typeof loadP
                       isAdmin={data.isAdmin}
                       requireApproval={data.org?.requirePostingApproval ?? false}
                     >
-                      <tr className="transition-colors duration-[120ms] hover:bg-muted/60">
+                      <tr className="rga-data-table__row transition-colors duration-[120ms] hover:bg-muted/60">
                         <td className="px-3 py-2.5 font-medium">
                           <Link href={`/postings/${p.id}`} className="flex items-center gap-3 hover:underline">
                             <Orb seed={p.id} size={24} />
