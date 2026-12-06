@@ -64,6 +64,9 @@ export function CandidateDiscForm() {
     {inconclusive ? <div role="status" className="grid gap-2"><p>{inconclusiveDiscMessage}</p><p>Peça um novo link à equipe de recrutamento para fazer outra tentativa.</p></div> : done ? <p role="status">Respostas enviadas. Obrigado por participar!</p> : draft ? <>
       <p>{draft.name} · {draft.title}</p>
       <p className="text-sm">{instructions}</p>
+      <details className="text-sm"><summary>Ver exemplo sem pontuação</summary>
+        <p className="mt-2">Num grupo ilustrativo, use 4 para a característica que mais combina com você, 1 para a que menos combina, e 3 e 2 para as demais. Escolha cada valor uma vez.</p>
+      </details>
       <label className="grid gap-1 text-sm">{completed} de 10 grupos concluídos
         <progress className="w-full accent-[#1581C9]" value={completed} max={10} />
       </label>

@@ -4,7 +4,7 @@ import { ProfessionalReferences } from '@/components/professional-references';
 import { readReferenceAnswers, referenceOpinionLine, referenceQuestions, referenceStatuses } from '@/lib/professional-references';
 import { OriginalResume } from '@/components/original-resume';
 import { ResumePreview } from '@/components/resume-preview';
-import { dimensions, discProfile, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
+import { authorizedDiscKey, dimensions, discProfile, isFlaggedDisc, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
 import { OpinionEditor } from '@/components/opinion-editor';
 import { opinionTemplates, rgaOpinionLayout } from '@/lib/professional-opinion';
 import { recommendationLabels, requirementLabels } from '@/lib/competency-assessment';
@@ -250,10 +250,12 @@ export async function CandidateProfile({ id }: { id: string }) {
   }) : null;
   const nativeResult = native?.results as Record<string, unknown> | null;
   const nativeInconclusive = isInconclusiveDisc(nativeResult);
+  const authorizedNative = authorizedDiscKey(native?.scoringKey);
+  const nativeHistorical = native && !native.simulation && !authorizedNative;
   const nativeAnalysis = native?.reviewedAt && !native.cancelledAt && !nativeInconclusive
     ? validatedDiscInterpretation(nativeResult?.analysis) : null;
   const nativeScores = native && nativeAnalysis ? scoreDisc(native.answers, native.scoringKey as unknown as ScoringKey) : null;
-  const nativeBehavior = nativeScores && nativeAnalysis && !native?.simulation ? [
+  const nativeBehavior = nativeScores && nativeAnalysis && authorizedNative && !native?.simulation ? [
     dimensions.map(d => d + ' ' + nativeScores[d]).join(' · '),
     'Tendências autorrelatadas — DISC',
     nativeAnalysis.expected, nativeAnalysis.detail, nativeAnalysis.attention, nativeAnalysis.environment, nativeAnalysis.interview,
@@ -285,9 +287,9 @@ export async function CandidateProfile({ id }: { id: string }) {
       const status = requirementLabels[result as keyof typeof requirementLabels];
       return result !== 'UNVERIFIED' && status ? [label + ' — ' + status] : [];
     }).join('\n') : '',
-    behavior: nativeBehavior || (discComplete ? [['D', 'I', 'S', 'C'].filter(d => disc[d]).map(d => d.toUpperCase() + ' ' + disc[d]).join(' · '), disc.profile, disc.traits, disc.development].filter(Boolean).join('\n') : ''),
-    strengths: (nativeBehavior ? nativeAnalysis?.strengths.join('\n') : '') || (discComplete ? disc.strengths ?? '' : ''),
-    instruments: [review?.completed ? 'Entrevista por competências' : '', nativeBehavior || discComplete ? 'Inventário comportamental DISC (tendências autorrelatadas)' : ''].filter(Boolean).join('\n'),
+    behavior: nativeBehavior,
+    strengths: nativeBehavior ? nativeAnalysis?.strengths.join('\n') || '' : '',
+    instruments: [review?.completed ? 'Entrevista por competências' : '', nativeBehavior ? 'Inventário comportamental DISC (tendências autorrelatadas)' : ''].filter(Boolean).join('\n'),
     concerns: nativeBehavior && nativeAnalysis ? nativeAnalysis.attention : '',
     recommendation: review?.completed && review.recommendation ? [recommendationLabels[review.recommendation as keyof typeof recommendationLabels], review.justification].filter(Boolean).join('\n') : '',
   };
@@ -673,9 +675,9 @@ export async function CandidateProfile({ id }: { id: string }) {
           {native && <section className={surface + ' grid gap-2 p-4'}>
             <h3 className="font-medium">Avaliação DISC {native.simulation ? 'simulada' : 'da participação'}</h3>
             {native.simulation && <p className="text-sm">Simulação para homologação, sem validade para seleção.</p>}
-            <p className="text-sm">{nativeInconclusive ? 'Tentativa inconclusiva, sem pontuação' :
+            <p className="text-sm">{nativeHistorical ? 'Registro histórico de metodologia não confirmada, preservado para consulta' : nativeInconclusive ? 'Tentativa inconclusiva, sem pontuação' :
               native.cancelledAt ? 'Convite cancelado' : native.reviewedAt ? 'Revisado pela equipe' :
-              native.submittedAt ? 'Aguardando revisão humana' : native.expiresAt <= new Date() ? 'Convite expirado' :
+              native.submittedAt ? (isFlaggedDisc(native.results) ? 'Sinalizado para revisão humana' : 'Aguardando revisão humana') : native.expiresAt <= new Date() ? 'Convite expirado' :
               native.revision ? 'Em preenchimento' : 'Convite gerado'}</p>
             {nativeScores && nativeAnalysis && <>
               <p className="text-sm">DISC RGA · {textRecord(native.scoringKey).version} · {dimensions.map(d => d + ' ' + nativeScores[d]).join(' · ')}</p>

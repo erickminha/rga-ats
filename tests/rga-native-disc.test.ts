@@ -1,14 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { dimensions, discProfile, groups, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { authorizedDiscKey, dimensions, discItemIds, discProfile, groups, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const repeated = groups.map(() => [4, 3, 2, 1]);
 const answers = groups.map((_, index) => index === 9 ? [3, 4, 2, 1] : [4, 3, 2, 1]);
+
+const authorizedFixture = {
+  version: 'versao-exclusiva-de-teste', questionnaire: questionnaireVersion,
+  engine: 'sum-ranks-4-1', state: 'authorized', purpose: 'recruiting', mode: 'remote', qualityRule: 'human-review',
+  authorEdition: 'Edição fictícia de teste', reference: 'Manual fictício',
+  licenseReference: 'Licença fictícia', evidenceReference: 'Evidência fictícia', approvalReference: 'Aprovação fictícia',
+  itemMapping: Object.fromEntries(discItemIds.flatMap((ids) => ids.map((id, index) => [id, dimensions[index]]))),
+};
 
 describe('Instrumento DISC nativo', () => {
   it('preserva a estrutura e soma 100 com a chave provisória', () => {
     expect(groups).toHaveLength(10);
     expect(scoreDisc(repeated, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
     expect(provisionalKey.version).toBe('rga-posicional-provisoria-1');
+  });
+
+  it('demonstra que a soma legada e a chave experimental são métodos diferentes', () => {
+    const flat = repeated.flat();
+    expect([0, 10, 20, 30].map(start => flat.slice(start, start + 10).reduce((sum, rank) => sum + rank, 0)))
+      .toEqual([27, 23, 27, 23]);
+    expect(scoreDisc(repeated, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
+  });
+
+  it('valida versões e procedência e pontua por ID de item com vetor sintético independente', () => {
+    const itemMapping = Object.fromEntries(discItemIds.flatMap((ids, row) =>
+      ids.map((id, col) => [id, dimensions[(col + (row < 5 ? 0 : 1)) % 4]])).reverse());
+    const key = authorizedDiscKey({ ...authorizedFixture, itemMapping });
+    expect(key && scoreDisc(answers, key)).toEqual({ D: 25, I: 34, S: 26, C: 15 });
+    expect(authorizedDiscKey({ ...authorizedFixture, licenseReference: '' })).toBeNull();
+    expect(authorizedDiscKey({ ...authorizedFixture, questionnaire: 'versão diferente' })).toBeNull();
+    expect(authorizedDiscKey({ ...authorizedFixture, state: 'experimental' })).toBeNull();
+    expect(authorizedDiscKey({ ...authorizedFixture, itemMapping: { ...itemMapping, 'g1-i1': 'I' } })).toBeNull();
+    expect(authorizedDiscKey({ ...provisionalKey, version: 'renomeada', reference: 'referência sem comprovação' })).toBeNull();
   });
 
   it('recusa avaliação incompleta, duplicidade, valor inválido e chave adulterada', () => {
@@ -131,12 +158,33 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       expect(await candidateDisc(expiring.token)).toBeNull();
     } finally { vi.unstubAllEnvs(); }
   });
+  it('sinaliza uma tentativa autorizada para revisão, rejeita divergência de versão e preserva a tentativa', async () => {
+    const { org, stages, admin } = await createOrg();
+    const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga fictícia', slug: 'disc-sinalizado' } });
+    const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, emails: ['teste@example.invalid'] });
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
+    try {
+      const invite = await createDiscInvite(ctx, opportunity.id, 7, false);
+      expect(await candidateDisc(invite.token, { answers: repeated, revision: 0, submit: true })).toEqual({ done: true });
+      const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      expect(row.results).toMatchObject({ quality: 'attention', D: 40, aiPending: false });
+      await expect(prepareDisc(ctx, row.id)).rejects.toThrow('indisponível');
+      await reviewDisc(ctx, row.id);
+      expect(await db.event.findFirst({ where: { orgId: org.id, verb: 'disc.reviewed' } }))
+        .toMatchObject({ payload: { assessmentId: row.id, qualityReviewed: true } });
+      vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify({ ...authorizedFixture, licenseReference: 'Outra licença fictícia' }));
+      await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow('nova versão aprovada');
+      expect(await db.nativeDisc.count({ where: { opportunityId: opportunity.id } })).toBe(1);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('tenta o próximo provedor autorizado e registra apenas metadados e interpretação validada', async () => {
     const { org, stages, admin } = await createOrg();
     const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga de teste IA', slug: 'disc-teste-ia' } });
     const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, name: 'Nome fictício omitido' });
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'TEAM_MEMBER' };
-    vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify({ ...provisionalKey, version: 'aprovada-apenas-no-teste', reference: 'documento fictício' }));
+    vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
     vi.stubEnv('RGA_ALLOW_EXTERNAL_AI', 'true');
     vi.stubEnv('RGA_DISC_AI_PROVIDERS', 'groq,openai');
     vi.stubEnv('RGA_DISC_AI_DAILY_LIMIT', '2');

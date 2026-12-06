@@ -5,7 +5,7 @@ type Dimension = typeof dimensions[number];
 export type Scores = Record<Dimension, number>;
 
 export const questionnaireVersion = 'rga-disc-1';
-export const instructions = 'Preencha as seções a seguir de acordo com o seu estilo de comportamento, utilizando números de 4 a 1, sendo 4 para a característica mais representativa e 1 para a menos representativa. Não é permitido repetir os valores dentro de cada grupo. Não escolha o que você gostaria de ser, mas sim o que você realmente é. Seja completamente honesto e siga o seu instinto.';
+export const instructions = 'Preencha as seções a seguir de acordo com o seu estilo de comportamento, utilizando números de 4 a 1, sendo 4 para a característica mais representativa e 1 para a menos representativa. Não é permitido repetir os valores dentro de cada grupo. Escolha de acordo com o seu comportamento habitual.';
 export const groups = [
   ['Direcionado', 'Influente', 'Estável', 'Cuidadoso'],
   ['Confiante em si', 'Otimista', 'Deliberado', 'Contido'],
@@ -21,6 +21,53 @@ export const groups = [
 
 export type ScoringKey = { version: string; mapping: readonly (readonly Dimension[])[] };
 export const provisionalKey: ScoringKey = { version: 'rga-posicional-provisoria-1', mapping: groups.map(() => dimensions) };
+
+// These IDs follow the frozen questionnaireVersion, never a display permutation.
+export const discItemIds = groups.map((group, row) => group.map((_, col) => `g${row + 1}-i${col + 1}`));
+export const discInterpretationVersion = 'rga-tendencias-autorrelatadas-1';
+
+type AuthorizedDiscManifest = {
+  version: string;
+  questionnaire: typeof questionnaireVersion;
+  engine: 'sum-ranks-4-1';
+  state: 'authorized';
+  purpose: 'recruiting';
+  mode: 'remote';
+  qualityRule: 'human-review';
+  authorEdition: string;
+  reference: string;
+  licenseReference: string;
+  evidenceReference: string;
+  approvalReference: string;
+  itemMapping: Record<string, Dimension>;
+};
+export type AuthorizedDiscKey = ScoringKey & AuthorizedDiscManifest;
+
+export function authorizedDiscKey(input: unknown): AuthorizedDiscKey | null {
+  if (!input || typeof input !== 'object') return null;
+  const row = input as Partial<AuthorizedDiscManifest>;
+  const metadata = [row.version, row.authorEdition, row.reference, row.licenseReference, row.evidenceReference, row.approvalReference];
+  if (!metadata.every(value => typeof value === 'string' && !!value.trim() && value.length <= 1000) ||
+      row.version === provisionalKey.version || row.questionnaire !== questionnaireVersion || row.engine !== 'sum-ranks-4-1' ||
+      row.state !== 'authorized' || row.purpose !== 'recruiting' || row.mode !== 'remote' || row.qualityRule !== 'human-review' ||
+      !row.itemMapping || typeof row.itemMapping !== 'object' || Array.isArray(row.itemMapping) ||
+      Object.keys(row.itemMapping).length !== discItemIds.flat().length) return null;
+  const mapping = discItemIds.map(block => block.map(id => row.itemMapping![id]));
+  if (mapping.some(block => !dimensions.every(d => block.includes(d)))) return null;
+  const { version, questionnaire, engine, state, purpose, mode, qualityRule, authorEdition,
+    reference, licenseReference, evidenceReference, approvalReference } = row as AuthorizedDiscManifest;
+  const itemMapping = Object.fromEntries(discItemIds.flat().map(id => [id, row.itemMapping![id]]));
+  return { version, questionnaire, engine, state, purpose, mode, qualityRule, authorEdition,
+    reference, licenseReference, evidenceReference, approvalReference, itemMapping, mapping };
+}
+
+export function discQualityPattern(answers: number[][]) {
+  return answers.every(group => group.every((rank, position) => rank === answers[0]?.[position]));
+}
+
+export function isFlaggedDisc(value: unknown) {
+  return !!value && typeof value === 'object' && 'quality' in value && value.quality === 'attention';
+}
 
 export const inconclusiveDiscMessage = 'Seu teste foi inconclusivo. Por favor, mantenha a atenção e marque as opções que realmente refletem seus traços de personalidade.';
 
@@ -41,10 +88,10 @@ export function validDraft(value: unknown): value is number[][] {
 
 export function scoreDisc(answers: unknown, key: ScoringKey): Scores {
   if (!validDraft(answers) || !answers.every(validGroup)) throw new Error('Responda os dez grupos com valores distintos de 1 a 4.');
-  if (key.mapping.length !== groups.length || key.mapping.some(group => group.length !== 4 ||
+  if (!Array.isArray(key?.mapping) || key.mapping.length !== groups.length || key.mapping.some(group => !Array.isArray(group) || group.length !== 4 ||
     !dimensions.every(dimension => group.includes(dimension)))) throw new Error('Chave de pontuação inválida.');
   const scores: Scores = { D: 0, I: 0, S: 0, C: 0 };
-  key.mapping.forEach((group, row) => group.forEach((dimension, col) => {
+  key.mapping.forEach((group: readonly Dimension[], row: number) => group.forEach((dimension, col) => {
     scores[dimension] += answers[row][col];
   }));
   return scores;
@@ -74,8 +121,11 @@ export function localDiscInterpretation(scores: Scores) {
   const expected = (relevant.length === 2 ? 'As respostas sugerem preferência por ' +
     relevant.map(d => tendencies[d][0]).join(' e por ') + '.' :
     'As pontuações próximas indicam tendências compartilhadas. Explore exemplos concretos em entrevista.').slice(0, 400);
+  const distinctPair = relevant.length === 2 && scores[ordered[0]] > scores[ordered[1]];
   return { profile, expected, detail: expected + ' São tendências autorrelatadas, a serem contextualizadas por evidências da entrevista.',
-    strengths: [...relevant.slice(0, 2).map(d => tendencies[d][1]), 'adaptar estratégias ao contexto, a verificar'],
+    strengths: distinctPair
+      ? [...relevant.map(d => tendencies[d][1]), 'adaptação de estratégias ao contexto, a verificar']
+      : ['organização do trabalho, a verificar', 'cooperação em equipe, a verificar', 'adaptação de estratégias ao contexto, a verificar'],
     attention: relevant.map(d => tendencies[d][2]).join(' e '),
     environment: 'Explore os contextos em que a pessoa relata trabalhar melhor.',
     interview: 'Solicite exemplos com contexto, ação e resultado para confirmar ou qualificar as tendências.' };
