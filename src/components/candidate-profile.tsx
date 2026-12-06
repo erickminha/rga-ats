@@ -281,7 +281,10 @@ export async function CandidateProfile({ id }: { id: string }) {
         [review.questions[i] + ' — ' + review.scale[answer.score - 1]]).join('\n') : '',
       preferences.skills || resume?.skills.length ? 'Competências declaradas: ' + (preferences.skills || resume?.skills.join(', ')) : '',
     ].filter(Boolean).join('\n\n'),
-    requirements: review?.requirements.filter(({ result }) => result !== 'UNVERIFIED').map(({ label, result }) => label + ' — ' + requirementLabels[result as keyof typeof requirementLabels]).join('\n') || '',
+    requirements: review?.completed ? review.requirements.flatMap(({ label, result }) => {
+      const status = requirementLabels[result as keyof typeof requirementLabels];
+      return result !== 'UNVERIFIED' && status ? [label + ' — ' + status] : [];
+    }).join('\n') : '',
     behavior: nativeBehavior || (discComplete ? [['D', 'I', 'S', 'C'].filter(d => disc[d]).map(d => d.toUpperCase() + ' ' + disc[d]).join(' · '), disc.profile, disc.traits, disc.development].filter(Boolean).join('\n') : ''),
     strengths: (nativeBehavior ? nativeAnalysis?.strengths.join('\n') : '') || (discComplete ? disc.strengths ?? '' : ''),
     instruments: [review?.completed ? 'Entrevista por competências' : '', nativeBehavior || discComplete ? 'Inventário comportamental DISC (tendências autorrelatadas)' : ''].filter(Boolean).join('\n'),
@@ -418,8 +421,8 @@ export async function CandidateProfile({ id }: { id: string }) {
         />
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex flex-col gap-8">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-8">
           <AiEvaluationSection
             opportunityId={opportunity.id}
             aiEnabled={aiConfigured()}
@@ -612,7 +615,7 @@ export async function CandidateProfile({ id }: { id: string }) {
           </section>
         </div>
 
-        <div className="flex flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-8">
           <div className="hidden flex-col gap-8 lg:flex">
             <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
             <RecruiterSection

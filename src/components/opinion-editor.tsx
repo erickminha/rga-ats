@@ -42,11 +42,11 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
   const [documentChanges, setDocumentChanges] = useState<Partial<Record<OpinionField, string>>>();
   const [suggestion, setSuggestion] = useState<{ key: OpinionField; text: string }>();
   const update = (key: string, value: string) => setFields((old) => ({ ...old, [key]: value }));
-  return <details className={`${surface} p-4`}>
+  return <details className={`${surface} min-w-0 p-4`}>
     <summary className="cursor-pointer font-medium">Parecer · {finalized ? 'Finalizado' : 'Rascunho'}</summary>
     {author && <p className="mt-2 text-sm">Responsável pela última edição — {author}</p>}
     {revision && <p className="text-sm">Última alteração — {new Date(revision).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>}
-    <form className="mt-3 grid gap-3" action={(form) => start(async () => {
+    <form className="mt-3 grid grid-cols-1 gap-3" action={(form) => start(async () => {
       try {
         await saveAssessmentAction(id, 'opinion', form);
         setMessage(form.get('intent') === 'finalize' ? 'Parecer finalizado.' : 'Rascunho salvo.');
@@ -75,7 +75,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
       </details>}
       {editableDocument && sections.includes('references') && <fieldset className="grid gap-2 rounded-field border border-line p-3">
         <legend>Imagem de referência profissional para o parecer interno</legend>
-        <label>Imagem PNG ou JPEG, até 1 MB <input type="file" name="referenceImage" accept="image/png,image/jpeg" /></label>
+        <label>Imagem PNG ou JPEG, até 1 MB <input type="file" className="block w-full min-w-0" name="referenceImage" accept="image/png,image/jpeg" /></label>
         <label><input type="checkbox" name="referenceImageAuthorized" /> Confirmei a autorização e ocultei os dados de terceiros que não são necessários.</label>
         {!!content._referenceImage && <label><input type="checkbox" name="removeReferenceImage" /> Remover a imagem do rascunho</label>}
       </fieldset>}
@@ -127,7 +127,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
     {revision && (editableDocument ? <div className="mt-3 grid min-w-0 gap-1 break-words text-sm">
       <a className="underline" download href={`/api/pareceres/${id}/preview?format=docx`}>Baixar DOCX editável do rascunho salvo</a>
       <p>Se editar no Word, importe o texto da mesma revisão, confira os campos e salve antes da emissão. Formatação e imagens do arquivo ficam fora da importação.</p>
-      <label>Importar texto do DOCX revisado <input type="file" accept=".docx" onChange={async event => {
+      <label>Importar texto do DOCX revisado <input type="file" className="block w-full min-w-0" accept=".docx" onChange={async event => {
         const file = event.currentTarget.files?.[0];
         setDocumentChanges(undefined);
         if (!file) return;
@@ -142,7 +142,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
       {documentChanges && <div className="grid gap-2">
         <ul className="list-disc pl-5">{Object.entries(documentChanges).map(([key, value]) =>
           <li key={key}><strong>{opinionFields[key as OpinionField]}</strong> · {value || 'Campo vazio'}</li>)}</ul>
-        <button type="button" className={btnTonal + " w-fit"} onClick={() => {
+        <button type="button" className={btnTonal + ' w-fit'} onClick={() => {
           setFields(previous => ({ ...previous, ...documentChanges }));
           setDocumentChanges(undefined);
           setMessage('Texto aplicado ao formulário. Revise e salve o rascunho.');
