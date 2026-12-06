@@ -254,7 +254,7 @@ export async function CandidateProfile({ id }: { id: string }) {
   const nativeHistorical = native && !native.simulation && !authorizedNative;
   const nativeAnalysis = native?.reviewedAt && !native.cancelledAt && !nativeInconclusive
     ? validatedDiscInterpretation(nativeResult?.analysis) : null;
-  const nativeScores = native && nativeAnalysis ? scoreDisc(native.answers, native.scoringKey as unknown as ScoringKey) : null;
+  const nativeScores = native && nativeAnalysis && !nativeHistorical ? scoreDisc(native.answers, native.scoringKey as unknown as ScoringKey) : null;
   const nativeBehavior = nativeScores && nativeAnalysis && authorizedNative && !native?.simulation ? [
     dimensions.map(d => d + ' ' + nativeScores[d]).join(' · '),
     'Tendências autorrelatadas — DISC',

@@ -291,7 +291,7 @@ export async function recalculateDisc(ctx: SessionContext, id: string) {
   if (!isAdmin(ctx) || !ctx.userId) throw new Error('Acesso restrito.');
   const key = scoringKey(false);
   await db.$transaction(async tx => {
-    const row = await tx.nativeDisc.findFirst({ where: { id, simulation: false, submittedAt: { not: null }, reviewedAt: { not: null },
+    const row = await tx.nativeDisc.findFirst({ where: { id, simulation: false, questionnaireVersion, submittedAt: { not: null }, reviewedAt: { not: null },
       opportunity: { orgId: ctx.orgId, ...available } }, include: { opportunity: { select: { contactId: true } } } });
     if (!row || isInconclusiveDisc(row.results) || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId) ||
         !await tx.opportunity.findFirst({ where: { id: row.opportunityId, orgId: ctx.orgId, ...available }, select: { id: true } })) throw new Error('Avaliação indisponível.');
