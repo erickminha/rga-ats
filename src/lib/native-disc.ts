@@ -1,4 +1,9 @@
 export const simulationDiscInstrument = 'DISC RGA · Simulação';
+export const pilotDiscVersion = 'rga-piloto-sem-pontuacao-1';
+export const pilotDiscConsentVersion = 'rga-piloto-adesao-1';
+export function isPilotDiscKey(value: unknown) {
+  return !!value && typeof value === 'object' && 'version' in value && value.version === pilotDiscVersion;
+}
 
 export const dimensions = ['D', 'I', 'S', 'C'] as const;
 type Dimension = typeof dimensions[number];
@@ -48,7 +53,7 @@ export function authorizedDiscKey(input: unknown): AuthorizedDiscKey | null {
   const row = input as Partial<AuthorizedDiscManifest>;
   const metadata = [row.version, row.authorEdition, row.reference, row.licenseReference, row.evidenceReference, row.approvalReference];
   if (!metadata.every(value => typeof value === 'string' && !!value.trim() && value.length <= 1000) ||
-      row.version === provisionalKey.version || row.questionnaire !== questionnaireVersion || row.engine !== 'sum-ranks-4-1' ||
+      (row.version === provisionalKey.version || row.version === pilotDiscVersion) || row.questionnaire !== questionnaireVersion || row.engine !== 'sum-ranks-4-1' ||
       row.state !== 'authorized' || row.purpose !== 'recruiting' || row.mode !== 'remote' || row.qualityRule !== 'human-review' ||
       !row.itemMapping || typeof row.itemMapping !== 'object' || Array.isArray(row.itemMapping) ||
       Object.keys(row.itemMapping).length !== discItemIds.flat().length) return null;
