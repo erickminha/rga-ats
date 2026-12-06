@@ -7,15 +7,15 @@ import { messageFor, readWhatsappTemplates, whatsappPhone } from '@/lib/rga-prod
 import { readCareerProfile } from '@/lib/talent-profile';
 import { cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
 
-export async function issueDiscAction(opportunityId: string, days: number, simulation: boolean) {
+export async function issueDiscAction(opportunityId: string, days: number, simulation: boolean, pilot = false) {
   const ctx = await requireSession();
   const origin = emailPublicOrigin();
   if (!origin) return { error: 'O endereço público do ATS precisa ser configurado.' };
   try {
-    const { token, name, title, organization, phones, careerProfile } = await createDiscInvite(ctx, opportunityId, days, simulation === true);
+    const { token, name, title, organization, phones, careerProfile } = await createDiscInvite(ctx, opportunityId, days, simulation === true, pilot === true);
     const url = origin + '/avaliacao-disc#' + token;
     const template = readWhatsappTemplates(organization.whatsappTemplates).disc;
-    const message = !simulation && template
+    const message = pilot ? 'Olá, ' + name + '! A RGA convida você a participar voluntariamente de um teste experimental de usabilidade do questionário DISC. Participar ou recusar não interfere na sua candidatura. Não serão gerados perfil ou pontuação para seleção. ' + url : !simulation && template
       ? messageFor('disc', { name, job: title, brand: organization.name, discUrl: url }, template)
       : discMessage(name, title, url);
     const phone = simulation ? null : [readCareerProfile(careerProfile).whatsapp ?? '', ...phones].map(whatsappPhone).find(Boolean);
