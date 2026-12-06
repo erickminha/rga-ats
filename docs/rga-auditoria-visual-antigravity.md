@@ -74,3 +74,30 @@ Não há alteração funcional, segredo, dado real, integração externa nova, m
 ## Auditoria do diff
 
 O diff da Rodada 3 foi revisado contra o merge-base `c300da64b664b4facb7bb3b7dca0d8171cb9d6bd`. A única mudança estrutural é o uso do slot de `actions` do cabeçalho para renderizar o mesmo link de cadastro de empresa; href, texto, permissão e ícone são idênticos. As demais mudanças são classes/seletores visuais. Não houve merge, deploy, release, alteração de PRs Codex ou acesso a ambientes produtivos.
+
+## Rodada 4 — experiências externas do cliente e do candidato
+
+### Escopo e arquivos
+
+A Rodada 4 ficou restrita às duas jornadas externas solicitadas. O acompanhamento de cliente recebeu uma camada de apresentação executiva em `src/app/share/[token]/page.tsx`, com cabeçalho contextual, marca Source autorizada, indicadores existentes, evolução por vaga, etapas, entrevistas/datas e funil ativo com iconografia vetorial contextual. O questionário recebeu refinamento mobile-first em `src/app/avaliacao-disc/page.tsx`, `src/components/candidate-disc-form.tsx` e `src/app/globals.css`, incluindo marca, hierarquia, progresso, grupos, controles touch-friendly, foco, feedbacks e ações.
+
+Não foram alterados `src/app/avaliacao-disc/actions.ts`, `src/lib/native-disc`, `src/app/share/view/page.tsx`, `src/app/share/page.tsx`, endpoints de documentos, `src/server/`, `prisma/`, tokens/fragmentos/cookies, cálculo de indicadores, ordem/número de itens, textos metodológicos, escala 4–1, duplicidade, rascunho, revisão, submissão ou gates. O escopo `shortlist` e a apresentação do parecer compartilhado permaneceram visualmente isolados.
+
+### Matriz de evidências e acessibilidade
+
+| Jornada | Estado normal | Vazio/erro disponível | Viewports exigidos | Resultado da evidência |
+|---|---|---|---|---|
+| Acompanhamento `/share/[token]` | Painel com métricas, vagas, etapas e funil | Link inválido/expirado/revogado e isolamento por empresa permanecem protegidos pelo fluxo existente | 1440×900, 1024×768, 390×844 | BLOQUEADO: a ferramenta de navegador desta sandbox não expõe controle de viewport nem foi possível publicar tokens fictícios nas evidências |
+| DISC `/avaliacao-disc#fragmento` | Instruções, progresso, grupo, selects e ações | Carregando, erro, inconclusão/reteste e concluído receberam superfícies visuais; regras de estado permanecem no fluxo existente | 1440×900, 1024×768, 390×844 | BLOQUEADO pelos mesmos limites de viewport/token; não declarar screenshot como uma das dimensões exigidas |
+
+O CSS externo usa foco visível de alto contraste, selects com área mínima de toque, botões com altura confortável, quebra mobile das ações e redução de densidade sem ocultar dados. A iconografia é Lucide/SVG já disponível no projeto, sempre acompanhada por rótulo textual; nenhum ícone, cor ou exemplo induz resposta DISC. A inspeção estática não encontrou overflow intencional no documento mobile, mas zoom 200%, teclado completo, contraste medido por ferramenta automatizada e teste de navegador dos tokens não foram formalmente executados nesta rodada e permanecem pendentes para auditoria independente.
+
+### Gate técnico e risco residual da Rodada 4
+
+- `npm ci`: **PASS**; 694 pacotes instalados, lockfile sem alteração. O npm reportou 36 vulnerabilidades já presentes na árvore (11 moderadas, 21 altas e 4 críticas); nenhuma dependência foi adicionada pela Rodada 4.
+- `npm run typecheck`: **PASS**.
+- `npm test`: **637 aprovados, 480 ignorados, 1 falha em 107 arquivos**; a falha em `src/server/text/__tests__/host.test.ts` é a divergência baseline já reproduzida: esperado `ran out of heap`, recebido `Memory grew by more than 512 MB`. Nenhum teste, limite ou código de extração foi alterado.
+- `npm run build`: **PASS**; Prisma Client regenerado, Next.js compilado, TypeScript concluído e 69 páginas estáticas/dinâmicas geradas.
+- `git diff --check`: **PASS** antes da documentação.
+
+Não houve acesso ao Neon, dados reais, credenciais reais, telemetria, dependência nova, merge ou deploy. O risco residual é de evidência operacional: a matriz de três viewports, estados autenticados com token fictício, preenchimento completo/duplicado, submissão/retomada DISC, reteste inconclusivo, teclado, zoom 200% e tentativa entre empresas precisam de execução pela auditoria independente ou por uma ferramenta de navegador que permita esses controles. Esta seção não declara nota 9/10 nem autoaprovação; ela registra o acabamento implementado e os bloqueios honestos.

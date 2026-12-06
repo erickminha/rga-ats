@@ -3,6 +3,8 @@
 import { useEffect, useState, useTransition } from 'react';
 import { candidateDiscAction } from '@/app/avaliacao-disc/actions';
 import { groups, inconclusiveDiscMessage, instructions, validGroup } from '@/lib/native-disc';
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { SourceLockup } from '@/components/powered-by';
 
 type Draft = Extract<Awaited<ReturnType<typeof candidateDiscAction>>, { answers: number[][] }>;
 
@@ -57,24 +59,30 @@ export function CandidateDiscForm() {
       } catch { if (location.hash.slice(1) === token) setError('Falha de conexão. Tente salvar novamente.'); }
     });
   }
-  return <section className="rga-card grid gap-4 p-5">
-    {draft?.organization.logoFileId && <img className="h-12 w-fit object-contain" alt={draft.organization.name} src={'/api/logo/' + draft.organization.logoFileId} />}
-    <h1 className="text-2xl font-semibold">Avaliação DISC</h1>
-    {error && <p role="alert">{error}</p>}
-    {inconclusive ? <div role="status" className="grid gap-2"><p>{inconclusiveDiscMessage}</p><p>Peça um novo link à equipe de recrutamento para fazer outra tentativa.</p></div> : done ? <p role="status">Respostas enviadas. Obrigado por participar!</p> : draft ? <>
-      <p>{draft.name} · {draft.title}</p>
-      <p className="text-sm">{instructions}</p>
-      <details className="text-sm"><summary>Ver exemplo sem pontuação</summary>
+  return <section className="rga-card rga-disc-card grid gap-5 p-5 sm:p-7">
+    <div className="rga-disc-brand flex items-center justify-between gap-4">
+      {draft?.organization.logoFileId ? <img className="rga-disc-org-logo h-10 w-auto max-w-[11rem] object-contain" alt={draft.organization.name} src={'/api/logo/' + draft.organization.logoFileId} /> : <SourceLockup />}
+      <span className="rga-disc-secure-label flex items-center gap-1.5 text-xs text-ink-2"><ShieldCheck aria-hidden size={15} /> Resposta segura</span>
+    </div>
+    <div>
+      <p className="rga-disc-kicker text-xs font-semibold uppercase tracking-[0.14em] text-[#6C336E]">Questionário de perfil</p>
+      <h1 className="mt-1 text-2xl font-semibold">Avaliação DISC</h1>
+    </div>
+    {error && <p className="rga-disc-feedback rga-disc-feedback--error" role="alert">{error}</p>}
+    {inconclusive ? <div role="status" className="rga-disc-feedback rga-disc-feedback--notice grid gap-2"><p>{inconclusiveDiscMessage}</p><p>Peça um novo link à equipe de recrutamento para fazer outra tentativa.</p></div> : done ? <p role="status" className="rga-disc-feedback rga-disc-feedback--success flex items-start gap-2"><CheckCircle2 aria-hidden size={19} />Respostas enviadas. Obrigado por participar!</p> : draft ? <>
+      <div className="rga-disc-context rounded-card bg-muted p-3"><p className="font-medium">{draft.name}</p><p className="text-sm text-ink-2">{draft.title}</p></div>
+      <p className="rga-disc-instructions text-sm">{instructions}</p>
+      <details className="rga-disc-example text-sm"><summary>Ver exemplo sem pontuação</summary>
         <p className="mt-2">Num grupo ilustrativo, use 4 para a característica que mais combina com você, 1 para a que menos combina, e 3 e 2 para as demais. Escolha cada valor uma vez.</p>
       </details>
-      <label className="grid gap-1 text-sm">{completed} de 10 grupos concluídos
-        <progress className="w-full accent-[#1581C9]" value={completed} max={10} />
+      <label className="rga-disc-progress grid gap-2 text-sm"><span className="flex items-center justify-between gap-3"><span>Progresso</span><strong>{completed} de 10 grupos concluídos</strong></span>
+        <progress className="w-full accent-[#1581C9]" value={completed} max={10} aria-label={`${completed} de 10 grupos concluídos`} />
       </label>
-      <fieldset disabled={busy} className="grid gap-3">
-        <legend className="mb-2 font-semibold">Grupo {step + 1} de 10</legend>
-        {groups[step].map((label, col) => <label key={label} className="flex items-center justify-between gap-3">
-          {label}
-          <select value={draft.answers[step][col]} className="rounded-field border border-line p-2" onChange={event => {
+      <fieldset disabled={busy} className="rga-disc-group grid gap-3">
+        <legend className="mb-1 font-semibold">Grupo {step + 1} de 10</legend>
+        {groups[step].map((label, col) => <label key={label} className="rga-disc-option flex items-center justify-between gap-3 rounded-field border border-line p-3">
+          <span className="min-w-0 pr-2">{label}</span>
+          <select aria-label={`Escolha para ${label}`} value={draft.answers[step][col]} className="rga-disc-select rounded-field border border-line p-2" onChange={event => {
             const rank = Number(event.target.value);
             const answers = draft.answers.map((group, row) => row !== step ? group :
               group.map((old, index) => index === col ? rank : rank && old === rank ? 0 : old));
@@ -85,12 +93,12 @@ export function CandidateDiscForm() {
           </select>
         </label>)}
       </fieldset>
-      <p className="text-sm">Use cada valor uma vez. Ao reutilizar um valor, a escolha anterior fica em branco.</p>
-      <div className="flex flex-wrap gap-4">
-        <button className="underline" disabled={busy || step === 0} onClick={() => move(step - 1)}>Voltar</button>
-        <button className="underline" disabled={busy} onClick={() => move(step)}>Salvar rascunho</button>
-        {step < 9 ? <button className="rounded-field bg-[#116DA9] px-4 py-2 text-white disabled:opacity-45" disabled={busy || !validGroup(draft.answers[step])} onClick={() => move(step + 1)}>Próximo</button> :
-          <button className="rounded-field bg-[#116DA9] px-4 py-2 text-white disabled:opacity-45" disabled={busy || completed !== 10} onClick={() => move(step, true)}>Concluir avaliação</button>}
+      <p className="rga-disc-hint text-sm">Use cada valor uma vez. Ao reutilizar um valor, a escolha anterior fica em branco.</p>
+      <div className="rga-disc-actions flex flex-wrap gap-3">
+        <button className="rga-disc-button rga-disc-button--quiet" disabled={busy || step === 0} onClick={() => move(step - 1)}><ArrowLeft aria-hidden size={16} />Voltar</button>
+        <button className="rga-disc-button rga-disc-button--quiet" disabled={busy} onClick={() => move(step)}>Salvar rascunho</button>
+        {step < 9 ? <button className="rga-disc-button rga-disc-button--primary" disabled={busy || !validGroup(draft.answers[step])} onClick={() => move(step + 1)}>Próximo<ArrowRight aria-hidden size={16} /></button> :
+          <button className="rga-disc-button rga-disc-button--primary" disabled={busy || completed !== 10} onClick={() => move(step, true)}><CheckCircle2 aria-hidden size={16} />Concluir avaliação</button>}
       </div>
     </> : !error && <p role="status">Carregando avaliação…</p>}
   </section>;
