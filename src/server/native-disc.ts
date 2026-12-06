@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { isAdmin, requireRecruitingAccess, type SessionContext } from '@/lib/session';
-import { isPilotDiscKey, pilotDiscVersion, pilotDiscConsentVersion, authorizedDiscKey, discInterpretationVersion, discQualityPattern, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
+import { isPilotDiscKey, pilotDiscVersion, pilotDiscConsentVersion, pilotDiscLimit, authorizedDiscKey, discInterpretationVersion, discQualityPattern, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
 import { requestLimitActive, reserveRequest } from './request-limit';
 import { discAiConfiguration, reserveDiscAi } from './disc-ai-settings';
 import { lockIdentifiableContact } from './contact-lock';
@@ -48,6 +48,14 @@ export function pilotDiscAvailable(orgId: string) {
   return !!orgId && (orgId === process.env.RGA_WORKSPACE_ID?.trim() || orgId === process.env.RGA_DISC_TEST_ORG_ID?.trim());
 }
 
+export async function pilotDiscUsage(orgId: string) {
+  const [issued, completed] = await Promise.all([
+    db.event.count({ where: { orgId, verb: 'disc.pilot_invited' } }),
+    db.event.count({ where: { orgId, verb: 'disc.pilot_submitted' } }),
+  ]);
+  return { issued, completed, limit: pilotDiscLimit };
+}
+
 export async function createDiscInvite(ctx: SessionContext, opportunityId: string, days: number, simulation: boolean, pilot = false) {
   requireRecruitingAccess(ctx);
   if (pilot && (!isAdmin(ctx) || !pilotDiscAvailable(ctx.orgId))) throw new Error('Piloto indisponível.');
@@ -67,6 +75,10 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + days * 86400000);
   await db.$transaction(async tx => {
+    if (pilot) {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${ctx.orgId}), hashtext('disc-pilot-quota-v1'))`;
+      if (await tx.event.count({ where: { orgId: ctx.orgId, verb: 'disc.pilot_invited' } }) >= pilotDiscLimit) throw new Error('Limite de 10 convites de validação atingido.');
+    }
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId) ||
         !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, ...(pilot ? { posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } } : {}) }, select: { id: true } })) {
       throw new Error('Participação indisponível.');
@@ -129,12 +141,12 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
     id: true, opportunityId: true, scoringKey: true, answers: true, revision: true, submittedAt: true, results: true,
     expiresAt: true, cancelledAt: true, questionnaireVersion: true, simulation: true,
     opportunity: { select: { orgId: true, contactId: true, confidential: true, contact: { select: { name: true, isAnonymized: true, retentionHold: true, emails: true } },
-      posting: { select: { title: true } }, org: { select: { name: true, logoFileId: true } } } },
+      status: true, posting: { select: { title: true, state: true } }, org: { select: { name: true, logoFileId: true } } } },
   } });
   const contact = row?.opportunity.contact;
   const pilot = !!row?.simulation && isPilotDiscKey(row.scoringKey);
   if (!row || !contact || row.opportunity.confidential || contact.isAnonymized || contact.retentionHold || row.cancelledAt ||
-      (pilot && !pilotDiscAvailable(row.opportunity.orgId)) ||
+      (pilot && (!pilotDiscAvailable(row.opportunity.orgId) || row.opportunity.status !== 'ACTIVE' || !row.opportunity.posting || row.opportunity.posting.state === 'CLOSED')) ||
       (row.simulation && !pilot && (row.opportunity.orgId !== process.env.RGA_DISC_TEST_ORG_ID || !contact.emails.length || !contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) ||
       +row.expiresAt <= Date.now() || row.questionnaireVersion !== questionnaireVersion) return null;
   if (!await reserveRequest('native-disc', [tokenHash], 100, 3600000)) return null;
@@ -148,14 +160,15 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
     const repeated = submit && discQualityPattern(answers);
     const inconclusive = repeated && row.simulation && !pilot;
     const scores = submit && !inconclusive && !pilot ? scoreDisc(answers, key) : null;
-    const results = pilot && submit ? { pilot: true, consentVersion: pilotDiscConsentVersion } : inconclusive ? { quality: 'inconclusive' } : scores ?
+    const results = pilot && submit ? { pilot: true, consentVersion: pilotDiscConsentVersion,
+      ...(repeated ? { experimentalQuality: 'repeated' } : { experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version }) } : inconclusive ? { quality: 'inconclusive' } : scores ?
       { ...scores, analysis: localDiscInterpretation(scores), provider: 'local', model: discInterpretationVersion, tokens: null,
         aiPending: !row.simulation && !repeated, ...(repeated ? { quality: 'attention' } : {}) } : undefined;
     const { orgId, contactId } = row.opportunity;
     const updated = await db.$transaction(async tx => {
       if (!await lockIdentifiableContact(tx, orgId, contactId)) return false;
       const update = await tx.nativeDisc.updateMany({
-        where: { id: row.id, revision, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() }, opportunity: available },
+        where: { id: row.id, revision, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() }, opportunity: { ...available, ...(pilot ? { status: 'ACTIVE', posting: { orgId, state: { not: 'CLOSED' } } } : {}) } },
         data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results } : {}) },
       });
       if (update.count && submit) await emitEvent(tx, { orgId, actorType: 'candidate', actorId: contactId,
