@@ -769,3 +769,532 @@ body:has(.rga-workspace) .rga-action:not(.rga-icon-action), body:has(.rga-auth) 
 body:has(.rga-workspace) .rga-secondary, body:has(.rga-auth) .rga-secondary { border: 1px solid var(--color-line); }
 body:has(.rga-workspace) .rga-field, body:has(.rga-auth) .rga-field { background: var(--color-surface); border: 1px solid var(--color-line); }
 body:has(.rga-workspace) .rga-surface { border: 1px solid var(--color-line); }
+
+
+/* ---------- RGA workspace refinement (visual-only) ----------
+ * This layer reuses the existing DOM and class vocabulary. It intentionally
+ * avoids layout behavior, interaction, navigation, data and state changes.
+ */
+.rga-workspace {
+  --rga-canvas-soft: color-mix(in oklab, var(--color-canvas), var(--color-surface) 42%);
+  --rga-surface-raised: var(--color-surface);
+  --rga-border-soft: var(--color-line);
+  --rga-border-strong: var(--color-line-strong);
+  --rga-shadow-card: 0 2px 10px rgb(22 29 39 / 0.055), 0 1px 2px rgb(22 29 39 / 0.04);
+  --rga-shadow-hover: 0 12px 28px rgb(22 29 39 / 0.1), 0 2px 6px rgb(22 29 39 / 0.06);
+  background: var(--color-canvas);
+}
+
+.rga-workspace #rga-main {
+  background:
+    radial-gradient(circle at 100% 0%, rgb(21 129 201 / 0.035), transparent 32rem),
+    linear-gradient(90deg, color-mix(in oklab, var(--color-info) 2%, transparent) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--color-canvas);
+}
+
+.rga-page-header {
+  position: relative;
+  isolation: isolate;
+  border-bottom: 1px solid var(--color-line);
+}
+.rga-page-header::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto auto;
+  width: min(42%, 360px);
+  height: 100%;
+  background: radial-gradient(circle at 100% 0, rgb(21 129 201 / 0.12), transparent 68%);
+  content: '';
+  pointer-events: none;
+}
+.rga-page-header__marker {
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--rga-yellow, var(--color-caution));
+}
+.rga-page-header__actions > :is(a, button) {
+  min-height: 40px;
+}
+
+.rga-data-table-wrap {
+  border: 1px solid var(--rga-border-soft);
+  box-shadow: var(--rga-shadow-card);
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+.rga-data-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+}
+
+.rga-workspace .rga-card,
+.rga-workspace .rga-surface {
+  border: 1px solid var(--rga-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--rga-surface-raised);
+  box-shadow: var(--rga-shadow-card);
+}
+
+.rga-workspace .rga-card {
+  transition: box-shadow var(--duration-quick) var(--ease-smooth), border-color var(--duration-quick) var(--ease-smooth);
+}
+
+.rga-workspace a.rga-card:hover,
+.rga-workspace .rga-card[data-interactive='true']:hover {
+  border-color: #b9d2e4;
+  box-shadow: var(--rga-shadow-hover);
+}
+
+.rga-workspace main :is(h1, h2, h3) {
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+.rga-workspace main :is(table) {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 12px;
+  background: var(--rga-surface-raised);
+}
+
+.rga-workspace main table thead th {
+  border-bottom: 1px solid var(--rga-border-soft);
+  background: color-mix(in oklab, var(--color-recessed), var(--color-surface) 45%);
+  color: var(--color-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.rga-workspace main table tbody tr {
+  transition: background-color var(--duration-quick) ease, box-shadow var(--duration-quick) ease;
+}
+
+.rga-workspace main table tbody tr + tr {
+  border-top: 1px solid var(--color-line);
+}
+
+.rga-workspace main table tbody tr:hover {
+  background: color-mix(in oklab, var(--color-info) 6%, var(--color-surface));
+}
+
+.rga-workspace main :is(input, select, textarea).rga-field,
+.rga-workspace main .rga-field {
+  border: 1px solid var(--rga-border-soft);
+  background: var(--color-recessed);
+  box-shadow: inset 0 1px 2px rgb(22 29 39 / 0.025);
+}
+
+.rga-workspace main :is(input, select, textarea).rga-field:hover,
+.rga-workspace main .rga-field:hover {
+  border-color: var(--rga-border-strong);
+  background: var(--color-surface);
+}
+
+.rga-workspace main :is(input, select, textarea).rga-field:focus,
+.rga-workspace main :is(input, select, textarea).rga-field:focus-visible,
+.rga-workspace main .rga-field:focus-within {
+  border-color: var(--rga-blue);
+  box-shadow: inset 0 0 0 1px var(--rga-blue), 0 0 0 3px rgb(21 129 201 / 0.12);
+}
+
+.rga-workspace main :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--rga-blue);
+  outline-offset: 2px;
+}
+
+.rga-workspace main .rga-action {
+  min-height: 36px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.rga-workspace main .rga-action.rga-icon-action {
+  min-height: 36px;
+  border-radius: 9px;
+}
+
+.rga-workspace main .rga-secondary {
+  border: 1px solid var(--rga-border-soft);
+  box-shadow: 0 1px 2px rgb(22 29 39 / 0.035);
+}
+
+.rga-workspace main .rga-secondary:hover {
+  border-color: var(--rga-border-strong);
+  background: color-mix(in oklab, var(--color-info) 5%, var(--color-surface));
+}
+
+.rga-workspace main .rga-stage {
+  border: 1px solid var(--rga-border-soft);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--color-recessed), var(--color-surface) 35%);
+}
+
+.rga-workspace main .rga-stage-card {
+  border: 1px solid var(--rga-border-soft);
+  border-radius: 10px;
+  background: var(--rga-surface-raised);
+  box-shadow: 0 2px 6px rgb(22 29 39 / 0.05);
+  transition: box-shadow var(--duration-quick) var(--ease-smooth);
+}
+
+.rga-workspace main .rga-stage-card:hover {
+  box-shadow: var(--rga-shadow-hover);
+}
+
+.rga-workspace main [role='alert'],
+.rga-workspace main [data-state='error'] {
+  border-radius: 10px;
+}
+
+.rga-workspace main :is(.empty-state, [data-empty-state]) {
+  border: 1px dashed var(--rga-border-strong);
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--color-surface) 70%, transparent);
+}
+
+@media (max-width: 767px) {
+  .rga-workspace #rga-main {
+    background: var(--color-canvas);
+  }
+
+  .rga-workspace main table {
+    font-size: 0.8125rem;
+  }
+
+  .rga-page-header {
+    align-items: flex-start;
+  }
+
+  .rga-page-header__actions {
+    width: 100%;
+  }
+
+  .rga-workspace main .rga-card,
+  .rga-workspace main .rga-surface {
+    border-radius: 12px;
+  }
+}
+
+/* ---------- Rodada 3 — jornadas operacionais (visual-only) ----------
+ * These hooks are intentionally attached to existing interactive nodes. They
+ * improve scan order and responsive affordances without changing DOM order,
+ * links, handlers, data, permissions or drag-and-drop contracts.
+ */
+.rga-workspace .rga-candidate-identity {
+  border-top: 3px solid var(--rga-blue);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--rga-blue) 5%, var(--color-surface)), var(--color-surface) 55%);
+}
+.rga-workspace .rga-candidate-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 1rem;
+}
+.rga-workspace .rga-candidate-context > :first-child {
+  font-weight: 600;
+}
+.rga-workspace .rga-postings-toolbar,
+.rga-workspace .rga-interviews-section {
+  border: 1px solid var(--rga-border-soft);
+  border-radius: var(--radius-card);
+  background: color-mix(in oklab, var(--color-surface) 88%, var(--color-recessed));
+  padding: 0.75rem;
+}
+.rga-workspace .rga-postings-toolbar form {
+  flex: 1 1 16rem;
+}
+.rga-workspace .rga-posting-summary {
+  border-top: 3px solid var(--rga-purple);
+}
+.rga-workspace .rga-posting-metrics > div {
+  min-width: 7rem;
+  border-radius: 10px;
+  background: var(--color-recessed);
+  padding: 0.65rem 0.75rem;
+}
+.rga-workspace .rga-posting-metrics dd {
+  color: var(--rga-blue);
+  font-variant-numeric: tabular-nums;
+}
+.rga-workspace .rga-stage-column {
+  min-height: 12rem;
+}
+.rga-workspace .rga-stage-column > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: -0.25rem -0.25rem 0.75rem;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-recessed) 90%, var(--color-surface));
+  padding: 0.5rem;
+}
+.rga-workspace .rga-stage-card[draggable='true'] {
+  cursor: grab;
+}
+.rga-workspace .rga-stage-card[draggable='true']:active {
+  cursor: grabbing;
+  box-shadow: var(--rga-shadow-hover);
+}
+.rga-workspace .rga-talent-table {
+  scrollbar-color: var(--rga-border-strong) transparent;
+}
+.rga-workspace .rga-talent-table::after {
+  content: '';
+  position: sticky;
+  right: 0;
+  display: block;
+  width: 1.5rem;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-surface) 85%, transparent));
+}
+.rga-workspace .rga-interview-row {
+  min-height: 4.5rem;
+}
+.rga-workspace .rga-interview-row:focus-visible,
+.rga-workspace .rga-interview-row:hover {
+  background: color-mix(in oklab, var(--color-info) 7%, var(--color-surface));
+}
+.rga-workspace .rga-empty-inline {
+  border: 1px dashed var(--rga-border-strong);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-surface) 72%, transparent);
+  padding: 1rem;
+}
+@media (max-width: 767px) {
+  .rga-workspace .rga-candidate-identity {
+    padding: 1rem;
+  }
+  .rga-workspace .rga-candidate-context {
+    align-items: stretch;
+  }
+  .rga-workspace .rga-postings-toolbar {
+    padding: 0.625rem;
+  }
+  .rga-workspace .rga-postings-toolbar form {
+    max-width: none;
+    min-width: 100%;
+  }
+  .rga-workspace .rga-posting-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rga-workspace .rga-interview-row {
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+.rga-workspace .rga-interview-row > div:last-child {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+  }
+}
+
+/* ---------- Rodada 4 — experiências externas ----------
+ * Presentation-only layer. Share authorization, server data, DISC actions and
+ * the methodology remain in their existing components and endpoints.
+ */
+.rga-external {
+  --external-ink: #162a39;
+  --external-muted: #586d7d;
+  --external-line: #d9e4eb;
+  --external-blue: #116da9;
+  --external-purple: #6c336e;
+  color: var(--external-ink);
+  font-family: var(--font-rga-lato, var(--font-geist)), system-ui, sans-serif;
+}
+.rga-external :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #f1bd1c;
+  outline-offset: 3px;
+}
+.rga-share-client {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #f7fafc 0%, #f1f5f8 100%);
+}
+.rga-share-client__hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(118deg, #142936 0%, #194b6a 62%, #116da9 100%);
+  box-shadow: 0 18px 36px rgb(22 42 57 / 0.14);
+}
+.rga-share-client__hero::after {
+  position: absolute;
+  z-index: -1;
+  right: -7rem;
+  top: -10rem;
+  width: 25rem;
+  height: 25rem;
+  border: 3rem solid rgb(249 200 43 / 0.16);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5rem rgb(108 51 110 / 0.14), 0 0 0 5rem rgb(255 255 255 / 0.05);
+  content: '';
+  pointer-events: none;
+}
+.rga-share-client__lockup {
+  color: #fff;
+}
+.rga-share-client__lockup > span {
+  color: #fff;
+  letter-spacing: .02em;
+}
+.rga-share-client__stats > .rga-share-client__stat,
+.rga-share-client__posting,
+.rga-share-client__funnel {
+  border: 1px solid var(--external-line);
+  box-shadow: 0 5px 16px rgb(22 42 57 / 0.06);
+}
+.rga-share-client__stat {
+  min-height: 6rem;
+  border-top: 3px solid var(--external-blue) !important;
+}
+.rga-share-client__stat:nth-child(2n) { border-top-color: var(--external-purple) !important; }
+.rga-share-client__stat:nth-child(3n) { border-top-color: #d59f17 !important; }
+.rga-share-client__stat p:first-child {
+  color: var(--external-ink);
+  font-weight: 700;
+}
+.rga-share-client__posting {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.rga-share-client__posting:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgb(22 42 57 / 0.1);
+}
+.rga-share-client__location {
+  color: var(--external-blue);
+  font-weight: 600;
+}
+.rga-share-client__posting-metrics > div {
+  border: 1px solid rgb(217 228 235 / 0.8);
+}
+.rga-share-client__subheading {
+  color: var(--external-purple);
+}
+.rga-share-client__interviews li {
+  border-radius: .5rem;
+  background: #f5f8fa;
+  padding: .55rem .7rem;
+}
+.rga-share-client__note {
+  max-width: 60rem;
+  border-left: 3px solid #f1bd1c;
+  padding-left: .75rem;
+}
+.rga-share-client__funnel {
+  background: rgb(255 255 255 / 0.88);
+}
+.rga-share-client__funnel [role='img'] {
+  min-height: 1.25rem;
+}
+
+.rga-disc-page {
+  min-height: 100vh;
+  background: radial-gradient(circle at 100% 0, rgb(21 129 201 / .09), transparent 25rem), #f3f7fa;
+}
+.rga-disc-card {
+  border: 1px solid var(--external-line);
+  background: rgb(255 255 255 / .96);
+  box-shadow: 0 18px 44px rgb(22 42 57 / .1);
+}
+.rga-disc-brand {
+  min-height: 2.5rem;
+  border-bottom: 1px solid var(--external-line);
+  padding-bottom: 1rem;
+}
+.rga-disc-secure-label { white-space: nowrap; }
+.rga-disc-kicker { letter-spacing: .14em; }
+.rga-disc-context {
+  border-left: 3px solid var(--external-blue);
+}
+.rga-disc-instructions,
+.rga-disc-hint { color: var(--external-muted); line-height: 1.55; }
+.rga-disc-example {
+  border: 1px solid var(--external-line);
+  border-radius: .75rem;
+  padding: .8rem 1rem;
+  color: var(--external-muted);
+}
+.rga-disc-example summary {
+  cursor: pointer;
+  color: var(--external-blue);
+  font-weight: 600;
+}
+.rga-disc-progress {
+  border-radius: .75rem;
+  background: #f3f7fa;
+  padding: .75rem .9rem;
+}
+.rga-disc-progress strong { color: var(--external-blue); font-size: .8rem; }
+.rga-disc-progress progress {
+  height: .55rem;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.rga-disc-progress progress::-webkit-progress-bar { background: #dce8ef; border-radius: 999px; }
+.rga-disc-progress progress::-webkit-progress-value { background: var(--external-blue); border-radius: 999px; }
+.rga-disc-group {
+  border-top: 1px solid var(--external-line);
+  padding-top: 1.25rem;
+}
+.rga-disc-option {
+  min-height: 3.5rem;
+  color: var(--external-ink);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.rga-disc-option:hover { border-color: #9dbbd0; background: #f7fbfd; }
+.rga-disc-option:focus-within { border-color: var(--external-blue); background: #f4faff; }
+.rga-disc-select {
+  min-width: 5.5rem;
+  min-height: 2.75rem;
+  background: #fff;
+  color: var(--external-ink);
+}
+.rga-disc-actions { align-items: center; }
+.rga-disc-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  border-radius: .65rem;
+  padding: .65rem 1rem;
+  font-weight: 700;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+.rga-disc-button:active:not(:disabled) { transform: translateY(1px); }
+.rga-disc-button:disabled { cursor: not-allowed; opacity: .45; }
+.rga-disc-button--quiet { border: 1px solid var(--external-line); color: var(--external-blue); background: #fff; }
+.rga-disc-button--quiet:hover:not(:disabled) { background: #f2f8fc; border-color: #9dbbd0; }
+.rga-disc-button--primary { color: #fff; background: var(--external-blue); box-shadow: 0 5px 12px rgb(17 109 169 / .2); }
+.rga-disc-button--primary:hover:not(:disabled) { background: #0d5e92; }
+.rga-disc-feedback {
+  border-radius: .75rem;
+  padding: .8rem 1rem;
+  line-height: 1.5;
+}
+.rga-disc-feedback--error { border: 1px solid #e5b8bc; background: #fff5f5; color: #8d2731; }
+.rga-disc-feedback--notice { border: 1px solid #e6d29a; background: #fffaf0; color: #6c4b0a; }
+.rga-disc-feedback--success { border: 1px solid #afd5bc; background: #f2fbf5; color: #23633b; }
+@media (max-width: 520px) {
+  .rga-share-client { padding-top: 1rem; }
+  .rga-share-client__hero { border-radius: 1rem; }
+  .rga-share-client__lockup { width: 100%; justify-content: flex-start; }
+  .rga-share-client__hero h1 { font-size: 1.65rem; }
+  .rga-share-client__posting-metrics { gap: .5rem; }
+  .rga-share-client__posting-metrics > div { padding: .65rem; }
+  .rga-share-client__funnel [class*='grid-cols-'] { grid-template-columns: minmax(0, 1fr) 5rem 2rem; gap: .5rem; }
+  .rga-disc-page { padding: .75rem; }
+  .rga-disc-card { border-radius: 1rem; padding: 1rem; }
+  .rga-disc-brand { align-items: flex-start; flex-direction: column; gap: .6rem; }
+  .rga-disc-option { align-items: flex-start; }
+  .rga-disc-select { flex: 0 0 auto; }
+  .rga-disc-actions > button { flex: 1 1 auto; }
+  .rga-disc-actions > button:last-child { flex-basis: 100%; }
+}

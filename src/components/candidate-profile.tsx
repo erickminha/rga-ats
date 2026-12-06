@@ -338,7 +338,7 @@ export async function CandidateProfile({ id }: { id: string }) {
       </Link>
 
       {/* Header: the focal identity — avatar orb, name, a quiet subtitle */}
-      <div className={`${surface} p-6`}>
+      <div className={`${surface} rga-candidate-identity p-6`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <Avatar name={contact.name} seed={contact.id} size={56} />
@@ -374,7 +374,7 @@ export async function CandidateProfile({ id }: { id: string }) {
 
         {/* Where this application stands and what to do with it, then who
             the person is: origin and tags. */}
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="rga-candidate-context mt-5">
           {opportunity.hiredAt && <span>Contratação em {dateBR(opportunity.hiredAt, 'UTC')}</span>}
           <CandidateStatusControls
             opportunityId={opportunity.id}

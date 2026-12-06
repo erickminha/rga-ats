@@ -35,7 +35,7 @@ export function RecruitingBoard({ stages, query }: { stages: BoardStage[]; query
   return <section className="min-w-0 px-4 pb-8 md:px-6" aria-label="Quadro do funil">
     {error && <p role="alert">{error}</p>}
     <div className="flex gap-3 overflow-x-auto pb-4" aria-busy={pending}>
-      {stages.map((stage, index) => <section className="rga-stage w-72 shrink-0 rounded-card border p-3" key={stage.id}
+      {stages.map((stage, index) => <section className="rga-stage rga-stage-column w-72 shrink-0 rounded-card border p-3" key={stage.id}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); if (!pending) move(event.dataTransfer.getData('text/plain'), stage); }}>
         <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="size-2.5 shrink-0 rounded-full" style={{ background: stage.type === 'HIRED' ? '#267347' : ['#1581c9', '#6c336e', '#c28b1a'][index % 3] }} /><span className="flex-1">{stage.name}</span><span className="rounded-full bg-surface px-2 py-1 text-xs tabular-nums">{stage.rows.length}{stage.hasMore ? '+' : ''}</span></h2>

@@ -25,7 +25,7 @@ export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loa
       key={iv.id}
       href={`/interviews/${iv.id}`}
       title="Abrir ficha da entrevista"
-      className="flex min-h-16 items-center justify-between gap-4 px-4 py-3 transition-colors duration-[120ms] hover:bg-muted/60"
+      className="rga-interview-row flex min-h-16 items-center justify-between gap-4 px-4 py-3 transition-colors duration-[120ms] hover:bg-muted/60 focus-visible:is-focused"
     >
       <div className="flex min-w-0 items-center gap-3">
         <Avatar name={iv.contactName} size={32} />
@@ -70,7 +70,7 @@ export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loa
                 {upcoming.map(renderRow)}
               </div>
             ) : (
-              <p className="text-sm text-ink-2">Nenhuma entrevista agendada.</p>
+              <p className="rga-empty-inline text-sm text-ink-2">Nenhuma entrevista agendada.</p>
             )}
           </section>
           {past.length ? (

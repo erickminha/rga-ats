@@ -274,7 +274,7 @@ export function ContactsTable({
         onScroll={(e) => {
           scrolled.current = e.currentTarget.scrollTop > 0;
         }}
-        className={`${surface} relative min-h-0 flex-1 overflow-auto`}
+        className={`${surface} rga-talent-table relative min-h-0 flex-1 overflow-auto`}
       >
         {stale ? (
           <div

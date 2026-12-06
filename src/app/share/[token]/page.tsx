@@ -13,6 +13,9 @@ export const metadata = { robots: { index: false, follow: false }, referrer: 'no
 import { CandidatePresentation } from '@/components/candidate-presentation';
 import { sectionLabel } from '@/components/form-controls';
 import { DitherBar } from '@/components/ui/dither';
+import { BriefcaseBusiness, CalendarCheck2, ListChecks, UsersRound } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { SourceLockup } from '@/components/powered-by';
 
 /**
  * Client-facing hiring update — public via signed link, deliberately
@@ -114,31 +117,45 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   ];
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <header className="rounded-2xl bg-[#193242] px-6 py-8 text-white">
-        <p className="text-xs font-semibold uppercase tracking-widest text-white/80">{org.name} · Acompanhamento de vagas</p>
-      <h1 className="mt-3 text-3xl font-bold">{clientName ?? postings[0].title}</h1>
-      <p className="mt-2 text-sm text-white/80">
+      <main className="rga-external rga-share-client mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <header className="rga-share-client__hero rounded-2xl px-5 py-6 text-white sm:px-8 sm:py-8">
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div>
+            <p className="rga-share-client__eyebrow text-xs font-semibold uppercase tracking-widest text-white/80">{org.name} · Acompanhamento de vagas</p>
+            <h1 className="mt-3 text-3xl font-bold">{clientName ?? postings[0].title}</h1>
+          </div>
+          <SourceLockup className="rga-share-client__lockup" />
+        </div>
+      <p className="mt-3 max-w-2xl text-sm text-white/80">
         {postings.length > 1 ? `${postings.length} vagas abertas · ` : ''}
         Consultado em {new Date().toLocaleDateString(appLocale, { month: 'long', day: 'numeric', year: 'numeric' })}
       </p></header>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="rga-share-client__stats mt-5 grid grid-cols-2 gap-3 md:grid-cols-5" aria-label="Indicadores do acompanhamento">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-card bg-surface p-4">
+          <div key={s.label} className="rga-share-client__stat rounded-card bg-surface p-4">
             <p className="text-2xl tabular-nums">{s.value}</p>
             <p className="mt-1 text-xs text-ink-2">{s.label}</p>
           </div>
         ))}
       </div>
 
-      <section className="mt-8 grid gap-4">
-        <h2 className="text-lg font-semibold">Evolução por vaga</h2>
+      <section className="rga-share-client__evolution mt-8 grid gap-4">
+        <div className="flex items-center gap-2">
+          <BriefcaseBusiness aria-hidden size={20} className="text-[#116DA9]" />
+          <h2 className="text-lg font-semibold">Evolução por vaga</h2>
+        </div>
         {postings.map(posting => {
           const people = opportunities.filter(o => o.postingId === posting.id);
           const open = people.filter(o => o.status === 'ACTIVE');
           const completed = people.filter(o => o.status === 'HIRED');
           const interviewed = new Set(people.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).map(o => o.contactId)).size;
+          const postingMetrics: { label: string; value: number; Icon: LucideIcon }[] = [
+            { label: 'Participações', value: people.length, Icon: UsersRound },
+            { label: 'Em processo', value: open.length, Icon: ListChecks },
+            { label: 'Pessoas entrevistadas', value: interviewed, Icon: UsersRound },
+            { label: 'Contratados', value: completed.length, Icon: CalendarCheck2 },
+          ];
           const interviewDays = new Map<string, { date: string; count: number }>();
           for (const interview of people.flatMap(o => o.interviews).filter(iv => iv.state === 'COMPLETED').sort((a, b) => b.startAt.getTime() - a.startAt.getTime())) {
             const date = dateBR(interview.startAt);
@@ -146,18 +163,18 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
             entry.count++;
             interviewDays.set(date, entry);
           }
-          return <article key={posting.id} className="rounded-card border border-line bg-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-semibold">{posting.title}</h3><span className="text-sm">{posting.location || 'Localidade não informada'}</span></div>
+          return <article key={posting.id} className="rga-share-client__posting rounded-card border border-line bg-surface p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="min-w-0 text-lg font-semibold">{posting.title}</h3><span className="rga-share-client__location text-sm">{posting.location || 'Localidade não informada'}</span></div>
             <p className="mt-2 text-sm text-ink-2">{clientName || org.name} · Acompanhamento da seleção</p>
-            <dl className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[['Participações', people.length], ['Em processo', open.length], ['Pessoas entrevistadas', interviewed], ['Contratados', completed.length]].map(([label, value]) => <div key={label} className="rounded-lg bg-muted p-3"><dt className="text-xs">{label}</dt><dd className="text-xl font-semibold tabular-nums">{value}</dd></div>)}
+            <dl className="rga-share-client__posting-metrics my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {postingMetrics.map(({ label, value, Icon }) => <div key={label} className="rounded-lg bg-muted p-3"><dt className="flex items-center gap-1.5 text-xs"><Icon aria-hidden size={14} className="text-[#6C336E]" />{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd></div>)}
             </dl>
-            <h4 className="text-sm font-medium">Etapas em andamento</h4>
+            <h4 className="rga-share-client__subheading text-sm font-medium">Etapas em andamento</h4>
             {open.length === 0 ? <p className="mt-2 text-sm text-ink-2">Nenhuma participação ativa nesta vaga.</p> : <div className="mt-3 grid gap-2">{stages.map(stage => {
               const count = open.filter(o => o.stageId === stage.id).length;
               return count > 0 ? <div key={stage.id} className="flex items-center justify-between gap-3 text-sm"><span>{stage.name}</span><strong>{count}</strong></div> : null;
             })}</div>}
-            {interviewDays.size > 0 && <div className="mt-5 border-t border-line pt-4">
+            {interviewDays.size > 0 && <div className="rga-share-client__interviews mt-5 border-t border-line pt-4">
               <h4 className="text-sm font-medium">Entrevistas realizadas nas últimas datas registradas</h4>
               <ul className="mt-2 grid gap-2 text-sm">
                 {[...interviewDays.values()].slice(0, 5).map(({ date, count }) => <li key={date} className="flex justify-between gap-3">
@@ -167,12 +184,12 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
             </div>}
           </article>;
         })}
-        <p className="text-xs text-ink-2">Os indicadores refletem os registros disponíveis no momento da consulta. Entrevistas concluídas contam atividades, não necessariamente pessoas distintas.</p>
+        <p className="rga-share-client__note text-xs text-ink-2">Os indicadores refletem os registros disponíveis no momento da consulta. Entrevistas concluídas contam atividades, não necessariamente pessoas distintas.</p>
       </section>
 
       {byStage.length ? (
-        <section className="mt-8 rounded-card bg-surface p-5">
-          <h2 className={`mb-4 ${sectionLabel}`}>Funil ativo</h2>
+        <section className="rga-share-client__funnel mt-8 rounded-card bg-surface p-5">
+          <h2 className={`mb-4 flex items-center gap-2 ${sectionLabel}`}><ListChecks aria-hidden size={18} className="text-[#116DA9]" />Funil ativo</h2>
           <div className="flex flex-col gap-3">
             {byStage.map((s) => (
               <div key={s.name} className="grid grid-cols-[140px_1fr_32px] items-center gap-3">

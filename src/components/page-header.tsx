@@ -12,12 +12,16 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4 px-4 pb-4 pt-6 sm:px-6 sm:pt-8">
+    <header className="rga-page-header flex flex-wrap items-end justify-between gap-5 px-4 pb-5 pt-6 sm:px-8 sm:pb-6 sm:pt-9">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle ? <p className="mt-1 text-sm text-ink-2">{subtitle}</p> : null}
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-ink-3">
+          <span aria-hidden="true" className="rga-page-header__marker" />
+          Workspace RGA
+        </div>
+        <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.025em] text-ink sm:text-3xl">{title}</h1>
+        {subtitle ? <p className="mt-1.5 max-w-2xl text-sm leading-5 text-ink-2">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="rga-page-header__actions flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
