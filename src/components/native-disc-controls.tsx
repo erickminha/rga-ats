@@ -10,7 +10,7 @@ export function DiscPilotPrivacyForm({ notice }: { notice: { contact: string; re
   const [feedback, setFeedback] = useState('');
   const [failed, setFailed] = useState(false);
   return <details open={!notice}>
-    <summary className="cursor-pointer font-medium">{notice ? 'Revisar configuração de privacidade' : 'Configurar privacidade para gerar links'}</summary>
+    <summary className="cursor-pointer font-medium">{notice ? 'Revisar configuração de privacidade' : 'Configurar privacidade (opcional)'}</summary>
     <form className="grid gap-2 pt-2" onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
@@ -60,7 +60,7 @@ export function DiscInvite({ opportunityId, test, pilot = false, hasActiveInvite
         setIssueError('Não foi possível confirmar a emissão do link. Atualize a página e confira se já existe um convite ativo.');
       }
     })}>
-      {busy ? 'Gerando convite…' : (result?.url || hasActiveInvite) ? 'Renovar link DISC' : test ? 'Gerar link DISC fictício' : pilot ? 'Gerar link DISC · Piloto' : 'Gerar link DISC'}
+      {busy ? 'Gerando convite…' : (result?.url || hasActiveInvite) ? 'Renovar link DISC' : test ? 'Gerar link DISC fictício' : 'Gerar link DISC'}
     </button>
     {hasActiveInvite && !result?.url && <p className="text-xs text-ink-2">Já existe um convite ativo. Por segurança, o link anterior não pode ser recuperado; renovar invalida o anterior.</p>}
     {issueError && <p role="alert">{issueError}</p>}
