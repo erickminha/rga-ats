@@ -783,18 +783,18 @@ export function PipelineList({
             aria-busy={busy || undefined}
             data-loaded-count={view.rows.length}
             className={cn(
-              'w-full min-w-[900px] table-fixed border-separate border-spacing-0 text-sm transition-opacity duration-150 motion-reduce:transition-none',
+              'w-full table-fixed xl:min-w-[760px] border-separate border-spacing-0 text-sm transition-opacity duration-150 motion-reduce:transition-none',
               stale && 'opacity-60 delay-[120ms]',
             )}
           >
             <colgroup>
               <col className="w-12" />
-              <col className="w-[42%]" />
-              <col className="w-24" />
-              <col className="w-[16%]" />
-              <col className="w-[14%]" />
-              <col className="w-36" />
-              <col className="w-20" />
+              <col />
+              <col className="hidden xl:table-column xl:w-24" />
+              <col className="hidden xl:table-column xl:w-[18%]" />
+              <col className="hidden xl:table-column xl:w-[14%]" />
+              <col className="w-32 xl:w-36" />
+              <col className="hidden xl:table-column xl:w-20" />
             </colgroup>
             <thead>
               <tr aria-rowindex={1}>
@@ -814,8 +814,8 @@ export function PipelineList({
                   'Localidade',
                   "Etapa",
                   "Tempo na etapa",
-                ].map((h) => (
-                  <th key={h} className={`${headCell} text-left text-xs font-medium text-ink-2`}>
+                ].map((h, index) => (
+                  <th key={h} className={`${headCell} ${index !== 0 && index !== 4 ? 'hidden xl:table-cell' : ''} text-left text-xs font-medium text-ink-2`}>
                     {h}
                   </th>
                 ))}
@@ -1019,18 +1019,19 @@ function PipelineRowView({
         <Checkbox checked={selected} onChange={() => onToggle(r.id)} aria-label={`Selecionar ${r.name}`} />
       </td>
       <td className={cell}>
-        <CandidateLink id={r.id} lazy className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={r.name} seed={r.contactId} size={28} />
+        <CandidateLink id={r.id} lazy className="flex min-h-11 min-w-0 items-center gap-2.5">
+          <span className="hidden sm:block"><Avatar name={r.name} seed={r.contactId} size={28} /></span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium hover:underline" title={r.name}>{r.name}</span>
             <span className="block truncate text-xs text-ink-2" title={role ?? undefined}>{role || "Cargo de interesse não informado"}</span>
+            {r.postingTitle && <span className="block truncate text-xs text-ink-2 xl:hidden">{r.postingTitle}</span>}
           </span>
         </CandidateLink>
       </td>
-      <td className={cell}>
+      <td className={`${cell} hidden xl:table-cell`}>
         <span className="flex items-center gap-2 text-ink-2">
           {r.email ? (
-            <a href={`mailto:${r.email}`} title={r.email} className="hover:text-ink">
+            <a href={`mailto:${r.email}`} aria-label={`Enviar e-mail para ${r.name}`} title={r.email} className="hover:text-ink">
               <Mail size={14} />
             </a>
           ) : null}
@@ -1051,8 +1052,8 @@ function PipelineRowView({
           {!r.email && !r.phone && !r.link ? '—' : null}
         </span>
       </td>
-      <td className={`${cell} text-ink-2`}><span className="block truncate text-sm font-medium" title={r.postingTitle ?? undefined}>{r.postingTitle || 'Sem vaga vinculada'}</span><span className="block truncate text-xs" title={r.clientName ?? undefined}>{r.clientName || '—'}</span></td>
-      <td className={`${cell} text-ink-2`}>{r.location ?? '—'}</td>
+      <td className={`${cell} hidden text-ink-2 xl:table-cell`}><span className="block truncate text-sm font-medium" title={r.postingTitle ?? undefined}>{r.postingTitle || 'Sem vaga vinculada'}</span><span className="block truncate text-xs" title={r.clientName ?? undefined}>{r.clientName || '—'}</span></td>
+      <td className={`${cell} hidden text-ink-2 xl:table-cell`}>{r.location ?? '—'}</td>
       <td className={cell}>
         {archived ? (
           <span className="text-xs text-ink-2">Encerrados</span>
@@ -1071,7 +1072,7 @@ function PipelineRowView({
       <td
         className={cn(
           cell,
-          'text-xs tabular-nums',
+          'hidden text-xs tabular-nums xl:table-cell',
           r.days > 14 ? 'text-critical' : r.days > 7 ? 'text-caution' : 'text-ink-2',
         )}
       >

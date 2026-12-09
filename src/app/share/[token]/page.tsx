@@ -1,5 +1,4 @@
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
-import { appLocale } from '@/lib/i18n';
 import { dateBR } from '@/lib/i18n/pt-BR/recruiting';
 import { notFound } from 'next/navigation';
 import { PoweredBySource } from '@/components/powered-by';
@@ -103,8 +102,18 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
     (sum, o) => sum + o.interviews.filter((iv) => iv.state === 'COMPLETED').length,
     0,
   );
+  const byPosting = new Map<string, typeof opportunities>();
+  const activeByStage = new Map<string, number>();
+  for (const row of opportunities) {
+    if (row.postingId) {
+      const rows = byPosting.get(row.postingId) ?? [];
+      rows.push(row);
+      byPosting.set(row.postingId, rows);
+    }
+    if (row.status === 'ACTIVE') activeByStage.set(row.stageId, (activeByStage.get(row.stageId) ?? 0) + 1);
+  }
   const byStage = stages
-    .map((s) => ({ name: s.name, count: active.filter((o) => o.stage.name === s.name).length }))
+    .map((stage) => ({ id: stage.id, name: stage.name, count: activeByStage.get(stage.id) ?? 0 }))
     .filter((s) => s.count > 0);
   const stageMax = Math.max(...byStage.map((s) => s.count), 1);
 
@@ -128,25 +137,22 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         </div>
       <p className="mt-3 max-w-2xl text-sm text-white/80">
         {postings.length > 1 ? `${postings.length} vagas abertas · ` : ''}
-        Consultado em {new Date().toLocaleDateString(appLocale, { month: 'long', day: 'numeric', year: 'numeric' })}
+        Consultado em {dateBR(new Date())}
       </p></header>
 
-      <div className="rga-share-client__stats mt-5 grid grid-cols-2 gap-3 md:grid-cols-5" aria-label="Indicadores do acompanhamento">
-        {stats.map((s) => (
-          <div key={s.label} className="rga-share-client__stat rounded-card bg-surface p-4">
-            <p className="text-2xl tabular-nums">{s.value}</p>
-            <p className="mt-1 text-xs text-ink-2">{s.label}</p>
-          </div>
-        ))}
-      </div>
+      {(postings.length > 1 || byStage.length > 0) && <nav aria-label="Seções do acompanhamento" className="mt-3 flex flex-wrap gap-x-4">
+        <a className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline" href="#evolucao-vagas">Evolução por vaga</a>
+        <a className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline" href="#indicadores">Indicadores gerais</a>
+        {byStage.length > 0 && <a className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline" href="#funil-ativo">Funil ativo</a>}
+      </nav>}
 
-      <section className="rga-share-client__evolution mt-8 grid gap-4">
+      <section id="evolucao-vagas" aria-labelledby="evolucao-titulo" className="rga-share-client__evolution mt-5 grid gap-4">
         <div className="flex items-center gap-2">
           <BriefcaseBusiness aria-hidden size={20} className="text-[#116DA9]" />
-          <h2 className="text-lg font-semibold">Evolução por vaga</h2>
+          <h2 id="evolucao-titulo" className="text-lg font-semibold">Evolução por vaga</h2>
         </div>
         {postings.map(posting => {
-          const people = opportunities.filter(o => o.postingId === posting.id);
+          const people = byPosting.get(posting.id) ?? [];
           const open = people.filter(o => o.status === 'ACTIVE');
           const completed = people.filter(o => o.status === 'HIRED');
           const interviewed = new Set(people.filter(o => o.interviews.some(iv => iv.state === 'COMPLETED')).map(o => o.contactId)).size;
@@ -164,7 +170,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
             interviewDays.set(date, entry);
           }
           return <article key={posting.id} className="rga-share-client__posting rounded-card border border-line bg-surface p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="min-w-0 text-lg font-semibold">{posting.title}</h3><span className="rga-share-client__location text-sm">{posting.location || 'Localidade não informada'}</span></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="min-w-0 break-words text-lg font-semibold">{posting.title}</h3><span className="rga-share-client__location text-sm">{posting.location || 'Localidade não informada'}</span></div>
             <p className="mt-2 text-sm text-ink-2">{clientName || org.name} · Acompanhamento da seleção</p>
             <dl className="rga-share-client__posting-metrics my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {postingMetrics.map(({ label, value, Icon }) => <div key={label} className="rounded-lg bg-muted p-3"><dt className="flex items-center gap-1.5 text-xs"><Icon aria-hidden size={14} className="text-[#6C336E]" />{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd></div>)}
@@ -184,16 +190,28 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
             </div>}
           </article>;
         })}
-        <p className="rga-share-client__note text-xs text-ink-2">Os indicadores refletem os registros disponíveis no momento da consulta. Entrevistas concluídas contam atividades, não necessariamente pessoas distintas.</p>
+      </section>
+
+      <section id="indicadores" aria-labelledby="indicadores-titulo" className="mt-6">
+        <h2 id="indicadores-titulo" className="text-lg font-semibold">Indicadores gerais</h2>
+        <dl className="rga-share-client__stats mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+          {stats.map((s) => (
+            <div key={s.label} className="rga-share-client__stat rounded-card bg-surface p-4">
+              <dt className="text-xs text-ink-2">{s.label}</dt>
+              <dd className="mt-1 text-2xl tabular-nums">{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-xs text-ink-2">Uma pessoa pode participar de várias vagas e realizar várias entrevistas.</p>
       </section>
 
       {byStage.length ? (
-        <section className="rga-share-client__funnel mt-8 rounded-card bg-surface p-5">
+        <section id="funil-ativo" className="rga-share-client__funnel mt-8 rounded-card bg-surface p-5">
           <h2 className={`mb-4 flex items-center gap-2 ${sectionLabel}`}><ListChecks aria-hidden size={18} className="text-[#116DA9]" />Funil ativo</h2>
           <div className="flex flex-col gap-3">
             {byStage.map((s) => (
-              <div key={s.name} className="grid grid-cols-[140px_1fr_32px] items-center gap-3">
-                <span className="truncate text-sm">{s.name}</span>
+              <div key={s.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_32px] items-center gap-3">
+                <span className="break-words text-sm">{s.name}</span>
                 <DitherBar value={s.count} max={stageMax} label={`${s.name}: ${s.count}`} />
                 <span className="text-right text-xs tabular-nums text-ink-2">{s.count}</span>
               </div>

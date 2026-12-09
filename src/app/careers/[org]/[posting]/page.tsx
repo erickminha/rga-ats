@@ -45,6 +45,7 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
 
   const { description, requirements } = publicPostingText(posting.content);
   const bank = rgaTalentBank(org);
+  const usesExternalForm = Boolean(bank && !nativeRgaEnabled());
   const advertisement = readAdFields(posting.content);
   const salary = formatPublicSalary(posting.salaryMin, posting.salaryMax, posting.salaryCurrency, posting.fixedSalaryCents);
   const client = publicClientName(posting);
@@ -91,7 +92,7 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
           </div> : null)}
         </dl>
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          {!applied && !isSampleSlug(orgSlug) ? <a href={bank ?? "#candidatura"} className={buttonClass({ variant: 'primary' })}>Quero me candidatar</a> : null}
+          {!applied && !isSampleSlug(orgSlug) ? <a href={usesExternalForm && bank ? bank : "#candidatura"} className={buttonClass({ variant: 'primary' })}>Quero me candidatar</a> : null}
           {!applied ? <CareersShare url={bank ?? undefined} /> : null}
         </div>
       </header>
@@ -109,15 +110,15 @@ export default async function PostingPage({ params, searchParams }: { params: Pa
         </section> : null}
       </div> : null}
 
-      <section id="candidatura" aria-labelledby="apply-title" className="mt-7 scroll-mt-4 rounded-card border border-line bg-surface p-5 sm:p-8">
+      <section id="candidatura" tabIndex={-1} aria-labelledby="apply-title" className="mt-7 scroll-mt-4 rounded-card border border-line bg-surface p-5 sm:p-8">
         {isSampleSlug(orgSlug) ? (
           <>
             <h2 id="apply-title" className="text-xl font-medium">Portal de demonstração</h2>
             <p className="mt-2 text-sm text-ink-2">{candidate.sampleError}</p>
           </>
-        ) : bank && !nativeRgaEnabled() ? (
+        ) : usesExternalForm && bank ? (
           <><h2 id="apply-title" className="text-xl font-medium">Banco de talentos da RGA</h2>
-            <a href={bank} className="underline">Abrir formulário oficial</a></>
+            <a href={bank} className={buttonClass({ variant: 'secondary', className: 'mt-3' })}>Abrir formulário oficial</a></>
         ) : applied ? (
           <div className="flex flex-col items-center py-5 text-center">
             <CheckCircle2 size={30} aria-hidden="true" className="text-positive" />

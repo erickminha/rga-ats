@@ -21,13 +21,14 @@ export function TaskRow({
     contactName: string | null;
   };
 }) {
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
   const [completed, setCompleted] = useOptimistic(task.completed);
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-4 py-3">
       <Checkbox
         checked={completed}
+        disabled={pending}
         onChange={() =>
           runOptimistic(
             startTransition,

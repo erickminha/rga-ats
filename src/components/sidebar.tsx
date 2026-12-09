@@ -97,6 +97,7 @@ export function Sidebar({
 
   return (
     <>
+      <a href="#rga-main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[400] focus:rounded-field focus:bg-surface focus:p-3 focus:text-ink">Ir para o conteúdo</a>
       <aside className="rga-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 flex-col md:flex">
         <Link href="/dashboard" className="flex items-center gap-3 px-5 pb-5 pt-6">
           {org.logoFileId ? (

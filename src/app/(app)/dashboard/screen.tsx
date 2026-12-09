@@ -48,7 +48,7 @@ export function DashboardScreen({ data }: { data: Awaited<ReturnType<typeof load
             </Link>
           </div>
           {data.interviews.length > 0
-            ? <DashboardInterviews interviews={data.interviews} />
+            ? <DashboardInterviews interviews={data.interviews} timeZone="America/Sao_Paulo" />
             : <p className="text-sm text-ink-2">Nenhuma entrevista agendada para hoje.</p>}
         </section>
 
