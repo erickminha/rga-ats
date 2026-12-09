@@ -72,7 +72,7 @@ import { discAiConfiguration, saveDiscAiConfiguration } from '@/server/disc-ai-s
 import { hasDb } from './setup';
 import { candidate, createOrg } from './fixtures';
 import { db } from '@/lib/db';
-import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc, pilotConsentNotice, savePilotPrivacy } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
   it('registra adesão anterior às respostas e conserva somas experimentais fora do parecer', async () => {
@@ -114,6 +114,30 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_invited' } })).toBe(10);
     } finally { vi.unstubAllEnvs(); }
   });
+  it('permite configurar a privacidade no ATS sem variáveis de aviso, somente na organização autorizada', async () => {
+    const { org, admin } = await createOrg();
+    const { org: other } = await createOrg();
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_WORKSPACE_ID', org.id);
+    vi.stubEnv('RGA_DISC_TEST_ORG_ID', '');
+    vi.stubEnv('RGA_PRIVACY_CONTACT', '');
+    vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
+    const form = new FormData();
+    form.set('contact', 'privacidade@example.invalid');
+    form.set('retention', 'Regra fictícia de guarda e descarte para teste.');
+    try {
+      expect(await pilotConsentNotice(org.id)).toBeNull();
+      await expect(savePilotPrivacy(ctx, form)).rejects.toThrow();
+      form.set('approved', 'on');
+      await expect(savePilotPrivacy({ ...ctx, accessRole: 'TEAM_MEMBER' }, form)).rejects.toThrow();
+      await expect(savePilotPrivacy({ ...ctx, orgId: other.id }, form)).rejects.toThrow();
+      await savePilotPrivacy(ctx, form);
+      expect(await pilotConsentNotice(org.id)).toMatchObject({ contact: 'privacidade@example.invalid', retention: 'Regra fictícia de guarda e descarte para teste.' });
+      expect(await pilotConsentNotice(other.id)).toBeNull();
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_privacy_configured' } })).toBe(1);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('permite configurar IA apenas a administradores e limita modelos autorizados', async () => {
     const { org, admin } = await createOrg();
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
