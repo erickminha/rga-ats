@@ -5,7 +5,9 @@ import { ProfessionalReferences } from '@/components/professional-references';
 import { readReferenceAnswers, referenceOpinionLine, referenceQuestions, referenceStatuses } from '@/lib/professional-references';
 import { OriginalResume } from '@/components/original-resume';
 import { ResumePreview } from '@/components/resume-preview';
-import { authorizedDiscKey, dimensions, discProfile, isFlaggedDisc, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
+import { DiscInvite } from '@/components/native-disc-controls';
+import { pilotDiscAvailable, realDiscAvailable, testDiscOrganization, fictionalDiscContact } from '@/server/native-disc';
+import { authorizedDiscKey, isPilotDiscKey, pilotDiscVersion, readDiscScores, dimensions, discProfile, isFlaggedDisc, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
 import { OpinionEditor } from '@/components/opinion-editor';
 import { isRgaOpinionLayout, opinionTemplates } from '@/lib/professional-opinion';
 import { recommendationLabels, requirementLabels } from '@/lib/competency-assessment';
@@ -249,6 +251,23 @@ export async function CandidateProfile({ id }: { id: string }) {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { results: true, answers: true, scoringKey: true, simulation: true, submittedAt: true, reviewedAt: true, cancelledAt: true, expiresAt: true, revision: true },
   }) : null;
+  const canViewDisc = canManageRecruiting(ctx) && !contact.isAnonymized && !contact.retentionHold && !opportunity.confidential;
+  const candidateDiscScope = { opportunityId: id, opportunity: { orgId: ctx.orgId }, ...(testDisc ? {} : {
+    OR: [{ simulation: false }, { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } }],
+  }) };
+  const [completedQuestionnaire, activeQuestionnaire] = canViewDisc ? await Promise.all([
+    db.nativeDisc.findFirst({ where: { ...candidateDiscScope, submittedAt: { not: null }, cancelledAt: null },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+      select: { results: true, scoringKey: true, simulation: true, submittedAt: true } }),
+    db.nativeDisc.count({ where: { ...candidateDiscScope, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() } } }),
+  ]) : [null, 0] as const;
+  const questionnaireResult = completedQuestionnaire?.results as Record<string, unknown> | null;
+  const questionnaireSelfReport = !!completedQuestionnaire?.simulation && isPilotDiscKey(completedQuestionnaire.scoringKey);
+  const questionnaireScores = readDiscScores(questionnaireSelfReport ? questionnaireResult?.experimentalScores : questionnaireResult);
+  const questionnaireAnalysis = completedQuestionnaire && !questionnaireSelfReport && authorizedDiscKey(completedQuestionnaire.scoringKey)
+    ? validatedDiscInterpretation(questionnaireResult?.analysis) : null;
+  const eligibleDiscInvite = canViewDisc && !!opportunity.postingId && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
+    && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable() || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
   const nativeResult = native?.results as Record<string, unknown> | null;
   const nativeInconclusive = isInconclusiveDisc(nativeResult);
   const authorizedNative = authorizedDiscKey(native?.scoringKey);
@@ -684,7 +703,18 @@ export async function CandidateProfile({ id }: { id: string }) {
           {!contact.isAnonymized && <CompetencyInterviewForm key={`competency-${opportunity.id}`} id={opportunity.id}
             plan={readPlan(opportunity.posting?.competencyPlan)} review={readInterview(assessment?.competencyInterview)}
             requirements={postingRequirements(opportunity.posting?.matchCriteria, opportunity.posting?.content)} postingId={opportunity.postingId} />}
-          {native && <section className={surface + ' grid gap-2 p-4'}>
+          {canViewDisc && <section className={surface + ' grid gap-3 p-4'}>
+            <h3 className="font-medium">Questionário DISC da candidatura</h3>
+            {eligibleDiscInvite && <DiscInvite opportunityId={opportunity.id} test={testDisc} hasActiveInvite={activeQuestionnaire > 0} />}
+            {completedQuestionnaire && <p className="text-sm">Respondido em {completedQuestionnaire.submittedAt?.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>}
+            {questionnaireScores && <div className="grid gap-2">
+              {dimensions.map(d => <div key={d} className="grid grid-cols-[3rem_1fr] items-center gap-2"><span>{d} {questionnaireScores[d]}</span><progress aria-label={'Pontuação ' + d} className="w-full accent-[#1581C9]" value={questionnaireScores[d]} max={40} /></div>)}
+              {questionnaireSelfReport && <p className="text-sm text-ink-2">Somas das respostas autorrelatadas, sem validação para decisão de seleção.</p>}
+              {questionnaireAnalysis && <><p>{questionnaireAnalysis.expected}</p><p>{questionnaireAnalysis.detail}</p><p>{questionnaireAnalysis.strengths.join(' · ')}</p><p>{questionnaireAnalysis.attention}</p><p>{questionnaireAnalysis.environment}</p><p>{questionnaireAnalysis.interview}</p></>}
+            </div>}
+            {completedQuestionnaire && !questionnaireScores && <p className="text-sm">Resposta registrada, sem pontuação disponível. Consulte o histórico na Central DISC.</p>}
+          </section>}
+          {canViewDisc && native && <section className={surface + ' grid gap-2 p-4'}>
             <h3 className="font-medium">Avaliação DISC {native.simulation ? 'simulada' : 'da participação'}</h3>
             {native.simulation && <p className="text-sm">Simulação para homologação, sem validade para seleção.</p>}
             <p className="text-sm">{nativeHistorical ? 'Registro histórico de metodologia não confirmada, preservado para consulta' : nativeInconclusive ? 'Tentativa inconclusiva, sem pontuação' :
