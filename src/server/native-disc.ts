@@ -13,12 +13,38 @@ import { actorOf, emitEvent } from './events';
 const fingerprint = (token: string) => createHash('sha256').update(token).digest('hex');
 export class DiscInviteError extends Error {}
 
-export function pilotConsentNotice() {
-  const contact = process.env.RGA_PRIVACY_CONTACT?.trim();
-  const retention = process.env.RGA_DISC_PILOT_RETENTION_NOTICE?.trim();
-  if (!contact || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact) || !retention || retention.length > 1000) return null;
-  const notice = { version: pilotDiscConsentVersion, purpose: pilotDiscPurpose, contact, retention };
+function validatedPilotPrivacy(contact: unknown, retention: unknown) {
+  if (typeof contact !== 'string' || typeof retention !== 'string') return null;
+  contact = contact.trim();
+  retention = retention.trim();
+  if (typeof contact !== 'string' || typeof retention !== 'string' || !contact || contact.length > 254 ||
+      !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact) || !retention || retention.length > 1000) return null;
+  return { contact, retention };
+}
+
+export async function pilotConsentNotice(orgId: string) {
+  if (!pilotDiscAvailable(orgId)) return null;
+  const org = await db.organization.findUnique({ where: { id: orgId }, select: { discPilotPrivacy: true } });
+  if (!org) return null;
+  const saved = org.discPilotPrivacy;
+  const settings = saved && typeof saved === 'object' && !Array.isArray(saved)
+    ? validatedPilotPrivacy(saved.contact, saved.retention)
+    : validatedPilotPrivacy(process.env.RGA_PRIVACY_CONTACT, process.env.RGA_DISC_PILOT_RETENTION_NOTICE);
+  if (!settings) return null;
+  const notice = { version: pilotDiscConsentVersion, purpose: pilotDiscPurpose, ...settings };
   return { ...notice, digest: fingerprint(JSON.stringify(notice)) };
+}
+
+export async function savePilotPrivacy(ctx: SessionContext, form: FormData) {
+  requireRecruitingAccess(ctx);
+  if (!ctx.userId || !isAdmin(ctx) || !pilotDiscAvailable(ctx.orgId)) throw new DiscInviteError('Configuração restrita à administração da organização autorizada.');
+  if (form.get('approved') !== 'on') throw new DiscInviteError('Confirme que o canal e o prazo de guarda foram aprovados pela RGA.');
+  const settings = validatedPilotPrivacy(form.get('contact'), form.get('retention'));
+  if (!settings) throw new DiscInviteError('Informe e-mail institucional válido e a regra de guarda aprovada (até 1.000 caracteres).');
+  await db.$transaction(async tx => {
+    await tx.organization.update({ where: { id: ctx.orgId }, data: { discPilotPrivacy: settings } });
+    await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: 'disc.pilot_privacy_configured', subjectType: 'organization', subjectId: ctx.orgId, payload: { version: pilotDiscConsentVersion } });
+  });
 }
 
 export function testDiscOrganization(orgId: string) {
@@ -102,7 +128,7 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   });
   if (!opportunity?.posting) throw new DiscInviteError('Participação indisponível.');
   const block = discInviteBlock({ active: opportunity.status === 'ACTIVE', closed: opportunity.posting.state === 'CLOSED',
-    mode: pilot ? 'pilot' : simulation ? 'simulation' : 'authorized', policy: !!pilotConsentNotice() });
+    mode: pilot ? 'pilot' : simulation ? 'simulation' : 'authorized', policy: pilot ? !!await pilotConsentNotice(ctx.orgId) : undefined });
   if (block) throw new DiscInviteError(block);
   if (simulation && !pilot && (!testDiscOrganization(ctx.orgId) || !fictionalDiscContact(opportunity.contact.emails))) {
     throw new DiscInviteError('A chave provisória está restrita à organização de teste e a e-mails fictícios .invalid.');
@@ -191,7 +217,7 @@ export async function candidateDisc(token: string, change?: CandidateDiscChange)
   if (row.submittedAt) return isInconclusiveDisc(row.results) ? { inconclusive: true as const } : { done: true as const };
   const key = row.simulation ? row.scoringKey as unknown as ScoringKey : authorizedDiscKey(row.scoringKey);
   if (!key || (!row.simulation && !realDiscAvailable())) return null;
-  const notice = pilot ? pilotConsentNotice() : null;
+  const notice = pilot ? await pilotConsentNotice(row.opportunity.orgId) : null;
   if (pilot && !notice) return { error: 'A RGA precisa concluir a configuração de privacidade desta validação. Consulte a equipe responsável.' };
   const accepted = !!notice && !!row.pilotConsent && typeof row.pilotConsent === 'object' && !Array.isArray(row.pilotConsent)
     && row.pilotConsent.digest === notice.digest && typeof row.pilotConsent.acceptedAt === 'string';
