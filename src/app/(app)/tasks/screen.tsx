@@ -16,12 +16,8 @@ const tabs={pending:'Pendentes',today:'Para hoje',overdue:'Em atraso',completed:
 export function TasksScreen({data}:{data:Awaited<ReturnType<typeof loadTasksPage>>}){
   const href=(status:string,page=1)=>'/tasks?'+new URLSearchParams({situacao:status,responsavel:data.assignee,busca:data.q,pagina:String(page)});
   return <div className="t-reveal">
-    <PageHeader title="Tarefas" subtitle="Organize as atividades da RGA, com ou sem vínculo a um candidato."/>
+    <PageHeader title="Tarefas" actions={<a className={btnPrimary} href="#nova-tarefa">Criar tarefa</a>}/>
     <div className="mx-4 sm:mx-6 mt-4 grid max-w-5xl gap-5 pb-8">
-      <details open className={surface+' p-4'}>
-        <summary className="cursor-pointer font-semibold">Nova tarefa</summary>
-        <div className="mt-4"><CentralTaskForm staff={data.staff} opportunities={data.opportunities}/></div>
-      </details>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {(['pending','today','overdue','completed'] as const).map(k=><Link key={k} href={href(k)} className={surface+' p-3'} aria-current={data.status===k?'page':undefined}>
           <p className="text-sm text-ink-2">{tabs[k]}</p><strong className={'text-2xl '+(k==='overdue'?'text-critical':'')}>{data.counts[k]}</strong>
@@ -59,6 +55,10 @@ export function TasksScreen({data}:{data:Awaited<ReturnType<typeof loadTasksPage
           {data.page>1&&<Link href={href(data.status,data.page-1)} className="underline">Página anterior</Link>}
           {data.page*50<data.total&&<Link href={href(data.status,data.page+1)} className="underline">Próxima página</Link>}
         </div>
+      </section>
+      <section id="nova-tarefa" aria-labelledby="titulo-nova-tarefa" className={surface + ' p-4'}>
+        <h2 id="titulo-nova-tarefa" className="mb-3 text-lg font-semibold">Nova tarefa</h2>
+        <CentralTaskForm staff={data.staff} opportunities={data.opportunities} />
       </section>
       {data.snoozed.length>0&&<section>
         <SectionHeader title="Participações pausadas"/>

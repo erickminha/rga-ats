@@ -7,7 +7,7 @@ import { LocalTime } from '@/components/local-time';
 import { NotetakerSuggestions } from '@/components/notetaker-suggestions';
 import { surface } from '@/components/form-controls';
 import { Avatar } from '@/components/ui/orb';
-import { Badge, SectionHeader, type Tone } from '@/components/ui/primitives';
+import { Badge, SectionHeader, Segmented, type Tone } from '@/components/ui/primitives';
 
 const STATE_TONES: Record<string, Tone> = {
   SCHEDULED: 'neutral',
@@ -18,7 +18,7 @@ const STATE_TONES: Record<string, Tone> = {
 const stateLabels: Record<string, string> = { SCHEDULED: 'Agendada', COMPLETED: 'Concluída', CANCELED: 'Cancelada' };
 
 export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loadInterviewsPage>> }) {
-  const { upcoming, past, suggested } = data;
+  const { upcoming, past, suggested, today } = data;
 
   const renderRow = (iv: (typeof upcoming)[number]) => (
     <Link
@@ -43,7 +43,7 @@ export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loa
       </div>
       <div className="flex shrink-0 items-center gap-3">
         <span className="text-xs tabular-nums text-ink-2">
-          <LocalTime date={iv.startAt} />
+          <LocalTime date={iv.startAt} options={{ day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }} />
         </span>
         <Badge tone={STATE_TONES[iv.state] ?? 'neutral'}>{stateLabels[iv.state] ?? 'Situação não informada'}</Badge>
       </div>
@@ -54,17 +54,24 @@ export function InterviewsScreen({ data }: { data: Awaited<ReturnType<typeof loa
     <div className="t-reveal">
       <PageHeader title="Entrevistas" subtitle="Agenda, participantes e avaliações" />
 
+      <div className="mx-4 sm:mx-6">
+        <Segmented value={today ? 'today' : 'all'} items={[
+          { value: 'today', href: '/interviews?periodo=hoje', label: 'Hoje' },
+          { value: 'all', href: '/interviews', label: 'Todas' },
+        ]} />
+        <p className="mt-2 text-xs text-ink-2">Horário de Brasília</p>
+      </div>
       {upcoming.length === 0 && past.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
-          title="Nenhuma entrevista disponível"
+          title={today ? 'Nenhuma entrevista agendada para hoje' : 'Nenhuma entrevista disponível'}
           description="As entrevistas disponíveis para seu perfil aparecem aqui."
         />
       ) : (
         <div className="mx-6 mt-4 flex flex-col gap-8 pb-8">
           <NotetakerSuggestions meetings={suggested} />
           <section>
-            <SectionHeader title="Próximas" />
+            <SectionHeader title={today ? 'Agendadas para hoje' : 'Próximas'} />
             {upcoming.length ? (
               <div className={`${surface} divide-y divide-line overflow-hidden`}>
                 {upcoming.map(renderRow)}

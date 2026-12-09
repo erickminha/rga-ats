@@ -43,6 +43,7 @@ export default async function ClientDetailPage({ params, searchParams }: {
           <Badge tone={client.active ? 'positive' : 'neutral'}>{client.active ? 'Ativa' : 'Inativa'}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href={{ pathname: '/postings', query: { client: client.id } }} className={buttonClass({ variant: 'primary' })}>Ver vagas da empresa</Link>
           {client.active ? <Link href={`/postings/new?client=${encodeURIComponent(client.id)}`} className={buttonClass({ variant: 'tonal' })}>Criar vaga vinculada</Link> : null}
           <Link href={clientPath + '/edit'} className={buttonClass({ variant: 'tonal' })}>Editar empresa</Link>
         </div>

@@ -6,15 +6,15 @@ import { InterviewsScreen } from './screen';
 
 export const metadata = { title: navigation.interviews };
 
-async function InterviewsContent() {
-  return <InterviewsScreen data={await loadInterviewsPage()} />;
+async function InterviewsContent({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
+  return <InterviewsScreen data={await loadInterviewsPage((await searchParams).periodo)} />;
 }
 
 // The header + skeleton stream immediately; the data follows in the same response.
-export default function InterviewsPage() {
+export default function InterviewsPage({ searchParams }: { searchParams: Promise<{ periodo?: string }> }) {
   return (
     <Suspense fallback={<PageSkeleton title={navigation.interviews} subtitle={navigation.loadingSubtitles.interviews} />}>
-      <InterviewsContent />
+      <InterviewsContent searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -99,7 +99,7 @@ export function PostingsScreen({ data }: { data: Awaited<ReturnType<typeof loadP
           <EmptyState
             icon={Briefcase}
             title={data.q || data.client || data.stateFilter ? 'Nenhuma vaga corresponde aos filtros' : data.archived ? 'Nenhuma vaga encerrada' : 'Nenhuma vaga em andamento'}
-            description={data.q || data.client || data.stateFilter ? 'Altere ou limpe os filtros para ampliar a lista.' : undefined}
+            description={data.q || data.client || data.stateFilter ? 'Altere ou limpe os filtros para ampliar a lista.' : 'As vagas aparecem aqui conforme forem cadastradas ou encerradas.'}
           />
         ) : (
           <section aria-label="Vagas encontradas">
