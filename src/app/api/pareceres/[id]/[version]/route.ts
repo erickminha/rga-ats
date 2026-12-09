@@ -1,5 +1,5 @@
 import { makeRgaOpinionDocx, makeRgaOpinionPdf, readOpinionReference } from '@/server/rga-opinion-document';
-import { rgaOpinionLayout } from '@/lib/professional-opinion';
+import { isRgaOpinionLayout } from '@/lib/professional-opinion';
 import { getSessionContext, canManageRecruiting } from '@/lib/session';
 import { db } from '@/lib/db';
 import { makeOpinionPdf, orgOpinionBrand, pdfResponse, textRecord } from '@/server/opinion-pdf';
@@ -63,9 +63,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const document = { metadata: { candidate: content._candidate ?? contact.name, posting: content._posting ?? ownPosting?.title ?? '',
     client: content._client ?? (ownPosting?.clientCompany?.orgId === ctx.orgId ? ownPosting.clientCompany.name : ''),
     organization: content._organization || brand.name, author: content._author ?? author?.name ?? '' },
-    content, issuedAt: issued.issuedAt, version, color: brand.color, logo: brand.logo };
-  const rga = content._layout === rgaOpinionLayout;
-  if (rga) {
+    content, issuedAt: issued.issuedAt, version, color: brand.color, logo: brand.logo, layoutVersion: content._layout };
+  if (isRgaOpinionLayout(document.layoutVersion)) {
     const referenceImage = await readOpinionReference(ctx.orgId, contactId, content._referenceImage);
     if (docx) return docxResponse(await makeRgaOpinionDocx({ ...document, referenceImage }));
     return pdfResponse(await makeRgaOpinionPdf({ ...document, referenceImage }), query.has('download'));

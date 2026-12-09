@@ -5,20 +5,20 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, PageSizes, rgb, type PDFFont } from 'pdf-lib';
 import { db } from '@/lib/db';
 import { readStoredFile } from '@/server/storage';
-import type { OpinionField, OpinionMetadata } from '@/lib/professional-opinion';
+import { legacyRgaOpinionLayout, type OpinionField, type OpinionMetadata } from '@/lib/professional-opinion';
 
-type DocumentInput = { metadata: OpinionMetadata; content: Record<string, string>; issuedAt: Date; version: number; draft?: boolean; derived?: boolean; referenceImage?: Uint8Array; draftBinding?: string };
+type DocumentInput = { metadata: OpinionMetadata; content: Record<string, string>; issuedAt: Date; version: number; draft?: boolean; derived?: boolean; referenceImage?: Uint8Array; draftBinding?: string; layoutVersion?: string };
 
 const assetPath = path.join(process.cwd(), 'assets', 'rga', 'parecer-autocrat.docx');
 let template: Promise<Record<string, Uint8Array>> | undefined;
 const loadTemplate = () => template ??= readFile(assetPath).then(bytes => unzipSync(bytes));
 
-const layout: { heading: string; keys: OpinionField[] }[] = [
+const layout: { heading: string; keys: OpinionField[]; startsNewPage?: boolean }[] = [
   { heading: 'Dados profissionais e sobre a entrevista', keys: ['interview', 'education'] },
   { heading: 'Breve Histórico Profissional', keys: ['history', 'experience'] },
   { heading: 'Instrumentos de Avaliação Utilizados', keys: ['instruments'] },
   { heading: 'Avaliação do perfil do candidato', keys: ['competencies', 'requirements', 'behavior', 'strengths', 'concerns'] },
-  { heading: 'Referência Profissional', keys: ['references'] },
+  { heading: 'Referência Profissional', keys: ['references'], startsNewPage: true },
   { heading: 'Verificações complementares autorizadas', keys: ['complementary'] },
   { heading: 'Conclusão', keys: ['recommendation'] },
 ];
@@ -33,8 +33,9 @@ function documentContent({ metadata, content, issuedAt, version, draft, derived 
       draft ? 'Rascunho para revisão' : 'Versão ' + version,
       ...(derived ? ['Cópia editável derivada. Preserve o PDF histórico como referência.'] : []),
     ].join('\n'),
-    sections: layout.map(({ heading, keys }) => ({
+    sections: layout.map(({ heading, keys, startsNewPage }) => ({
       heading,
+      startsNewPage,
       fields: keys.filter(key => !!content[key]).map(key => ({
         key, value: content[key], label: key === 'education' ? 'Formação acadêmica: ' : '',
       })),
@@ -79,10 +80,19 @@ export async function makeRgaOpinionDocx(input: DocumentInput) {
   sections.forEach(({ heading }, index) => { fields['HEADING_' + index] = heading; });
   const breaks = (value: string) => escapeXml(value).replace(/\n/g, '</w:t><w:br/><w:t xml:space="preserve">');
   const doc = { ...original };
-  let xml = strFromU8(doc['word/document.xml']).replace(/RGA_FIELD_(TITLE|IDENTITY|SIGNATURE|HEADING_[0-9]+)/g,
-    (_, name) => breaks(fields[name]));
+  const pageBreak = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
+  const legacy = input.layoutVersion === legacyRgaOpinionLayout;
+  let xml = strFromU8(doc['word/document.xml']);
+  if (!legacy) {
+    xml = xml.replace(/(<w:tbl>(?:(?!<\/w:tbl>)[\s\S])*?RGA_FIELD_HEADING_(\d+)<\/w:t>)/g,
+      (table, _heading, index) => (sections[Number(index)].startsNewPage ? pageBreak : '') + table);
+  }
+  xml = xml.replace(/RGA_FIELD_(TITLE|IDENTITY|SIGNATURE|HEADING_[0-9]+)/g, (_, name) => breaks(fields[name]));
   if (input.referenceImage) {
-    xml = xml.replace(/(RGA_FIELD_SECTION_4<\/w:t><\/w:r>)/, (_, slot) => slot + inlineReference(input.referenceImage!));
+    const drawing = inlineReference(input.referenceImage);
+    xml = legacy
+      ? xml.replace('RGA_FIELD_SECTION_4</w:t></w:r>', '$&' + drawing)
+      : xml.replace('RGA_FIELD_SECTION_4</w:t></w:r></w:p>', '$&<w:p>' + drawing + '</w:p>');
     const rels = 'word/_rels/document.xml.rels';
     doc[rels] = strToU8(strFromU8(doc[rels]).replace('</Relationships>',
       '<Relationship Id="rIdReference" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/reference.png"/></Relationships>'));
@@ -114,6 +124,7 @@ export async function makeRgaOpinionPdf(input: DocumentInput) {
     pdf.embedPng(original['word/media/image2.png']),
   ]);
   const [width, height] = PageSizes.A4;
+  const legacy = input.layoutVersion === legacyRgaOpinionLayout;
   const margin = 57;
   const printable = width - 2 * margin;
   const blue = rgb(0, 0.31, 0.62);
@@ -130,12 +141,14 @@ export async function makeRgaOpinionPdf(input: DocumentInput) {
   let y = height - 135;
   page.drawImage(brand, { x: margin, y: height - 106, width: 68, height: 68 });
 
-  function write(value: string, font: PDFFont, size: number, x: number, max: number, align: 'left' | 'right' = 'left') {
+  function write(value: string, font: PDFFont, size: number, x: number, max: number, align: 'left' | 'right' | 'center' = 'left') {
     for (const paragraph of supported(value).split('\n')) {
       const lines = font.widthOfTextAtSize(paragraph, size) <= max ? [paragraph] : wrap(paragraph, font, size, max);
       for (const line of lines) {
         if (y < 75) { page = addPage(); y = height - 80; }
-        page.drawText(line, { x: align === 'right' ? x + max - font.widthOfTextAtSize(line, size) : x, y, size, font });
+        const remaining = max - font.widthOfTextAtSize(line, size);
+        const offset = align === 'center' ? remaining / 2 : align === 'right' ? remaining : 0;
+        page.drawText(line, { x: x + offset, y, size, font });
         y -= size + 5;
       }
     }
@@ -144,13 +157,13 @@ export async function makeRgaOpinionPdf(input: DocumentInput) {
   page.drawText(title, { x: (width - bold.widthOfTextAtSize(title, titleSize)) / 2, y: height - 91, font: bold, size: titleSize });
   write(identity, regular, 12, margin + 14, printable - 28, 'right');
   y -= 16;
-  for (const [index, { heading, fields }] of sections.entries()) {
-    if ((index === 4 && y < height - 240) || y < 133) { page = addPage(); y = height - 118; }
+  for (const { heading, fields, startsNewPage } of sections) {
+    if ((startsNewPage && (!legacy || y < height - 240)) || y < 133) { page = addPage(); y = height - 118; }
     page.drawRectangle({ x: margin, y: y - 6, width: printable, height: 27, borderWidth: 1.3, borderColor: blue });
     page.drawText(heading, { x: (width - bold.widthOfTextAtSize(heading, 12)) / 2, y: y + 4, font: bold, size: 12 });
     y -= 30;
     write(fields.map(({ label, value }) => label + value).join('\n\n') || '—', regular, 12, margin + 14, printable - 28);
-    if (index === 4 && input.referenceImage) {
+    if (startsNewPage && input.referenceImage) {
       const image = await pdf.embedPng(input.referenceImage);
       const fitted = image.scale(Math.min(390 / image.width, 330 / image.height, 1));
       if (y - fitted.height < 75) { page = addPage(); y = height - 80; }
@@ -159,7 +172,7 @@ export async function makeRgaOpinionPdf(input: DocumentInput) {
     }
     y -= 21;
   }
-  write(signature, regular, 11, margin + 14, printable - 28, 'right');
+  write(signature, regular, legacy ? 11 : 14, margin + 14, printable - 28, legacy ? 'right' : 'center');
   const pages = pdf.getPages();
   pages.forEach((sheet, index) => sheet.drawText(`${index + 1} / ${pages.length}`, {
     x: width - margin - 24, y: 38, font: regular, size: 8,

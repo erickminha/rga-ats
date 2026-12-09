@@ -7,6 +7,7 @@ import { buttonClass } from '@/components/ui/button';
 
 export function DiscInvite({ opportunityId, test, pilot = false, hasActiveInvite = false }: { opportunityId: string; test: boolean; pilot?: boolean; hasActiveInvite?: boolean }) {
   const [notice, setNotice] = useState('');
+  const [issueError, setIssueError] = useState('');
   const [days, setDays] = useState(7);
   const [result, setResult] = useState<Awaited<ReturnType<typeof issueDiscAction>>>();
   const [busy, start] = useTransition();
@@ -16,16 +17,23 @@ export function DiscInvite({ opportunityId, test, pilot = false, hasActiveInvite
     <label className="text-sm">Prazo em dias <input className="w-20 rounded-field border border-line p-1" type="number" min={1} max={30} value={days} onChange={e => setDays(+e.target.value)} /></label>
     <button className={buttonClass({ variant: 'primary' })} disabled={busy} onClick={() => start(async () => {
       if ((result?.url || hasActiveInvite) && !window.confirm('Gerar novo link invalida o convite anterior. Continuar?')) return;
-      const invite = await issueDiscAction(opportunityId, days, test, pilot);
-      setResult(invite);
-      setDraft(invite.message ?? '');
-      setConfirmed(false);
-      setNotice('');
+      setIssueError('');
+      try {
+        const invite = await issueDiscAction(opportunityId, days, test, pilot);
+        if (invite.error) { setIssueError(invite.error); return; }
+        setResult(invite);
+        setDraft(invite.message ?? '');
+        setConfirmed(false);
+        setNotice('');
+      } catch {
+        setResult(undefined);
+        setIssueError('Não foi possível confirmar a emissão do link. Atualize a página e confira se já existe um convite ativo.');
+      }
     })}>
       {busy ? 'Gerando convite…' : (result?.url || hasActiveInvite) ? 'Renovar link DISC' : test ? 'Gerar link DISC fictício' : pilot ? 'Gerar link DISC · Piloto' : 'Gerar link DISC'}
     </button>
     {hasActiveInvite && !result?.url && <p className="text-xs text-ink-2">Já existe um convite ativo. Por segurança, o link anterior não pode ser recuperado; renovar invalida o anterior.</p>}
-    {result?.error && <p role="alert">{result.error}</p>}
+    {issueError && <p role="alert">{issueError}</p>}
     {result?.url && <div className="grid gap-2">
       <label className="text-sm">Link individual <input readOnly value={result.url} className="block w-full rounded-field border border-line p-2" onFocus={event => event.target.select()} /></label>
       {!test && <label className="text-sm">Prévia da mensagem DISC <textarea value={draft} maxLength={3000} rows={4}

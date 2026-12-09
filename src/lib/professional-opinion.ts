@@ -1,6 +1,11 @@
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
 
-export const rgaOpinionLayout = 'rga-autocrat-2025';
+export const legacyRgaOpinionLayout = 'rga-autocrat-2025';
+export const rgaOpinionLayout = 'rga-autocrat-2026-12';
+
+export function isRgaOpinionLayout(value: unknown) {
+  return value === rgaOpinionLayout || value === legacyRgaOpinionLayout;
+}
 
 export type OpinionField = keyof typeof opinionFields;
 export const opinionKeys = Object.keys(opinionFields) as OpinionField[];
