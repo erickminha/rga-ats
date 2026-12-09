@@ -5,7 +5,7 @@ import { db } from '@/lib/db';
 import { canManageRecruiting, isAdmin, requireSession } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
-import { DiscInterpretationEditor, DiscInvite, DiscManage } from '@/components/native-disc-controls';
+import { DiscInterpretationEditor, DiscInvite, DiscManage, DiscPilotPrivacyForm } from '@/components/native-disc-controls';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { discInviteBlock, fictionalDiscContact, pilotConsentNotice, pilotDiscAvailable, pilotDiscUsage, realDiscAvailable, testDiscOrganization } from '@/server/native-disc';
 import { isPilotDiscKey, pilotDiscVersion, authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
@@ -65,7 +65,8 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   } });
   const test = testDiscOrganization(ctx.orgId);
   const origin = !!emailPublicOrigin();
-  const policy = !!pilotConsentNotice();
+  const privacyNotice = isAdmin(ctx) && pilotDiscAvailable(ctx.orgId) ? await pilotConsentNotice(ctx.orgId) : null;
+  const policy = !!privacyNotice;
   const real = realDiscAvailable();
   const pilot = !real && isAdmin(ctx) && pilotDiscAvailable(ctx.orgId);
   const usage = pilot ? await pilotDiscUsage(ctx.orgId) : null;
@@ -73,6 +74,13 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
     <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
     {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Validação controlada DISC · {usage.issued}/{usage.limit} convites</h2><p>{usage.completed} respostas concluídas. Pontuações experimentais exclusivamente para conferência do método; sem classificação de candidatos, uso em parecer ou seleção. Cada emissão ou renovação consome um convite.</p>{usage.issued >= usage.limit && <p>Limite atingido. Revise os resultados antes de ampliar a validação.</p>}</section>}
+    {isAdmin(ctx) && <section className="rga-card grid gap-2 p-4">
+      <h2 className="font-semibold">Diagnóstico de emissão DISC</h2>
+      <p>Origem pública: {origin ? 'configurada' : 'pendente · AUTH_URL'}</p>
+      <p>Organização para validação: {pilotDiscAvailable(ctx.orgId) ? 'autorizada' : 'pendente · RGA_WORKSPACE_ID'}</p>
+      <p>Metodologia para seleção: {real ? 'manifesto configurado' : 'não autorizada · validação experimental separada'}</p>
+      {pilotDiscAvailable(ctx.orgId) && <><p>Canal e guarda da validação: {policy ? 'configurados' : 'pendentes'}</p><DiscPilotPrivacyForm notice={privacyNotice ? { contact: privacyNotice.contact, retention: privacyNotice.retention } : null} /></>}
+    </section>}
     {!origin && <p role="status" className="text-sm">{discInviteBlock({ active: true, closed: false, origin, mode: null })}</p>}
     {!test && !real && !pilot && <p className="text-sm">A validação experimental exige conta ADMIN na organização configurada. A emissão para seleção depende de metodologia autorizada.</p>}
     {isAdmin(ctx) && <Link className="underline" href="/settings/ia">Configurar inteligência artificial</Link>}
