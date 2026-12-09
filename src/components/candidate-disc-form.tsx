@@ -61,17 +61,17 @@ export function CandidateDiscForm() {
       } catch { if (location.hash.slice(1) === token) setError('Falha de conexão. Tente salvar novamente.'); }
     });
   }
-  function accept() {
+  function accept(confirmed: boolean) {
     const consent = draft?.consent;
-    if (!draft || !consent || !checked) return;
+    if (!draft || !consent || !confirmed || busy) return;
     start(async () => {
       setError('');
       try {
         const result = await candidateDiscAction(token, { acceptNotice: consent.notice.digest });
         if (location.hash.slice(1) !== token) return;
         if (result?.accepted) setDraft({ ...draft, consent: { ...consent, accepted: true } });
-        else setError(result?.error ?? 'O link expirou. Consulte a equipe da RGA.');
-      } catch { if (location.hash.slice(1) === token) setError('Falha de conexão. Tente registrar o aceite novamente.'); }
+        else { setChecked(false); setError(result?.error ?? 'O link expirou. Consulte a equipe da RGA.'); }
+      } catch { if (location.hash.slice(1) === token) { setChecked(false); setError('Falha de conexão. Tente registrar o aceite novamente.'); } }
     });
   }
   return <section className="rga-card rga-disc-card grid gap-5 p-5 sm:p-7">
@@ -91,11 +91,8 @@ export function CandidateDiscForm() {
         <p>{draft.consent.notice.purpose}</p>
         <p>Guarda dos dados: {draft.consent.notice.retention}</p>
         <p>Para solicitar acesso, correção, exclusão ou retirada, {draft.consent.notice.contact ? <>escreva para <a className="underline" href={'mailto:' + draft.consent.notice.contact}>{draft.consent.notice.contact}</a>.</> : 'procure a RGA pelo canal institucional que enviou o convite.'}</p>
-        <p className="text-xs">Termo {draft.consent.notice.version}</p>
-        <label className="flex items-start gap-2"><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} /> Aceito participar voluntariamente.</label>
-        <button type="button" className="rga-disc-button rga-disc-button--primary" disabled={!checked || busy} onClick={accept}>
-          {busy ? 'Registrando aceite…' : 'Registrar aceite e continuar'}
-        </button>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={checked} disabled={busy} onChange={event => { setChecked(event.target.checked); accept(event.target.checked); }} /> Aceito participar voluntariamente.</label>
+        {busy && <p role="status">Registrando aceite…</p>}
       </div> : <>
       <p className="rga-disc-instructions text-sm">{instructions}</p>
       <details className="rga-disc-example text-sm"><summary>Ver exemplo sem pontuação</summary>
