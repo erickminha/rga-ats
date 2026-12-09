@@ -98,13 +98,13 @@ jobs:
           npm audit fix --package-lock-only --ignore-scripts --no-fund --registry=https://registry.npmjs.org/ || fix_status=$?
           echo "npm audit fix exit: $fix_status"
           node --input-type=module -e 'import fs from "node:fs"; const before=JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE+"/package-lock.json")); const after=JSON.parse(fs.readFileSync("package-lock.json")); console.log(JSON.stringify(Object.entries(after.packages).filter(([p,v])=>before.packages[p]?.version!==v.version).map(([p,v])=>({path:p,from:before.packages[p]?.version,to:v.version}))))'
-          # Resolve only same-major direct upgrades confirmed by the advisory
+          # Resolve direct upgrades and narrow overrides confirmed by the advisory
           # report. Generate a machine-readable proposal for review, not a
           # commit and not a substitute for the release gate.
           # Remaining fixes: narrow overrides on the dependency owners only.
           # Auth.js uses Credentials/Google in the app; its optional SMTP peer
           # needs compatibility validation with the patched Nodemailer major.
-          npm pkg set 'dependencies.nodemailer=10.6.6' 'overrides.next-auth.nodemailer=$nodemailer' 'overrides.@auth/core.nodemailer=$nodemailer' 'overrides.@prisma/config.deepmerge-ts=8.0.2' 'overrides.@prisma/config.effect=^3.22.1' 'overrides.@vercel/cli-config.zod=4.6.7'
+          npm pkg set 'dependencies.nodemailer=10.6.6' 'overrides.next-auth.nodemailer=$nodemailer' 'overrides.@auth/core.nodemailer=$nodemailer' 'overrides.@prisma/config.deepmerge-ts=8.0.2' 'overrides.@prisma/config.effect=^3.22.1' 'overrides.zod=4.6.7'
           proposal_status=0
           npm install --package-lock-only --ignore-scripts --no-fund --registry=https://registry.npmjs.org/ || proposal_status=$?
           echo "Proposed lock resolution exit: $proposal_status"
