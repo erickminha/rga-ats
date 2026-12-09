@@ -108,6 +108,9 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       vi.stubEnv('RGA_PRIVACY_CONTACT', 'privacidade@example.invalid');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', 'Política fictícia da suíte de testes.');
       const invite = await createDiscInvite(ctx, opportunity.id, 7, false, true);
+      await recordDiscWhatsapp(ctx, invite.token);
+      await recordDiscWhatsapp(ctx, invite.token);
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_whatsapp_confirmed' } })).toBe(1);
       const form = await candidateDisc(invite.token);
       expect(form).toMatchObject({ pilot: true, consent: { accepted: false } });
       if (!form?.consent) throw new Error('Termo indisponível');
