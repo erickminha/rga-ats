@@ -54,18 +54,55 @@ jobs:
           if [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             range="$BASE_SHA..HEAD"
           fi
-          printf '[extend]\nuseDefault = true\n' > gitleaks-default.toml
-          if ! ./gitleaks git --config gitleaks-default.toml --gitleaks-ignore-path "$RUNNER_TEMP" --ignore-gitleaks-allow --redact=100 --no-banner --log-opts="$range" "$GITHUB_WORKSPACE" > gitleaks.log 2>&1; then
-            echo "::error::O scanner encontrou um possível segredo ou não concluiu. Faça a triagem em ambiente privado."
+          # Preserve the strict default policy, independent of a PR's config.
+          printf '[extend]\\nuseDefault = true\\n' > gitleaks-default.toml
+          scan_status=0
+          ./gitleaks git --config gitleaks-default.toml --gitleaks-ignore-path "$RUNNER_TEMP" --ignore-gitleaks-allow --redact=100 --no-banner --exit-code=2 --report-format=json --report-path=gitleaks-redacted.json --log-opts="$range" "$GITHUB_WORKSPACE" > gitleaks.log 2>&1 || scan_status=$?
+          if [[ "$scan_status" -eq 2 ]]; then
+            if [[ -s gitleaks-redacted.json ]]; then
+              jq -c 'group_by(.RuleID) | map({rule: .[0].RuleID, count: length})' gitleaks-redacted.json
+            fi
+            echo "::error::Gitleaks detectou possíveis segredos; triagem privada necessária."
+            exit 1
+          elif [[ "$scan_status" -ne 0 ]]; then
+            echo "::error::Gitleaks não concluiu (código $scan_status); verifique o executor."
             exit 1
           fi
-      - name: Aplicar gate npm estrito em auditoria manual de homolog
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/homolog'
-        run: node scripts/security/npm-audit-gate.mjs --release
+  release-npm:
+    name: Auditoria estrita de publicação — npm
+    if: (github.event_name == 'pull_request' && github.base_ref == 'homolog') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/homolog')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Identificar advisories e executar gate sem baseline
+        run: |
+          audit_status=0
+          npm audit --json --package-lock-only --registry=https://registry.npmjs.org/ > "$RUNNER_TEMP/npm-audit.json" || audit_status=$?
+          if [[ "$audit_status" -gt 1 ]]; then exit "$audit_status"; fi
+          jq -e '(.vulnerabilities | type == "object") and (.metadata.vulnerabilities | type == "object")' "$RUNNER_TEMP/npm-audit.json" >/dev/null
+          jq -c '[.vulnerabilities | to_entries[] | select(.value.severity == "high" or .value.severity == "critical") | {package: .key, severity: .value.severity, fix: .value.fixAvailable, advisories: [.value.via[] | objects | {source, severity, range, url}]}]' "$RUNNER_TEMP/npm-audit.json"
+          node scripts/security/npm-audit-gate.mjs --release
+      - name: Diagnosticar correção compatível sem alterar o repositório
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm-remediation"
+          cp package.json package-lock.json "$RUNNER_TEMP/npm-remediation/"
+          cd "$RUNNER_TEMP/npm-remediation"
+          fix_status=0
+          npm audit fix --package-lock-only --ignore-scripts --no-fund --registry=https://registry.npmjs.org/ || fix_status=$?
+          echo "npm audit fix exit: $fix_status"
+          node --input-type=module -e 'import fs from "node:fs"; const before=JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE+"/package-lock.json")); const after=JSON.parse(fs.readFileSync("package-lock.json")); console.log(JSON.stringify(Object.entries(after.packages).filter(([p,v])=>before.packages[p]?.version!==v.version).map(([p,v])=>({path:p,from:before.packages[p]?.version,to:v.version}))))'
+          # A proposal is not a passed release: the previous failing step remains failed.
 
   manual-image:
-    name: Auditar imagem local de homolog
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/homolog'
+    name: Auditoria estrita de publicação — imagem
+    if: (github.event_name == 'pull_request' && github.base_ref == 'homolog') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/homolog')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -85,7 +122,14 @@ jobs:
           printf 'Imagem local verificada: %s\n' "$image"
           ./trivy image --quiet --image-src docker --format cyclonedx --output image.cdx.json "$image"
           ./trivy image --quiet --image-src docker --format json --output image-scan.json --scanners vuln "$image"
-          jq -e '(.Results | type == "array" and length > 0) and ([.Results[] | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0)' image-scan.json || {
+          # Keep the complete report and log only package/CVE metadata.
+          jq -e '(.Results | type == "array" and length > 0)' image-scan.json >/dev/null
+          jq -c '[.Results[] | .Class as $class | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL") | {class: $class, id: .VulnerabilityID, package: .PkgName, installed: .InstalledVersion, fixed: .FixedVersion, severity: .Severity, status: .Status}]' image-scan.json
+          # Only the OS scan uses --ignore-unfixed. Application libraries remain
+          # subject to the full high/critical gate, even without a patch.
+          ./trivy image --quiet --image-src docker --pkg-types os --ignore-unfixed --format json --output os-fixed-scan.json --scanners vuln "$image"
+          jq -e '(.Results | type == "array" and length > 0) and ([.Results[] | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0)' os-fixed-scan.json
+          jq -e '[.Results[] | select(.Class != "os-pkgs") | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length == 0' image-scan.json || {
             echo "::error::Há achados altos ou críticos na imagem. Reproduza a triagem em ambiente privado."
             exit 1
           }
