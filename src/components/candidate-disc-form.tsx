@@ -90,7 +90,7 @@ export function CandidateDiscForm() {
         <h2 className="font-semibold">Participação voluntária</h2>
         <p>{draft.consent.notice.purpose}</p>
         <p>Guarda dos dados: {draft.consent.notice.retention}</p>
-        <p>Para solicitar acesso, correção, exclusão ou retirada, escreva para <a className="underline" href={'mailto:' + draft.consent.notice.contact}>{draft.consent.notice.contact}</a>.</p>
+        <p>Para solicitar acesso, correção, exclusão ou retirada, {draft.consent.notice.contact ? <>escreva para <a className="underline" href={'mailto:' + draft.consent.notice.contact}>{draft.consent.notice.contact}</a>.</> : 'procure a RGA pelo canal institucional que enviou o convite.'}</p>
         <p className="text-xs">Termo {draft.consent.notice.version}</p>
         <label className="flex items-start gap-2"><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} /> Aceito participar voluntariamente.</label>
         <button type="button" className="rga-disc-button rga-disc-button--primary" disabled={!checked || busy} onClick={accept}>
