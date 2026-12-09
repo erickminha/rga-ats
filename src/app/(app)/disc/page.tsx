@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { DiscInterpretationEditor, DiscInvite, DiscManage, DiscPilotPrivacyForm } from '@/components/native-disc-controls';
 import { discPublicOrigin } from '@/lib/base-url';
 import { discInviteBlock, fictionalDiscContact, pilotConsentNotice, pilotDiscAvailable, pilotDiscUsage, realDiscAvailable, testDiscOrganization } from '@/server/native-disc';
-import { isPilotDiscKey, pilotDiscVersion, authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { isPilotDiscKey, pilotDiscVersion, authorizedDiscKey, readDiscScores, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const colors = { D: '#B42318', I: '#F9C82B', S: '#23734D', C: '#116DA9' };
 const date = (when: Date) => when.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -78,7 +78,6 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       <h2 className="font-semibold">Diagnóstico de emissão DISC</h2>
       <p>Origem pública: {origin ? 'configurada' : 'pendente · AUTH_URL'}</p>
       <p>Organização para validação: {pilotDiscAvailable(ctx.orgId) ? 'autorizada' : 'pendente · RGA_WORKSPACE_ID'}</p>
-      <p>Metodologia para seleção: {real ? 'manifesto configurado' : 'não autorizada · validação experimental separada'}</p>
       {pilotDiscAvailable(ctx.orgId) && <><p>Canal e guarda da validação: {policy ? 'configurados' : 'aviso padrão'}</p><DiscPilotPrivacyForm notice={privacyNotice?.configured ? { contact: privacyNotice.contact, retention: privacyNotice.retention } : null} /></>}
     </section>}
     {!origin && <p role="status" className="text-sm">{discInviteBlock({ active: true, closed: false, origin, mode: null })}</p>}
@@ -112,7 +111,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
         const error = discInviteBlock({ active: item.status === 'ACTIVE', closed: item.posting?.state === 'CLOSED',
           origin, mode });
         return error ? <p className="text-sm">{error}</p> :
-          <DiscInvite opportunityId={item.id} test={fictional} pilot={mode === 'pilot'} hasActiveInvite={item._count.nativeDiscs > 0} />;
+          <DiscInvite opportunityId={item.id} test={fictional} hasActiveInvite={item._count.nativeDiscs > 0} />;
       })()}
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
@@ -124,6 +123,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
         const label = pilotRow && row.submittedAt ? 'Participação voluntária concluída' : historical ? 'Histórico · metodologia não confirmada' : inconclusive ? 'Inconclusivo' : row.reviewedAt ? 'Concluído' : flagged ? 'Sinalizado para revisão' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
           +row.expiresAt <= Date.now() ? 'Expirado' : row.revision ? 'Em preenchimento' : (row.emailedAt || confirmedWhatsapp.has(row.id)) ? 'Aguardando resposta' : 'Convite gerado';
         const experimental = pilotRow ? (row.results as { experimentalScores?: Scores; experimentalQuality?: string } | null) : null;
+        const recordedSums = readDiscScores(experimental?.experimentalScores);
         const scores = (pilotRow || inconclusive ? null : row.results) as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
         const analysis = scores && (scores.analysis ?? localDiscInterpretation(scores));
         const version = (row.scoringKey as { version?: string } | null)?.version;
@@ -131,7 +131,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
           <h3 className="font-medium">{label}{pilotRow ? ' · Validação experimental' : row.simulation && ' · Simulação'}</h3>
           <p className="text-sm">{staffNames.get(row.createdById) ?? 'Responsável indisponível'} · Criado em {date(row.createdAt)} · Prazo até {date(row.expiresAt)}{row.emailedAt && ' · Enviado em ' + date(row.emailedAt)}{row.submittedAt && ' · Respondido em ' + date(row.submittedAt)}</p>
           {experimental?.experimentalQuality === 'repeated' && <p className="text-sm">Sequência repetida: tentativa experimental sem pontuação.</p>}
-          {experimental?.experimentalScores && <section className="grid gap-2 rounded-card border border-line p-3"><p className="font-medium">Conferência matemática · não usar em seleção</p>{dimensions.map(d => <div key={d} className="grid grid-cols-[4rem_1fr] items-center gap-2"><span>{d} {experimental.experimentalScores![d]}</span><div aria-hidden="true" className="h-2 rounded bg-[#F5F5F5]"><div className="h-2 rounded" style={{ backgroundColor: colors[d], width: (experimental.experimentalScores![d] / 40 * 100) + '%' }} /></div></div>)}<p className="text-sm">Soma posicional provisória, sem norma ou perfil profissional validado.</p></section>}
+          {recordedSums && <section className="grid gap-2 rounded-card border border-line p-3"><p className="font-medium">Respostas autorrelatadas · D, I, S e C</p>{dimensions.map(d => <div key={d} className="grid grid-cols-[4rem_1fr] items-center gap-2"><span>{d} {recordedSums[d]}</span><div aria-hidden="true" className="h-2 rounded bg-[#F5F5F5]"><div className="h-2 rounded" style={{ backgroundColor: colors[d], width: (recordedSums[d] / 40 * 100) + '%' }} /></div></div>)}<p className="text-sm">Somas do questionário; não constituem avaliação validada para seleção.</p></section>}
           {inconclusive && <p className="text-sm">Tentativa preservada, sem pontuação. {qualityReviewed ? 'Ocorrência revisada.' : 'Aguardando revisão da ocorrência.'} Gere outro link se precisar solicitar nova tentativa.</p>}
           {inconclusive && !qualityReviewed && <DiscManage id={row.id} action="review" label="Revisar ocorrência inconclusiva" />}
           {flagged && <p className="text-sm">A tentativa tem um sinal de qualidade que merece conferência humana. Considere o contexto ou solicite uma nova tentativa.</p>}
