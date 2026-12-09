@@ -172,23 +172,29 @@ export function discMessage(name: string, title: string, url: string) {
     ', solicitamos o preenchimento da avaliação comportamental DISC. Acesse o link e responda de acordo com seu comportamento habitual. ' + url + ' — RGA Consultoria de RH.';
 }
 
+export function discQuestionnaireMessage(name: string, title: string, url: string) {
+  return 'Olá, ' + name + '! A RGA convida você a responder voluntariamente ao questionário DISC referente à vaga de ' + title +
+    '. Participar ou recusar não interfere na sua candidatura. Acesse ' + url;
+}
+
 export async function emailDisc(ctx: SessionContext, token: string, origin: string) {
   requireRecruitingAccess(ctx);
-  if (!realDiscAvailable() || !ctx.userId || typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Convite inválido.');
+  if (!ctx.userId || typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Convite inválido.');
   const row = await db.nativeDisc.findFirst({ where: {
-    tokenHash: fingerprint(token), cancelledAt: null, submittedAt: null, simulation: false, expiresAt: { gt: new Date() },
-    opportunity: { orgId: ctx.orgId, ...available },
-  }, select: { id: true, scoringKey: true, opportunityId: true, opportunity: { select: {
+    tokenHash: fingerprint(token), cancelledAt: null, submittedAt: null, expiresAt: { gt: new Date() },
+    opportunity: { orgId: ctx.orgId, ...available, status: 'ACTIVE', posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } },
+  }, select: { id: true, simulation: true, scoringKey: true, opportunityId: true, opportunity: { select: {
     posting: { select: { title: true } }, contact: { select: { name: true, emails: true } },
   } } } });
   const recipient = row?.opportunity.contact.emails[0];
-  if (!row || !authorizedDiscKey(row.scoringKey) || !row.opportunity.posting || !recipient || recipient.toLowerCase().endsWith('.invalid') ||
+  const pilot = !!row?.simulation && isPilotDiscKey(row.scoringKey) && pilotDiscAvailable(ctx.orgId);
+  if (!row || (!pilot && (row.simulation || !authorizedDiscKey(row.scoringKey) || !realDiscAvailable())) || !row.opportunity.posting || !recipient || recipient.toLowerCase().endsWith('.invalid') ||
     !await reserveRequest('disc-email', [row.id], 3, 3600000)) throw new Error('Envio indisponível.');
   await sendPrivateEmail({ toEmail: recipient, subject: 'Convite para avaliação DISC · RGA ATS',
-    body: discMessage(row.opportunity.contact.name, row.opportunity.posting.title, origin + '/avaliacao-disc#' + token) });
+    body: (pilot ? discQuestionnaireMessage : discMessage)(row.opportunity.contact.name, row.opportunity.posting.title, origin + '/avaliacao-disc#' + token) });
   await db.$transaction(async tx => {
     await tx.nativeDisc.updateMany({ where: { id: row.id }, data: { emailedAt: new Date() } });
-    await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: 'disc.emailed', subjectType: 'opportunity',
+    await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: pilot ? 'disc.pilot_emailed' : 'disc.emailed', subjectType: 'opportunity',
       subjectId: row.opportunityId, payload: { assessmentId: row.id } });
   });
 }
@@ -432,16 +438,16 @@ export async function recalculateDisc(ctx: SessionContext, id: string) {
 export async function recordDiscWhatsapp(ctx: SessionContext, token: string) {
   requireRecruitingAccess(ctx);
   if (!ctx.userId || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Convite inválido.');
-  if (!realDiscAvailable()) throw new Error('Convite indisponível.');
   await db.$transaction(async tx => {
     const where = {
-      tokenHash: fingerprint(token), simulation: false, cancelledAt: null, expiresAt: { gt: new Date() },
-      opportunity: { orgId: ctx.orgId, ...available },
+      tokenHash: fingerprint(token), cancelledAt: null, expiresAt: { gt: new Date() },
+      opportunity: { orgId: ctx.orgId, ...available, status: 'ACTIVE' as const, posting: { orgId: ctx.orgId, state: { not: 'CLOSED' as const } } },
     };
-    const row = await tx.nativeDisc.findFirst({ where, select: { id: true, scoringKey: true, opportunityId: true, opportunity: { select: { contactId: true } } } });
-    if (!row || !authorizedDiscKey(row.scoringKey) || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId)
+    const row = await tx.nativeDisc.findFirst({ where, select: { id: true, simulation: true, scoringKey: true, opportunityId: true, opportunity: { select: { contactId: true } } } });
+    const pilot = !!row?.simulation && isPilotDiscKey(row.scoringKey) && pilotDiscAvailable(ctx.orgId);
+    if (!row || (!pilot && (row.simulation || !authorizedDiscKey(row.scoringKey) || !realDiscAvailable())) || !await lockIdentifiableContact(tx, ctx.orgId, row.opportunity.contactId)
       || !await tx.nativeDisc.findFirst({ where, select: { id: true } })) throw new Error('Convite indisponível.');
-    const event = { orgId: ctx.orgId, verb: 'disc.whatsapp_confirmed', subjectType: 'opportunity', subjectId: row.opportunityId } as const;
+    const event = { orgId: ctx.orgId, verb: pilot ? 'disc.pilot_whatsapp_confirmed' : 'disc.whatsapp_confirmed', subjectType: 'opportunity', subjectId: row.opportunityId } as const;
     if (await tx.event.findFirst({ where: { ...event, payload: { path: ['assessmentId'], equals: row.id } }, select: { id: true } })) return;
     await emitEvent(tx, { ...event, ...actorOf(ctx), payload: { assessmentId: row.id } });
   });
