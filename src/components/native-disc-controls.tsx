@@ -1,9 +1,39 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { editDiscAction, emailDiscAction, issueDiscAction, manageDiscAction, recordDiscWhatsappAction } from '@/app/(app)/disc/actions';
+import { editDiscAction, emailDiscAction, issueDiscAction, manageDiscAction, recordDiscWhatsappAction, savePilotPrivacyAction } from '@/app/(app)/disc/actions';
 import type { localDiscInterpretation } from '@/lib/native-disc';
 import { buttonClass } from '@/components/ui/button';
+
+export function DiscPilotPrivacyForm({ notice }: { notice: { contact: string; retention: string } | null }) {
+  const [busy, start] = useTransition();
+  const [feedback, setFeedback] = useState('');
+  const [failed, setFailed] = useState(false);
+  return <details open={!notice}>
+    <summary className="cursor-pointer font-medium">{notice ? 'Revisar configuração de privacidade' : 'Configurar privacidade para gerar links'}</summary>
+    <form className="grid gap-2 pt-2" onSubmit={event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      start(async () => {
+        try {
+          const result = await savePilotPrivacyAction(form);
+          setFailed(!!result.error);
+          setFeedback(result.error ?? result.message ?? '');
+        } catch {
+          setFailed(true);
+          setFeedback('Não foi possível confirmar a configuração. Atualize a Central DISC.');
+        }
+      });
+    }}>
+      <p className="text-sm">Informe os valores institucionais aprovados. Alterações do termo podem exigir novo convite para quem já aceitou a versão anterior.</p>
+      <label className="grid gap-1 text-sm">E-mail institucional para direitos de privacidade<input name="contact" type="email" required maxLength={254} defaultValue={notice?.contact ?? ''} className="rounded-field border border-line p-2" /></label>
+      <label className="grid gap-1 text-sm">Regra aprovada de guarda e descarte<textarea name="retention" required maxLength={1000} rows={3} defaultValue={notice?.retention ?? ''} className="rounded-field border border-line p-2" /></label>
+      <label className="flex gap-2 text-sm"><input type="checkbox" name="approved" required /> Confirmo que estes dados e a regra de guarda foram aprovados pela RGA.</label>
+      <button type="submit" className={buttonClass({ variant: 'primary' })} disabled={busy}>{busy ? 'Salvando…' : 'Salvar configuração'}</button>
+      {feedback && <p role={failed ? 'alert' : 'status'}>{feedback}</p>}
+    </form>
+  </details>;
+}
 
 export function DiscInvite({ opportunityId, test, pilot = false, hasActiveInvite = false }: { opportunityId: string; test: boolean; pilot?: boolean; hasActiveInvite?: boolean }) {
   const [notice, setNotice] = useState('');
