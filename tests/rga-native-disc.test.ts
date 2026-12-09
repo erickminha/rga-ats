@@ -83,11 +83,12 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     vi.stubEnv('RGA_WORKSPACE_ID', org.id);
     vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
     try {
-      await expect(createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true)).rejects.toThrow();
+      await expect(createDiscInvite({ ...ctx, accessRole: 'INTERVIEWER' }, opportunity.id, 7, false, true)).rejects.toThrow();
       await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow();
       vi.stubEnv('RGA_PRIVACY_CONTACT', '');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
-      await expect(createDiscInvite(ctx, opportunity.id, 7, false, true)).rejects.toThrow('prazo de guarda');
+      const fallbackInvite = await createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true);
+      expect(await candidateDisc(fallbackInvite.token)).toMatchObject({ pilot: true, consent: { accepted: false, notice: { configured: false, contact: '' } } });
       vi.stubEnv('RGA_PRIVACY_CONTACT', 'privacidade@example.invalid');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', 'Política fictícia da suíte de testes.');
       const invite = await createDiscInvite(ctx, opportunity.id, 7, false, true);
@@ -97,21 +98,20 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toHaveProperty('error');
       expect(await candidateDisc(invite.token, { acceptNotice: 'versão-anterior' })).toHaveProperty('error');
       expect(await candidateDisc(invite.token, { acceptNotice: form.consent.notice.digest })).toEqual({ accepted: true });
-      const recorded = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      const recorded = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id, cancelledAt: null } });
       expect(recorded.answers).toBeNull();
       expect(recorded.pilotConsent).toMatchObject({ version: pilotDiscConsentVersion, acceptedAt: expect.any(String) });
       expect(await candidateDisc(invite.token, { acceptNotice: form.consent.notice.digest })).toEqual({ accepted: true });
       expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toEqual({ done: true });
-      const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id, cancelledAt: null } });
       expect(row.simulation).toBe(true);
       expect(row.pilotConsent).toEqual(recorded.pilotConsent);
       expect(row.results).toEqual({ pilot: true, consentVersion: pilotDiscConsentVersion, experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version });
       await expect(prepareDisc(ctx, row.id)).rejects.toThrow();
       await expect(reviewDisc(ctx, row.id)).rejects.toThrow();
       expect(await db.recruitingAssessment.findUnique({ where: { opportunityId: opportunity.id } })).toBeNull();
-      for (let i = 1; i < 10; i++) await createDiscInvite(ctx, opportunity.id, 7, false, true);
-      await expect(createDiscInvite(ctx, opportunity.id, 7, false, true)).rejects.toThrow('Limite de 10 convites');
-      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_invited' } })).toBe(10);
+      for (let i = 0; i < 10; i++) await createDiscInvite(ctx, opportunity.id, 7, false, true);
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_invited' } })).toBe(12);
     } finally { vi.unstubAllEnvs(); }
   });
   it('permite configurar a privacidade no ATS sem variáveis de aviso, somente na organização autorizada', async () => {
@@ -126,7 +126,7 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     form.set('contact', 'privacidade@example.invalid');
     form.set('retention', 'Regra fictícia de guarda e descarte para teste.');
     try {
-      expect(await pilotConsentNotice(org.id)).toBeNull();
+      expect(await pilotConsentNotice(org.id)).toMatchObject({ configured: false, contact: '' });
       await expect(savePilotPrivacy(ctx, form)).rejects.toThrow();
       form.set('approved', 'on');
       await expect(savePilotPrivacy({ ...ctx, accessRole: 'TEAM_MEMBER' }, form)).rejects.toThrow();
