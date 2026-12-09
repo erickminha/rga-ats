@@ -1,6 +1,8 @@
 # Keep dependency layers shared by build and runtime for cross-build caching.
 # Prisma CLI is intentionally retained: startup migrations depend on it.
 FROM node:22-alpine AS dependencies
+# Refresh installed Alpine packages to pick up security fixes in the base release.
+RUN apk upgrade --no-cache
 WORKDIR /app
 
 COPY package.json package-lock.json ./
