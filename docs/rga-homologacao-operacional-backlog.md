@@ -157,3 +157,14 @@ O fluxo nativo RGA fica bloqueado por padrão. Uma eventual reativação exige d
 As sugestões consultam cargo, critérios profissionais e requisitos da vaga no índice local dos currículos. O banco aplica os filtros antes de ordenar por aderência, preferência local em vagas presenciais e híbridas, data de origem e identificador. Vagas remotas dispensam preferência geográfica. A navegação oferece lotes de 12 com a ação “Carregar mais candidatos”.
 
 Validação técnica com dados fictícios em PostgreSQL local: TypeScript e build concluídos, 1.112 testes aprovados em 106 arquivos. Em Chromium, a busca inicialmente vazia, filtros recolhidos, carregamento do próximo lote, busca por identidade, expansão de resumo e pré-seleção foram exercitados em 1440, 390 e 320 px. A simulação com o PR #63 encontrou conflitos em seis arquivos, que exigirão conciliação na integração futura daquele PR. A homologação operacional aguarda revisão publicada e aceite humano.
+
+## Reteste operacional de 09/12/2026
+
+| Item | Resultado técnico e condição de encerramento |
+| --- | --- |
+| BL-014 e assistente geral | Acesso a consultas operacionais locais, evidências autorizadas e fallback de refinamento com motivo sanitizado. O ambiente publicado e a configuração do provedor devem ser conferidos na revisão em serviço. |
+| BL-015/BL-016 | Inclusão individual e em lote direta na vaga escolhida, sem etapa de confirmação nem nova comunicação. Manter etapa inicial, histórico e retirada pelo fluxo existente. |
+| BL-024/BL-025 | Validação experimental com origem, elegibilidade e cota, termo e aceite anterior às respostas. A metodologia para seleção continua condicionada ao dossiê da edição. |
+| BL-026/BL-027 | Reabertos para conferência do Word/PDF no modelo vigente, inclusive rascunho, cópia histórica derivada e emissão revisada. A aprovação visual e operacional da RGA permanece o critério de encerramento. |
+
+[Auditoria e evidências de 09/12](rga-operacao-disc-assistente-funil-parecer-20261209.md)

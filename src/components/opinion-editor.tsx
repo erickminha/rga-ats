@@ -125,7 +125,11 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
       </div>}
     </details>}
     {revision && (editableDocument ? <div className="mt-3 grid min-w-0 gap-1 break-words text-sm">
-      <a className="underline" download href={`/api/pareceres/${id}/preview?format=docx`}>Baixar DOCX editável do rascunho salvo</a>
+      <a className="underline" download href={`/api/pareceres/${id}/preview?format=docx`}>Baixar Word (.docx) do rascunho salvo</a>
+      <div className="flex flex-wrap gap-3">
+        <a className="underline" target="_blank" rel="noreferrer" href={`/api/pareceres/${id}/preview`}>Visualizar PDF</a>
+        <a className="underline" download href={`/api/pareceres/${id}/preview?download`}>Baixar PDF</a>
+      </div>
       <p>Se editar no Word, importe o texto da mesma revisão, confira os campos e salve antes da emissão. Formatação e imagens do arquivo ficam fora da importação.</p>
       <label>Importar texto do DOCX revisado <input type="file" className="block w-full min-w-0" accept=".docx" onChange={async event => {
         const file = event.currentTarget.files?.[0];
@@ -155,7 +159,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
         <span>Versão {version} · {date}</span>
         <a className="underline" target="_blank" rel="noreferrer" href={`/api/pareceres/${id}/${version}`}>Visualizar PDF</a>
         <a className="underline" download href={`/api/pareceres/${id}/${version}?download`}>Baixar PDF</a>
-        {docx && <a className="underline" download href={`/api/pareceres/${id}/${version}?format=docx`}>Baixar DOCX editável</a>}
+        {(docx || editableDocument) && <a className="underline" download href={`/api/pareceres/${id}/${version}?format=docx`}>{docx ? 'Baixar Word (.docx)' : 'Baixar Word (.docx) · cópia derivada'}</a>}
       </p>)}
     </section>}
     <p className="mt-2 text-sm" role="status">{pending ? 'Aguarde…' : message}</p>

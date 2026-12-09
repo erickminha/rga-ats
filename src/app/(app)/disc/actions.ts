@@ -5,7 +5,7 @@ import { requireSession } from '@/lib/session';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { messageFor, readWhatsappTemplates, whatsappPhone } from '@/lib/rga-productivity';
 import { readCareerProfile } from '@/lib/talent-profile';
-import { cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { DiscInviteError, cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
 
 export async function issueDiscAction(opportunityId: string, days: number, simulation: boolean, pilot = false) {
   const ctx = await requireSession();
@@ -21,7 +21,7 @@ export async function issueDiscAction(opportunityId: string, days: number, simul
     const phone = simulation ? null : [readCareerProfile(careerProfile).whatsapp ?? '', ...phones].map(whatsappPhone).find(Boolean);
     revalidatePath('/disc');
     return { url, message, phone };
-  } catch (error) { return { error: error instanceof Error && error.message === 'Limite de 10 convites de validação atingido.' ? error.message : 'Não foi possível gerar o convite. Confira a participação, o prazo e a autorização da metodologia.' }; }
+  } catch (error) { return { error: error instanceof DiscInviteError ? error.message : 'Não foi possível gerar o convite agora. Atualize a Central DISC e tente novamente.' }; }
 }
 
 export async function manageDiscAction(id: string, action: 'cancel' | 'prepare' | 'review' | 'recalculate') {

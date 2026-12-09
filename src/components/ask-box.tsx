@@ -57,11 +57,12 @@ export function AskBox({
   };
 
   const ask = (text = q) => {
-    if (!text) return;
+    if (!text || pending) return;
     if (!aiEnabled) return search(text);
     setQuestion(text);
     startTransition(async () => {
-      const res = await askCorpusAction(text);
+      setError(null);
+      const res = await askCorpusAction(text).catch(() => ({ error: searchBox.failed }));
       if ('error' in res) {
         setError(askError(res.error));
         setResult(null);
@@ -144,7 +145,7 @@ export function AskBox({
             {error ? <p role="alert" className="px-5 py-3 text-sm text-critical">{error}</p> : null}
 
             {pending ? (
-              <div className="animate-fade-rise px-5 py-4 text-sm">
+              <div role="status" className="animate-fade-rise px-5 py-4 text-sm">
                 <ThinkingStates lines={searchBox.thinking} />
               </div>
             ) : result ? (

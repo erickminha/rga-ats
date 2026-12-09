@@ -21,6 +21,8 @@ describe('Pesquisa por cargo e estado',()=>{
 describe('Consultas operacionais sem IA', () => {
   it('reconhece as consultas gerais e não ignora restrições adicionais', () => {
     expect(operationalIntent('Me mostre as vagas abertas')).toBe('open_list');
+    expect(operationalIntent('Liste as vagas abertas')).toBe('open_list');
+    expect(operationalIntent('Quantas vagas abertas temos?')).toBe('open_count');
     expect(operationalIntent('Quantas vagas temos em andamento?')).toBe('open_count');
     expect(operationalIntent('Quantos profissionais estão cadastrados?')).toBe('contacts_count');
     expect(operationalIntent('Liste vagas abertas em Manaus')).toBeNull();
@@ -78,9 +80,60 @@ describe('Refinamento explícito da mineração', () => {
     vi.stubEnv('RGA_ASSISTANT_ALLOW_EXTERNAL_AI', 'false');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('não deve chamar provedor'));
     try {
-      expect(await interpretMiningCriteria(ctx, 'Excel e faturamento', 'Assistente administrativo')).toEqual({ criteria: 'excel faturamento', mode: 'local' });
+      expect(await interpretMiningCriteria(ctx, 'Excel e faturamento', 'Assistente administrativo')).toMatchObject({ criteria: 'excel faturamento', mode: 'local', notice: 'Provedor não configurado.' });
       expect(await interpretMiningCriteria(ctx, 'idade e Excel', 'Assistente administrativo')).toHaveProperty('error');
       expect(fetchMock).not.toHaveBeenCalled();
     } finally { fetchMock.mockRestore(); vi.unstubAllEnvs(); }
+  });
+});
+
+describe.skipIf(!hasDb)('Assistente na operação isolada', () => {
+  it('lista e conta vagas locais e retorna evidências profissionais sem configuração externa', async () => {
+    const { org, admin } = await createOrg();
+    const other = await createOrg();
+    await db.posting.createMany({ data: [
+      { orgId: org.id, title: 'Atendimento fictício', slug: 'atendimento', state: 'INTERNAL' },
+      { orgId: org.id, title: 'Vaga encerrada', slug: 'encerrada', state: 'CLOSED' },
+      { orgId: other.org.id, title: 'Outra organização', slug: 'outra', state: 'PUBLISHED' },
+    ] });
+    const contact = await db.contact.create({ data: { orgId: org.id, name: 'Pessoa fictícia', resumeText: 'Experiência profissional em atendimento ao público.' } });
+    await db.consentRecord.create({ data: { orgId: org.id, contactId: contact.id, purpose: 'PROFILE_STORAGE' } });
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_ASSISTANT_ALLOW_EXTERNAL_AI', 'false');
+    try {
+      expect((await askCorpus(ctx, 'Quantas vagas abertas temos?')).answer).toMatch(/^1 vaga/);
+      const list = (await askCorpus(ctx, 'Liste as vagas abertas')).answer;
+      expect(list).toContain('Atendimento fictício');
+      expect(list).not.toMatch(/Outra organização|Vaga encerrada/);
+      expect((await askCorpus(ctx, 'Busque perfis com experiência em atendimento')).sources).toMatchObject([{ contactId: contact.id }]);
+      expect((await askCorpus(ctx, 'Busque perfis com experiência em oceanografia')).answer).toContain('Nenhum perfil');
+      expect((await askCorpus(ctx, 'Busque mulheres com experiência em atendimento')).sources).toEqual([]);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('explica limite, resposta vazia e erro de rede e conserva o refinamento local', async () => {
+    const { org, admin } = await createOrg();
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_ASSISTANT_ALLOW_EXTERNAL_AI', 'true');
+    vi.stubEnv('RGA_ASSISTANT_PROVIDER', 'groq');
+    vi.stubEnv('RGA_ASSISTANT_MODEL', 'openai/gpt-oss-120b');
+    vi.stubEnv('RGA_ASSISTANT_TOKEN', 'token-ficticio');
+    vi.stubEnv('RGA_ASSISTANT_DAILY_LIMIT', '0');
+    const fake = vi.spyOn(globalThis, 'fetch');
+    try {
+      const question = 'Priorize atendimento e Excel';
+      expect(await interpretMiningCriteria(ctx, question, 'EmpresaExemplo')).toMatchObject({
+        mode: 'local', criteria: 'atendimento excel', notice: expect.stringContaining('Limite'),
+      });
+      expect(fake).not.toHaveBeenCalled();
+      vi.stubEnv('RGA_ASSISTANT_DAILY_LIMIT', '25');
+      fake.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: '' } }] }));
+      expect(await interpretMiningCriteria(ctx, question, 'EmpresaExemplo')).toMatchObject({ mode: 'local', notice: expect.stringContaining('vazio') });
+      fake.mockRejectedValueOnce(new Error('erro de rede fictício'));
+      expect(await interpretMiningCriteria(ctx, question, 'EmpresaExemplo')).toMatchObject({ mode: 'local', notice: expect.stringContaining('conectar') });
+      const body = String(fake.mock.calls[0]?.[1]?.body);
+      expect(body).toContain('atendimento');
+      expect(body).not.toMatch(/EmpresaExemplo|priorize/i);
+    } finally { fake.mockRestore(); vi.unstubAllEnvs(); }
   });
 });

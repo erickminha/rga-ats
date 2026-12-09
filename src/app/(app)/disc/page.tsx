@@ -6,8 +6,9 @@ import { canManageRecruiting, isAdmin, requireSession } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
 import { DiscInterpretationEditor, DiscInvite, DiscManage } from '@/components/native-disc-controls';
-import { pilotDiscAvailable, pilotDiscUsage, realDiscAvailable } from '@/server/native-disc';
-import { isPilotDiscKey, authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { emailPublicOrigin } from '@/lib/base-url';
+import { discInviteBlock, fictionalDiscContact, pilotConsentNotice, pilotDiscAvailable, pilotDiscUsage, realDiscAvailable, testDiscOrganization } from '@/server/native-disc';
+import { isPilotDiscKey, pilotDiscVersion, authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const colors = { D: '#B42318', I: '#F9C82B', S: '#23734D', C: '#116DA9' };
 const date = (when: Date) => when.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -28,7 +29,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       AND e."subjectType" = 'opportunity' AND e.verb = 'disc.whatsapp_confirmed'
       AND d."submittedAt" IS NULL AND d."cancelledAt" IS NULL AND d."expiresAt" > ${deadline}
   `).map(row => row.id));
-  const pilotCompleted = { simulation: true, scoringKey: { path: ['version'], equals: 'rga-piloto-sem-pontuacao-1' }, submittedAt: { not: null } } satisfies Prisma.NativeDiscWhereInput;
+  const pilotCompleted = { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion }, submittedAt: { not: null } } satisfies Prisma.NativeDiscWhereInput;
   const inconclusiveResult = { results: { path: ['quality'], equals: 'inconclusive' } } satisfies Prisma.NativeDiscWhereInput;
   const cases: Record<string, Prisma.NativeDiscWhereInput> = {
     gerado: { submittedAt: null, cancelledAt: null, expiresAt: { gt: deadline }, revision: 0, emailedAt: null, id: { notIn: [...confirmedWhatsapp] } },
@@ -62,16 +63,18 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     nativeDiscs: { where: filterDiscs, orderBy: { createdAt: 'desc' }, take: 20,
       select: { id: true, createdById: true, simulation: true, scoringKey: true, createdAt: true, emailedAt: true, expiresAt: true, submittedAt: true, cancelledAt: true, reviewedAt: true, revision: true, results: true } },
   } });
-  const test = ctx.orgId === process.env.RGA_DISC_TEST_ORG_ID;
+  const test = testDiscOrganization(ctx.orgId);
+  const origin = !!emailPublicOrigin();
+  const policy = !!pilotConsentNotice();
   const real = realDiscAvailable();
   const pilot = !real && isAdmin(ctx) && pilotDiscAvailable(ctx.orgId);
   const usage = pilot ? await pilotDiscUsage(ctx.orgId) : null;
-  const canInvite = test || real || (pilot && !!usage && usage.issued < usage.limit);
   return <main className="grid gap-4 p-5">
     <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
     <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
     {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Validação controlada DISC · {usage.issued}/{usage.limit} convites</h2><p>{usage.completed} respostas concluídas. Pontuações experimentais exclusivamente para conferência do método; sem classificação de candidatos, uso em parecer ou seleção. Cada emissão ou renovação consome um convite.</p>{usage.issued >= usage.limit && <p>Limite atingido. Revise os resultados antes de ampliar a validação.</p>}</section>}
-    {!canInvite && !pilot && <p className="text-sm">Geração de convites bloqueada: a administração precisa configurar a metodologia DISC autorizada. Não é possível gerar links reais enquanto essa etapa estiver pendente.</p>}
+    {!origin && <p role="status" className="text-sm">{discInviteBlock({ active: true, closed: false, origin, mode: null })}</p>}
+    {!test && !real && !pilot && <p className="text-sm">A validação experimental exige conta ADMIN na organização configurada. A emissão para seleção depende de metodologia autorizada.</p>}
     {isAdmin(ctx) && <Link className="underline" href="/settings/ia">Configurar inteligência artificial</Link>}
     <form className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="modo" value="vagas" />
@@ -95,13 +98,14 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     {opportunities.map(item => <section key={item.id} className="rga-card grid gap-3 p-4">
       <h2 className="font-semibold"><Link href={'/candidates/' + item.id}>{item.contact.name}</Link></h2>
       <p>{item.posting?.title} {item.posting?.clientCompany && '· ' + item.posting.clientCompany.name}</p>
-      {canInvite && item.status === 'ACTIVE' && (() => {
-        const fictional = test && item.contact.emails.length > 0 && item.contact.emails.every(email => email.toLowerCase().endsWith('.invalid'));
-        if (fictional || real || (pilot && usage && usage.issued < usage.limit && item.posting && item.posting.state !== 'CLOSED')) return <DiscInvite opportunityId={item.id} test={fictional} pilot={!fictional && !real && pilot} hasActiveInvite={item._count.nativeDiscs > 0} />;
-        return null;
+      {(() => {
+        const fictional = test && fictionalDiscContact(item.contact.emails);
+        const mode = fictional ? 'simulation' : real ? 'authorized' : pilot ? 'pilot' : null;
+        const error = discInviteBlock({ active: item.status === 'ACTIVE', closed: item.posting?.state === 'CLOSED',
+          origin, mode, policy, quota: !!usage && usage.issued < usage.limit });
+        return error ? <p className="text-sm">{error}</p> :
+          <DiscInvite opportunityId={item.id} test={fictional} pilot={mode === 'pilot'} hasActiveInvite={item._count.nativeDiscs > 0} />;
       })()}
-      {item.status !== 'ACTIVE' && <p className="text-sm">Convite indisponível: a participação não está ativa.</p>}
-      {test && !pilot && !real && item.status === 'ACTIVE' && (!item.contact.emails.length || item.contact.emails.some(email => !email.toLowerCase().endsWith('.invalid'))) && <p className="text-sm">Simulação indisponível: use um cadastro fictício com e-mail terminado em .invalid.</p>}
       {item.nativeDiscs.length === 0 && <p>Não solicitado</p>}
       {item.nativeDiscs.map(row => {
         const pilotRow = row.simulation && isPilotDiscKey(row.scoringKey);

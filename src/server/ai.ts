@@ -1,3 +1,5 @@
+import { isRgaWorkspace } from '@/server/rga-workspace';
+import { hasSensitiveSearchCriteria } from '@/lib/assistant-search';
 import { assistantProvider } from '@/server/assistant-provider';
 import { askOperationalQuestion, askProfessionalProfiles } from '@/server/rga-assistant';
 import { lockIdentifiableContact } from '@/server/contact-lock';
@@ -119,38 +121,37 @@ function chunkAround(text: string, terms: string[], radius = 400): string {
   return text.slice(start, idx + radius);
 }
 
-/**
- * Ask a question of everything the org knows: interview transcripts,
- * resume text, and notes. Keyword retrieval picks the most relevant
- * excerpts, then the model answers ONLY from those excerpts with the
- * matching candidates cited. Swap the retriever for embeddings behind
- * this same function when the corpus outgrows keyword search.
- */
+/** Answer operational questions and return matching records from the local organization. */
 export async function askCorpus(ctx: SessionContext, question: string): Promise<CorpusAnswer> {
   requireRecruitingAccess(ctx);
   const operational = await askOperationalQuestion(ctx, question);
   if (operational) return operational;
-  if (ctx.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantProvider()) return askProfessionalProfiles(ctx, question);
-  if (!aiConfigured()) throw new AiUnavailableError('not_configured');
+  if (hasSensitiveSearchCriteria(question)) return { answer: 'Use apenas critérios profissionais pertinentes à vaga, sem dados pessoais ou atributos sensíveis.', sources: [] };
+  if (isRgaWorkspace(ctx.orgId) || ctx.orgId === process.env.RGA_TALENT_SYNC_ORG_ID || assistantProvider() || !aiConfigured()) {
+    return askProfessionalProfiles(ctx, question);
+  }
   const terms = keywords(question);
   if (!terms.length) return { answer: 'Faça uma pergunta mais específica.', sources: [] };
 
   const termFilter = (field: 'content' | 'resumeText' | 'body') =>
     terms.map((t) => ({ [field]: { contains: t, mode: 'insensitive' as const } }));
 
+  const contactScope = { orgId: ctx.orgId, isAnonymized: false, retentionHold: false,
+    opportunities: { none: { orgId: ctx.orgId, confidential: true } } };
+  const opportunityScope = { orgId: ctx.orgId, confidential: false, contact: contactScope };
   const [transcripts, contacts, notes] = await Promise.all([
     db.transcript.findMany({
-      where: { orgId: ctx.orgId, OR: termFilter('content') },
+      where: { orgId: ctx.orgId, opportunity: opportunityScope, OR: termFilter('content') },
       include: { opportunity: { include: { contact: true } } },
       take: 6,
     }),
     db.contact.findMany({
-      where: { orgId: ctx.orgId, resumeText: { not: null }, OR: termFilter('resumeText') },
-      include: { opportunities: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      where: { ...contactScope, resumeText: { not: null }, OR: termFilter('resumeText') },
+      include: { opportunities: { where: { orgId: ctx.orgId, confidential: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
       take: 6,
     }),
     db.note.findMany({
-      where: { orgId: ctx.orgId, OR: termFilter('body') },
+      where: { orgId: ctx.orgId, opportunity: opportunityScope, OR: termFilter('body') },
       include: { opportunity: { include: { contact: true } } },
       take: 4,
     }),
@@ -184,11 +185,7 @@ export async function askCorpus(ctx: SessionContext, question: string): Promise<
     return { answer: 'Nenhuma transcrição, currículo ou anotação corresponde à pergunta.', sources: [] };
   }
 
-  const { answer } = await runAiTask('answer', {
-    question: question.slice(0, 1_000),
-    excerpts: sources.map((s, i) => ({ n: i + 1, contactName: s.contactName, kind: s.kind, title: s.title, text: s.snippet })),
-  });
-  return { answer: String(answer ?? '').trim().slice(0, 8_000), sources };
+  return { answer: 'Encontrei registros da organização com os termos pesquisados. Confira os trechos e suas fontes.', sources };
 }
 
 /**

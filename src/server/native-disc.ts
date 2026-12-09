@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { isAdmin, requireRecruitingAccess, type SessionContext } from '@/lib/session';
-import { isPilotDiscKey, pilotDiscVersion, pilotDiscConsentVersion, pilotDiscLimit, authorizedDiscKey, discInterpretationVersion, discQualityPattern, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
+import { isPilotDiscKey, pilotDiscVersion, pilotDiscConsentVersion, pilotDiscPurpose, pilotDiscLimit, authorizedDiscKey, discInterpretationVersion, discQualityPattern, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
 import { requestLimitActive, reserveRequest } from './request-limit';
 import { discAiConfiguration, reserveDiscAi } from './disc-ai-settings';
 import { lockIdentifiableContact } from './contact-lock';
@@ -11,14 +11,47 @@ import { discChat } from './ai-client';
 import { actorOf, emitEvent } from './events';
 
 const fingerprint = (token: string) => createHash('sha256').update(token).digest('hex');
+export class DiscInviteError extends Error {}
+
+export function pilotConsentNotice() {
+  const contact = process.env.RGA_PRIVACY_CONTACT?.trim();
+  const retention = process.env.RGA_DISC_PILOT_RETENTION_NOTICE?.trim();
+  if (!contact || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact) || !retention || retention.length > 1000) return null;
+  const notice = { version: pilotDiscConsentVersion, purpose: pilotDiscPurpose, contact, retention };
+  return { ...notice, digest: fingerprint(JSON.stringify(notice)) };
+}
+
+export function testDiscOrganization(orgId: string) {
+  return !!orgId && orgId === process.env.RGA_DISC_TEST_ORG_ID?.trim();
+}
+
+export function fictionalDiscContact(emails: string[]) {
+  return emails.length > 0 && emails.every(email => email.toLowerCase().endsWith('.invalid'));
+}
+
+export function discInviteBlock({ active, closed, origin, mode, policy, quota }: {
+  active: boolean; closed: boolean; origin?: boolean;
+  mode: 'simulation' | 'pilot' | 'authorized' | null; policy?: boolean; quota?: boolean;
+}) {
+  if (!active) return 'Convite indisponível: a participação não está ativa.';
+  if (closed) return 'Convite indisponível: a vaga está encerrada.';
+  if (origin === false) return 'A administração precisa configurar a origem pública HTTPS do ATS (AUTH_URL).';
+  if (!mode) return 'Metodologia real bloqueada. A validação experimental exige uma conta ADMIN na organização configurada.';
+  if (mode === 'pilot' && quota === false) return 'Limite de 10 convites de validação atingido.';
+  if (mode === 'pilot' && policy === false) return 'A administração precisa configurar o prazo de guarda e o canal de privacidade aprovados para a validação.';
+  return null;
+}
+
 const available = { confidential: false, contact: { isAnonymized: false, retentionHold: false } } satisfies Prisma.OpportunityWhereInput;
 
 function scoringKey(simulation: boolean) {
   if (simulation) return provisionalKey;
   const raw = process.env.RGA_DISC_APPROVED_KEY;
-  if (!raw) throw new Error('A chave para avaliações reais aguarda validação da RGA.');
-  const key = authorizedDiscKey(JSON.parse(raw));
-  if (!key) throw new Error('A metodologia requer instrumento, licença, evidências, chave por item e aprovação para recrutamento remoto.');
+  if (!raw) throw new DiscInviteError('A chave para avaliações reais aguarda validação da RGA.');
+  let input: unknown;
+  try { input = JSON.parse(raw); } catch { throw new DiscInviteError('A configuração da metodologia autorizada tem formato inválido.'); }
+  const key = authorizedDiscKey(input);
+  if (!key) throw new DiscInviteError('A metodologia requer instrumento, licença, evidências, chave por item e aprovação para recrutamento remoto.');
   return key;
 }
 
@@ -40,12 +73,12 @@ async function checkImmutableKey(tx: Prisma.TransactionClient, orgId: string, ke
     select: { scoringKey: true },
   });
   if (previous && JSON.stringify(authorizedDiscKey(previous.scoringKey)) !== JSON.stringify(snapshot)) {
-    throw new Error('A versão da metodologia já foi usada com outra configuração. Publique uma nova versão aprovada.');
+    throw new DiscInviteError('A versão da metodologia já foi usada com outra configuração. Publique uma nova versão aprovada.');
   }
 }
 
 export function pilotDiscAvailable(orgId: string) {
-  return !!orgId && (orgId === process.env.RGA_WORKSPACE_ID?.trim() || orgId === process.env.RGA_DISC_TEST_ORG_ID?.trim());
+  return !!orgId && (orgId === process.env.RGA_WORKSPACE_ID?.trim() || testDiscOrganization(orgId));
 }
 
 export async function pilotDiscUsage(orgId: string) {
@@ -58,18 +91,21 @@ export async function pilotDiscUsage(orgId: string) {
 
 export async function createDiscInvite(ctx: SessionContext, opportunityId: string, days: number, simulation: boolean, pilot = false) {
   requireRecruitingAccess(ctx);
-  if (pilot && (!isAdmin(ctx) || !pilotDiscAvailable(ctx.orgId))) throw new Error('Piloto indisponível.');
+  if (!ctx.userId || !Number.isInteger(days) || days < 1 || days > 30) throw new DiscInviteError('Informe um prazo entre 1 e 30 dias.');
+  if (pilot && !isAdmin(ctx)) throw new DiscInviteError('A validação experimental exige uma conta ADMIN.');
+  if (pilot && !pilotDiscAvailable(ctx.orgId)) throw new DiscInviteError('A validação experimental está indisponível nesta organização.');
   if (pilot) simulation = true;
-  if (!ctx.userId || !Number.isInteger(days) || days < 1 || days > 30) throw new Error('Informe um prazo entre 1 e 30 dias.');
   const opportunity = await db.opportunity.findFirst({
-    where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, ...(pilot ? { posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } } : {}) },
-    select: { contactId: true, posting: { select: { title: true } }, org: { select: { name: true, whatsappTemplates: true } },
+    where: { id: opportunityId, orgId: ctx.orgId, ...available, posting: { orgId: ctx.orgId } },
+    select: { contactId: true, status: true, posting: { select: { title: true, state: true } }, org: { select: { name: true, whatsappTemplates: true } },
       contact: { select: { name: true, emails: true, phones: true, careerProfile: true } } },
   });
-  if (!opportunity?.posting) throw new Error('Participação indisponível.');
-  if (simulation && !pilot && (ctx.orgId !== process.env.RGA_DISC_TEST_ORG_ID || !opportunity.contact.emails.length ||
-    !opportunity.contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) {
-    throw new Error('A chave provisória está restrita à organização de teste e a e-mails fictícios .invalid.');
+  if (!opportunity?.posting) throw new DiscInviteError('Participação indisponível.');
+  const block = discInviteBlock({ active: opportunity.status === 'ACTIVE', closed: opportunity.posting.state === 'CLOSED',
+    mode: pilot ? 'pilot' : simulation ? 'simulation' : 'authorized', policy: !!pilotConsentNotice() });
+  if (block) throw new DiscInviteError(block);
+  if (simulation && !pilot && (!testDiscOrganization(ctx.orgId) || !fictionalDiscContact(opportunity.contact.emails))) {
+    throw new DiscInviteError('A chave provisória está restrita à organização de teste e a e-mails fictícios .invalid.');
   }
   const key = pilot ? { version: pilotDiscVersion } : scoringKey(simulation);
   const token = randomBytes(32).toString('base64url');
@@ -77,11 +113,11 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   await db.$transaction(async tx => {
     if (pilot) {
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${ctx.orgId}), hashtext('disc-pilot-quota-v1'))`;
-      if (await tx.event.count({ where: { orgId: ctx.orgId, verb: 'disc.pilot_invited' } }) >= pilotDiscLimit) throw new Error('Limite de 10 convites de validação atingido.');
+      if (await tx.event.count({ where: { orgId: ctx.orgId, verb: 'disc.pilot_invited' } }) >= pilotDiscLimit) throw new DiscInviteError('Limite de 10 convites de validação atingido.');
     }
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId) ||
-        !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, ...(pilot ? { posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } } : {}) }, select: { id: true } })) {
-      throw new Error('Participação indisponível.');
+        !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } }, select: { id: true } })) {
+      throw new DiscInviteError('A participação mudou ou a vaga foi encerrada. Atualize a Central DISC.');
     }
     if (!simulation && 'mapping' in key) await checkImmutableKey(tx, ctx.orgId, key);
     await tx.nativeDisc.updateMany({ where: { opportunityId, submittedAt: null, cancelledAt: null, ...(pilot ? { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } } : { OR: [{ simulation: false }, { simulation: true, NOT: { scoringKey: { path: ['version'], equals: pilotDiscVersion } } }] }) }, data: { cancelledAt: new Date() } });
@@ -133,12 +169,14 @@ export async function cancelDisc(ctx: SessionContext, id: string) {
   });
 }
 
-export async function candidateDisc(token: string, change?: { answers: unknown; revision: number; submit: boolean; pilotConsent?: boolean }) {
+export type CandidateDiscChange = { acceptNotice: string } | { answers: unknown; revision: number; submit: boolean };
+
+export async function candidateDisc(token: string, change?: CandidateDiscChange) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const tokenHash = fingerprint(token);
   // Random invalid tokens never create rate-limit rows.
   const row = await db.nativeDisc.findUnique({ where: { tokenHash }, select: {
-    id: true, opportunityId: true, scoringKey: true, answers: true, revision: true, submittedAt: true, results: true,
+    id: true, opportunityId: true, scoringKey: true, pilotConsent: true, answers: true, revision: true, submittedAt: true, results: true,
     expiresAt: true, cancelledAt: true, questionnaireVersion: true, simulation: true,
     opportunity: { select: { orgId: true, contactId: true, confidential: true, contact: { select: { name: true, isAnonymized: true, retentionHold: true, emails: true } },
       status: true, posting: { select: { title: true, state: true } }, org: { select: { name: true, logoFileId: true } } } },
@@ -147,15 +185,37 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
   const pilot = !!row?.simulation && isPilotDiscKey(row.scoringKey);
   if (!row || !contact || row.opportunity.confidential || contact.isAnonymized || contact.retentionHold || row.cancelledAt ||
       (pilot && (!pilotDiscAvailable(row.opportunity.orgId) || row.opportunity.status !== 'ACTIVE' || !row.opportunity.posting || row.opportunity.posting.state === 'CLOSED')) ||
-      (row.simulation && !pilot && (row.opportunity.orgId !== process.env.RGA_DISC_TEST_ORG_ID || !contact.emails.length || !contact.emails.every(email => email.toLowerCase().endsWith('.invalid')))) ||
+      (row.simulation && !pilot && (!testDiscOrganization(row.opportunity.orgId) || !fictionalDiscContact(contact.emails))) ||
       +row.expiresAt <= Date.now() || row.questionnaireVersion !== questionnaireVersion) return null;
   if (!await reserveRequest('native-disc', [tokenHash], 100, 3600000)) return null;
   if (row.submittedAt) return isInconclusiveDisc(row.results) ? { inconclusive: true as const } : { done: true as const };
   const key = row.simulation ? row.scoringKey as unknown as ScoringKey : authorizedDiscKey(row.scoringKey);
   if (!key || (!row.simulation && !realDiscAvailable())) return null;
+  const notice = pilot ? pilotConsentNotice() : null;
+  if (pilot && !notice) return { error: 'A RGA precisa concluir a configuração de privacidade desta validação. Consulte a equipe responsável.' };
+  const accepted = !!notice && !!row.pilotConsent && typeof row.pilotConsent === 'object' && !Array.isArray(row.pilotConsent)
+    && row.pilotConsent.digest === notice.digest && typeof row.pilotConsent.acceptedAt === 'string';
+  if (pilot && row.pilotConsent && !accepted) return { error: 'O termo mudou desde o aceite. Solicite orientação à RGA.' };
+  const { orgId, contactId } = row.opportunity;
+  const eligible = { id: row.id, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() },
+    opportunity: { ...available, ...(pilot ? { status: 'ACTIVE' as const, posting: { orgId, state: { not: 'CLOSED' as const } } } : {}) } };
+  if (change && typeof change !== 'object') return { error: 'Operação inválida.' };
+  if (change && 'acceptNotice' in change) {
+    if (!notice || change.acceptNotice !== notice.digest || (row.pilotConsent && !accepted)) {
+      return { error: 'O termo não está mais disponível nesta versão. Solicite orientação à RGA.' };
+    }
+    if (accepted) return { accepted: true as const };
+    const updated = await db.$transaction(async tx => {
+      if (!await lockIdentifiableContact(tx, orgId, contactId)) return false;
+      const result = await tx.nativeDisc.updateMany({ where: { ...eligible, pilotConsent: { equals: Prisma.DbNull } },
+        data: { pilotConsent: { ...notice, acceptedAt: new Date().toISOString() } } });
+      return result.count === 1;
+    });
+    return updated ? { accepted: true as const } : { error: 'O link mudou ou expirou. Recarregue para conferir.' };
+  }
   if (change) {
     const { answers, revision, submit } = change;
-    if (pilot && change.pilotConsent !== true) return { error: 'Confirme sua adesão voluntária antes de responder.' };
+    if (pilot && !accepted) return { error: 'Registre sua adesão voluntária antes de responder.' };
     if (!validDraft(answers) || !Number.isSafeInteger(revision) || (submit && !answers.every(validGroup))) return { error: 'Confira os valores de 1 a 4 em cada grupo.' };
     const repeated = submit && discQualityPattern(answers);
     const inconclusive = repeated && row.simulation && !pilot;
@@ -164,11 +224,10 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
       ...(repeated ? { experimentalQuality: 'repeated' } : { experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version }) } : inconclusive ? { quality: 'inconclusive' } : scores ?
       { ...scores, analysis: localDiscInterpretation(scores), provider: 'local', model: discInterpretationVersion, tokens: null,
         aiPending: !row.simulation && !repeated, ...(repeated ? { quality: 'attention' } : {}) } : undefined;
-    const { orgId, contactId } = row.opportunity;
     const updated = await db.$transaction(async tx => {
       if (!await lockIdentifiableContact(tx, orgId, contactId)) return false;
       const update = await tx.nativeDisc.updateMany({
-        where: { id: row.id, revision, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() }, opportunity: { ...available, ...(pilot ? { status: 'ACTIVE', posting: { orgId, state: { not: 'CLOSED' } } } : {}) } },
+        where: { ...eligible, revision },
         data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results } : {}) },
       });
       if (update.count && submit) await emitEvent(tx, { orgId, actorType: 'candidate', actorId: contactId,
@@ -179,7 +238,7 @@ export async function candidateDisc(token: string, change?: { answers: unknown; 
     if (submit) return inconclusive ? { inconclusive: true as const } : { done: true as const };
     return { saved: revision + 1 };
   }
-  return { name: contact.name, title: row.opportunity.posting?.title, organization: row.opportunity.org, pilot,
+  return { name: contact.name, title: row.opportunity.posting?.title, organization: row.opportunity.org, pilot, consent: notice ? { notice, accepted } : null,
     answers: validDraft(row.answers) ? row.answers : Array.from({ length: 10 }, () => [0, 0, 0, 0]), revision: row.revision };
 }
 

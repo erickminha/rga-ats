@@ -6,7 +6,7 @@ import { OriginalResume } from '@/components/original-resume';
 import { ResumePreview } from '@/components/resume-preview';
 import { authorizedDiscKey, dimensions, discProfile, isFlaggedDisc, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
 import { OpinionEditor } from '@/components/opinion-editor';
-import { opinionTemplates, rgaOpinionLayout } from '@/lib/professional-opinion';
+import { isRgaOpinionLayout, opinionTemplates } from '@/lib/professional-opinion';
 import { recommendationLabels, requirementLabels } from '@/lib/competency-assessment';
 import { availabilityLabels, formatSalary, readCareerProfile } from '@/lib/talent-profile';
 import { aiConfigured as opinionAiConfigured } from '@/server/ai-client';
@@ -716,7 +716,7 @@ export async function CandidateProfile({ id }: { id: string }) {
           {!contact.isAnonymized && <OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
             templates={opinionTemplates(org?.opinionTemplate).filter((item) => !item.inactive)}
             revision={assessment?.opinionDraftAt?.toISOString() ?? ''}
-            issued={assessment?.opinionVersions.map(({ version, issuedAt, content }) => ({ version, docx: textRecord(content)._layout === rgaOpinionLayout, date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
+            issued={assessment?.opinionVersions.map(({ version, issuedAt, content }) => ({ version, docx: isRgaOpinionLayout(textRecord(content)._layout), date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
             author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} />}
           {isAdmin(ctx) && !contact.isAnonymized ? (
             <PrivacyControls contactId={contact.id} onHold={contact.retentionHold} />
