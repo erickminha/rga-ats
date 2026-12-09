@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { discHeaderOrigin } from '@/lib/base-url';
-import { authorizedDiscKey, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { authorizedDiscKey, readDiscScores, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const repeated = groups.map(() => [4, 3, 2, 1]);
 const answers = groups.map((_, index) => index === 9 ? [3, 4, 2, 1] : [4, 3, 2, 1]);
@@ -22,6 +22,11 @@ describe('Instrumento DISC nativo', () => {
     }
     expect(discHeaderOrigin(host, 'http')).toBeNull();
     expect(discHeaderOrigin(null, 'https')).toBeNull();
+  });
+  it('valida somas persistidas para exibição sem recalcular o histórico', () => {
+    expect(readDiscScores({ D: 40, I: 30, S: 20, C: 10 })).toEqual({ D: 40, I: 30, S: 20, C: 10 });
+    expect(readDiscScores({ D: 40, I: 30, S: 20, C: 11 })).toBeNull();
+    expect(readDiscScores({ D: '40', I: 30, S: 20, C: 10 })).toBeNull();
   });
   it('preserva a estrutura e soma 100 com a chave provisória', () => {
     expect(groups).toHaveLength(10);
@@ -82,7 +87,7 @@ import { discAiConfiguration, saveDiscAiConfiguration } from '@/server/disc-ai-s
 import { hasDb } from './setup';
 import { candidate, createOrg } from './fixtures';
 import { db } from '@/lib/db';
-import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc, pilotConsentNotice, savePilotPrivacy } from '@/server/native-disc';
+import { cancelDisc, candidateDisc, createDiscInvite, createStandardDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc, pilotConsentNotice, savePilotPrivacy } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
   it('registra adesão anterior às respostas e conserva somas experimentais fora do parecer', async () => {
@@ -97,7 +102,8 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
       await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow();
       vi.stubEnv('RGA_PRIVACY_CONTACT', '');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
-      const fallbackInvite = await createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true);
+      const fallbackInvite = await createStandardDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7);
+      expect(fallbackInvite).toMatchObject({ pilot: true, simulation: false });
       expect(await candidateDisc(fallbackInvite.token)).toMatchObject({ pilot: true, consent: { accepted: false, notice: { configured: false, contact: '' } } });
       vi.stubEnv('RGA_PRIVACY_CONTACT', 'privacidade@example.invalid');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', 'Política fictícia da suíte de testes.');
