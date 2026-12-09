@@ -101,7 +101,10 @@ jobs:
           # Resolve only same-major direct upgrades confirmed by the advisory
           # report. Generate a machine-readable proposal for review, not a
           # commit and not a substitute for the release gate.
-          npm pkg set 'dependencies.@modelcontextprotocol/client=2.5.0' 'devDependencies.@modelcontextprotocol/server=2.5.0' 'dependencies.pdfjs-dist=6.5.438' 'devDependencies.vite=7.3.8' 'dependencies.fflate=0.8.4'
+          # Remaining fixes: narrow overrides on the dependency owners only.
+          # Auth.js uses Credentials/Google in the app; its optional SMTP peer
+          # needs compatibility validation with the patched Nodemailer major.
+          npm pkg set 'dependencies.nodemailer=10.6.6' 'overrides.next-auth.nodemailer=$nodemailer' 'overrides.@auth/core.nodemailer=$nodemailer' 'overrides.@prisma/config.deepmerge-ts=8.0.2' 'overrides.@prisma/config.effect=^3.22.1' 'overrides.@vercel/cli-config.zod=4.6.7'
           proposal_status=0
           npm install --package-lock-only --ignore-scripts --no-fund --registry=https://registry.npmjs.org/ || proposal_status=$?
           echo "Proposed lock resolution exit: $proposal_status"
