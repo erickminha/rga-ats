@@ -2,20 +2,31 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireSession } from '@/lib/session';
-import { emailPublicOrigin } from '@/lib/base-url';
+import { discPublicOrigin } from '@/lib/base-url';
 import { messageFor, readWhatsappTemplates, whatsappPhone } from '@/lib/rga-productivity';
 import { readCareerProfile } from '@/lib/talent-profile';
-import { DiscInviteError, cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { DiscInviteError, cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc, savePilotPrivacy } from '@/server/native-disc';
+
+export async function savePilotPrivacyAction(form: FormData) {
+  const ctx = await requireSession();
+  try {
+    await savePilotPrivacy(ctx, form);
+    revalidatePath('/disc');
+    return { message: 'Configuração de privacidade salva.' };
+  } catch (error) {
+    return { error: error instanceof DiscInviteError ? error.message : 'Não foi possível salvar a configuração. Tente novamente.' };
+  }
+}
 
 export async function issueDiscAction(opportunityId: string, days: number, simulation: boolean, pilot = false) {
   const ctx = await requireSession();
-  const origin = emailPublicOrigin();
+  const origin = await discPublicOrigin();
   if (!origin) return { error: 'O endereço público do ATS precisa ser configurado.' };
   try {
     const { token, name, title, organization, phones, careerProfile } = await createDiscInvite(ctx, opportunityId, days, simulation === true, pilot === true);
     const url = origin + '/avaliacao-disc#' + token;
     const template = readWhatsappTemplates(organization.whatsappTemplates).disc;
-    const message = pilot ? 'Olá, ' + name + '! A RGA convida você a participar voluntariamente de um teste experimental do questionário DISC. Participar ou recusar não interfere na sua candidatura. As somas experimentais serão usadas somente para conferir o método, nunca na seleção. ' + url : !simulation && template
+    const message = pilot ? 'Olá, ' + name + '! A RGA convida você a responder voluntariamente ao questionário DISC. Participar ou recusar não interfere na sua candidatura. As somas experimentais serão usadas somente para conferir o método, nunca na seleção. ' + url : !simulation && template
       ? messageFor('disc', { name, job: title, brand: organization.name, discUrl: url }, template)
       : discMessage(name, title, url);
     const phone = simulation ? null : [readCareerProfile(careerProfile).whatsapp ?? '', ...phones].map(whatsappPhone).find(Boolean);
@@ -42,7 +53,7 @@ export async function manageDiscAction(id: string, action: 'cancel' | 'prepare' 
 
 export async function emailDiscAction(token: string) {
   const ctx = await requireSession();
-  const origin = emailPublicOrigin();
+  const origin = await discPublicOrigin();
   if (!origin) return { error: 'O endereço público não está configurado.' };
   try {
     await emailDisc(ctx, token, origin);

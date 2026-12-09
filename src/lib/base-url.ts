@@ -30,6 +30,26 @@ export async function requestBaseUrl(): Promise<string> {
   return appBaseUrl();
 }
 
+/**
+ * DISC fallback for the known RGA Cloud Run service. Never build a bearer
+ * link from arbitrary forwarded headers; custom domains use AUTH_URL.
+ */
+export function discHeaderOrigin(host: string | null, proto: string | null): string | null {
+  if (proto !== 'https' || host?.toLowerCase() !== 'rga-ats-foyxwgrshq-uw.a.run.app') return null;
+  return 'https://' + host.toLowerCase();
+}
+
+export async function discPublicOrigin(): Promise<string | null> {
+  const configured = emailPublicOrigin();
+  if (configured) return configured;
+  // An explicitly invalid AUTH_URL is a configuration error, not a fallback.
+  if (process.env.AUTH_URL) return null;
+  try {
+    const h = await headers();
+    return discHeaderOrigin(h.get('host'), h.get('x-forwarded-proto'));
+  } catch { return null; }
+}
+
 /** Origins for links carrying a bearer token must come from deployment configuration. */
 export function emailPublicOrigin(): string | null {
   const configured = process.env.AUTH_URL

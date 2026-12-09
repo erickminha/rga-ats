@@ -5,8 +5,8 @@ import { db } from '@/lib/db';
 import { canManageRecruiting, isAdmin, requireSession } from '@/lib/session';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/page-header';
-import { DiscInterpretationEditor, DiscInvite, DiscManage } from '@/components/native-disc-controls';
-import { emailPublicOrigin } from '@/lib/base-url';
+import { DiscInterpretationEditor, DiscInvite, DiscManage, DiscPilotPrivacyForm } from '@/components/native-disc-controls';
+import { discPublicOrigin } from '@/lib/base-url';
 import { discInviteBlock, fictionalDiscContact, pilotConsentNotice, pilotDiscAvailable, pilotDiscUsage, realDiscAvailable, testDiscOrganization } from '@/server/native-disc';
 import { isPilotDiscKey, pilotDiscVersion, authorizedDiscKey, dimensions, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, type Scores } from '@/lib/native-disc';
 
@@ -64,17 +64,25 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       select: { id: true, createdById: true, simulation: true, scoringKey: true, createdAt: true, emailedAt: true, expiresAt: true, submittedAt: true, cancelledAt: true, reviewedAt: true, revision: true, results: true } },
   } });
   const test = testDiscOrganization(ctx.orgId);
-  const origin = !!emailPublicOrigin();
-  const policy = !!pilotConsentNotice();
+  const origin = !!await discPublicOrigin();
+  const privacyNotice = isAdmin(ctx) && pilotDiscAvailable(ctx.orgId) ? await pilotConsentNotice(ctx.orgId) : null;
+  const policy = !!privacyNotice?.configured;
   const real = realDiscAvailable();
-  const pilot = !real && isAdmin(ctx) && pilotDiscAvailable(ctx.orgId);
+  const pilot = !real && pilotDiscAvailable(ctx.orgId);
   const usage = pilot ? await pilotDiscUsage(ctx.orgId) : null;
   return <main className="grid gap-4 p-5">
     <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
     <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
-    {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Validação controlada DISC · {usage.issued}/{usage.limit} convites</h2><p>{usage.completed} respostas concluídas. Pontuações experimentais exclusivamente para conferência do método; sem classificação de candidatos, uso em parecer ou seleção. Cada emissão ou renovação consome um convite.</p>{usage.issued >= usage.limit && <p>Limite atingido. Revise os resultados antes de ampliar a validação.</p>}</section>}
+    {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Questionário DISC · {usage.issued} convites</h2><p>{usage.completed} respostas concluídas. Pontuações experimentais exclusivamente para conferência do método; sem classificação de candidatos, uso em parecer ou seleção. </p></section>}
+    {isAdmin(ctx) && <section className="rga-card grid gap-2 p-4">
+      <h2 className="font-semibold">Diagnóstico de emissão DISC</h2>
+      <p>Origem pública: {origin ? 'configurada' : 'pendente · AUTH_URL'}</p>
+      <p>Organização para validação: {pilotDiscAvailable(ctx.orgId) ? 'autorizada' : 'pendente · RGA_WORKSPACE_ID'}</p>
+      <p>Metodologia para seleção: {real ? 'manifesto configurado' : 'não autorizada · validação experimental separada'}</p>
+      {pilotDiscAvailable(ctx.orgId) && <><p>Canal e guarda da validação: {policy ? 'configurados' : 'aviso padrão'}</p><DiscPilotPrivacyForm notice={privacyNotice?.configured ? { contact: privacyNotice.contact, retention: privacyNotice.retention } : null} /></>}
+    </section>}
     {!origin && <p role="status" className="text-sm">{discInviteBlock({ active: true, closed: false, origin, mode: null })}</p>}
-    {!test && !real && !pilot && <p className="text-sm">A validação experimental exige conta ADMIN na organização configurada. A emissão para seleção depende de metodologia autorizada.</p>}
+    {!test && !real && !pilot && <p className="text-sm">A emissão do questionário requer organização autorizada.</p>}
     {isAdmin(ctx) && <Link className="underline" href="/settings/ia">Configurar inteligência artificial</Link>}
     <form className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="modo" value="vagas" />
@@ -102,7 +110,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
         const fictional = test && fictionalDiscContact(item.contact.emails);
         const mode = fictional ? 'simulation' : real ? 'authorized' : pilot ? 'pilot' : null;
         const error = discInviteBlock({ active: item.status === 'ACTIVE', closed: item.posting?.state === 'CLOSED',
-          origin, mode, policy, quota: !!usage && usage.issued < usage.limit });
+          origin, mode });
         return error ? <p className="text-sm">{error}</p> :
           <DiscInvite opportunityId={item.id} test={fictional} pilot={mode === 'pilot'} hasActiveInvite={item._count.nativeDiscs > 0} />;
       })()}
@@ -115,7 +123,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
         const qualityReviewed = inconclusive && (row.results as Record<string, unknown>).qualityReviewed === true;
         const label = pilotRow && row.submittedAt ? 'Participação voluntária concluída' : historical ? 'Histórico · metodologia não confirmada' : inconclusive ? 'Inconclusivo' : row.reviewedAt ? 'Concluído' : flagged ? 'Sinalizado para revisão' : row.submittedAt ? (row.results && 'analysis' in (row.results as object) ? 'Aguardando revisão' : 'Aguardando processamento') : row.cancelledAt ? 'Cancelado' :
           +row.expiresAt <= Date.now() ? 'Expirado' : row.revision ? 'Em preenchimento' : (row.emailedAt || confirmedWhatsapp.has(row.id)) ? 'Aguardando resposta' : 'Convite gerado';
-        const experimental = pilotRow && isAdmin(ctx) ? (row.results as { experimentalScores?: Scores; experimentalQuality?: string } | null) : null;
+        const experimental = pilotRow ? (row.results as { experimentalScores?: Scores; experimentalQuality?: string } | null) : null;
         const scores = (pilotRow || inconclusive ? null : row.results) as (Scores & { analysis?: ReturnType<typeof localDiscInterpretation>; provider?: string; model?: string; aiPending?: boolean }) | null;
         const analysis = scores && (scores.analysis ?? localDiscInterpretation(scores));
         const version = (row.scoringKey as { version?: string } | null)?.version;
