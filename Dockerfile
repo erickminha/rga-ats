@@ -32,4 +32,12 @@ ENV NODE_ENV=production \
 EXPOSE 3000
 VOLUME ["/app/.data"]
 
-CMD ["sh", "-c", "node scripts/migrate.mjs && npm run start"]
+# npm, npx, Yarn and Corepack are build-time tools, not application dependencies.
+# Remove the global package-manager trees from the runtime filesystem only;
+# retain all application node_modules, including the local Prisma CLI.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+    && test -x node_modules/.bin/prisma \
+    && test -f node_modules/next/dist/bin/next
+
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec node node_modules/next/dist/bin/next start"]
