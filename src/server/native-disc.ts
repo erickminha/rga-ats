@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { isAdmin, requireRecruitingAccess, type SessionContext } from '@/lib/session';
-import { isPilotDiscKey, pilotDiscVersion, pilotDiscConsentVersion, pilotDiscPurpose, pilotDiscLimit, authorizedDiscKey, discInterpretationVersion, discQualityPattern, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
+import { isPilotDiscKey, pilotDiscVersion, pilotDiscConsentVersion, pilotDiscPurpose, authorizedDiscKey, discInterpretationVersion, discQualityPattern, isFlaggedDisc, isInconclusiveDisc, localDiscInterpretation, provisionalKey, questionnaireVersion, scoreDisc, simulationDiscInstrument, validDraft, validGroup, validatedDiscInterpretation, type Scores, type ScoringKey } from '@/lib/native-disc';
 import { requestLimitActive, reserveRequest } from './request-limit';
 import { discAiConfiguration, reserveDiscAi } from './disc-ai-settings';
 import { lockIdentifiableContact } from './contact-lock';
@@ -30,8 +30,10 @@ export async function pilotConsentNotice(orgId: string) {
   const settings = saved && typeof saved === 'object' && !Array.isArray(saved)
     ? validatedPilotPrivacy(saved.contact, saved.retention)
     : validatedPilotPrivacy(process.env.RGA_PRIVACY_CONTACT, process.env.RGA_DISC_PILOT_RETENTION_NOTICE);
-  if (!settings) return null;
-  const notice = { version: pilotDiscConsentVersion, purpose: pilotDiscPurpose, ...settings };
+  const notice = { version: pilotDiscConsentVersion, purpose: pilotDiscPurpose,
+    contact: settings?.contact ?? '',
+    retention: settings?.retention ?? 'Consulte a equipe da RGA pelo canal institucional que enviou o convite para informações sobre a guarda, descarte ou retirada das respostas.',
+    configured: !!settings };
   return { ...notice, digest: fingerprint(JSON.stringify(notice)) };
 }
 
@@ -55,16 +57,14 @@ export function fictionalDiscContact(emails: string[]) {
   return emails.length > 0 && emails.every(email => email.toLowerCase().endsWith('.invalid'));
 }
 
-export function discInviteBlock({ active, closed, origin, mode, policy, quota }: {
+export function discInviteBlock({ active, closed, origin, mode }: {
   active: boolean; closed: boolean; origin?: boolean;
-  mode: 'simulation' | 'pilot' | 'authorized' | null; policy?: boolean; quota?: boolean;
+  mode: 'simulation' | 'pilot' | 'authorized' | null;
 }) {
   if (!active) return 'Convite indisponível: a participação não está ativa.';
   if (closed) return 'Convite indisponível: a vaga está encerrada.';
   if (origin === false) return 'A administração precisa configurar a origem pública HTTPS do ATS (AUTH_URL).';
-  if (!mode) return 'Metodologia real bloqueada. A validação experimental exige uma conta ADMIN na organização configurada.';
-  if (mode === 'pilot' && quota === false) return 'Limite de 10 convites de validação atingido.';
-  if (mode === 'pilot' && policy === false) return 'A administração precisa configurar o prazo de guarda e o canal de privacidade aprovados para a validação.';
+  if (!mode) return 'A organização precisa estar autorizada para emissão de convites DISC.';
   return null;
 }
 
@@ -112,13 +112,12 @@ export async function pilotDiscUsage(orgId: string) {
     db.event.count({ where: { orgId, verb: 'disc.pilot_invited' } }),
     db.event.count({ where: { orgId, verb: 'disc.pilot_submitted' } }),
   ]);
-  return { issued, completed, limit: pilotDiscLimit };
+  return { issued, completed };
 }
 
 export async function createDiscInvite(ctx: SessionContext, opportunityId: string, days: number, simulation: boolean, pilot = false) {
   requireRecruitingAccess(ctx);
   if (!ctx.userId || !Number.isInteger(days) || days < 1 || days > 30) throw new DiscInviteError('Informe um prazo entre 1 e 30 dias.');
-  if (pilot && !isAdmin(ctx)) throw new DiscInviteError('A validação experimental exige uma conta ADMIN.');
   if (pilot && !pilotDiscAvailable(ctx.orgId)) throw new DiscInviteError('A validação experimental está indisponível nesta organização.');
   if (pilot) simulation = true;
   const opportunity = await db.opportunity.findFirst({
@@ -128,7 +127,7 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   });
   if (!opportunity?.posting) throw new DiscInviteError('Participação indisponível.');
   const block = discInviteBlock({ active: opportunity.status === 'ACTIVE', closed: opportunity.posting.state === 'CLOSED',
-    mode: pilot ? 'pilot' : simulation ? 'simulation' : 'authorized', policy: pilot ? !!await pilotConsentNotice(ctx.orgId) : undefined });
+    mode: pilot ? 'pilot' : simulation ? 'simulation' : 'authorized' });
   if (block) throw new DiscInviteError(block);
   if (simulation && !pilot && (!testDiscOrganization(ctx.orgId) || !fictionalDiscContact(opportunity.contact.emails))) {
     throw new DiscInviteError('A chave provisória está restrita à organização de teste e a e-mails fictícios .invalid.');
@@ -137,10 +136,6 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + days * 86400000);
   await db.$transaction(async tx => {
-    if (pilot) {
-      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${ctx.orgId}), hashtext('disc-pilot-quota-v1'))`;
-      if (await tx.event.count({ where: { orgId: ctx.orgId, verb: 'disc.pilot_invited' } }) >= pilotDiscLimit) throw new DiscInviteError('Limite de 10 convites de validação atingido.');
-    }
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId) ||
         !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } }, select: { id: true } })) {
       throw new DiscInviteError('A participação mudou ou a vaga foi encerrada. Atualize a Central DISC.');
