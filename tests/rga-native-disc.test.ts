@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorizedDiscKey, dimensions, discItemIds, discProfile, groups, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { authorizedDiscKey, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const repeated = groups.map(() => [4, 3, 2, 1]);
 const answers = groups.map((_, index) => index === 9 ? [3, 4, 2, 1] : [4, 3, 2, 1]);
@@ -75,7 +75,7 @@ import { db } from '@/lib/db';
 import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
-  it('permite piloto voluntário com participante real e somas isoladas sem gerar parecer', async () => {
+  it('registra adesão anterior às respostas e conserva somas experimentais fora do parecer', async () => {
     const { org, stages, admin } = await createOrg();
     const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga piloto', slug: 'disc-piloto', state: 'INTERNAL' } });
     const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, emails: ['voluntario@example.com'] });
@@ -85,13 +85,27 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     try {
       await expect(createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true)).rejects.toThrow();
       await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow();
+      vi.stubEnv('RGA_PRIVACY_CONTACT', '');
+      vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
+      await expect(createDiscInvite(ctx, opportunity.id, 7, false, true)).rejects.toThrow('prazo de guarda');
+      vi.stubEnv('RGA_PRIVACY_CONTACT', 'privacidade@example.invalid');
+      vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', 'Política fictícia da suíte de testes.');
       const invite = await createDiscInvite(ctx, opportunity.id, 7, false, true);
-      expect(await candidateDisc(invite.token)).toMatchObject({ pilot: true });
+      const form = await candidateDisc(invite.token);
+      expect(form).toMatchObject({ pilot: true, consent: { accepted: false } });
+      if (!form?.consent) throw new Error('Termo indisponível');
       expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toHaveProperty('error');
-      expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true, pilotConsent: true })).toEqual({ done: true });
+      expect(await candidateDisc(invite.token, { acceptNotice: 'versão-anterior' })).toHaveProperty('error');
+      expect(await candidateDisc(invite.token, { acceptNotice: form.consent.notice.digest })).toEqual({ accepted: true });
+      const recorded = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      expect(recorded.answers).toBeNull();
+      expect(recorded.pilotConsent).toMatchObject({ version: pilotDiscConsentVersion, acceptedAt: expect.any(String) });
+      expect(await candidateDisc(invite.token, { acceptNotice: form.consent.notice.digest })).toEqual({ accepted: true });
+      expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toEqual({ done: true });
       const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
       expect(row.simulation).toBe(true);
-      expect(row.results).toEqual({ pilot: true, consentVersion: 'rga-piloto-adesao-2', experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version });
+      expect(row.pilotConsent).toEqual(recorded.pilotConsent);
+      expect(row.results).toEqual({ pilot: true, consentVersion: pilotDiscConsentVersion, experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version });
       await expect(prepareDisc(ctx, row.id)).rejects.toThrow();
       await expect(reviewDisc(ctx, row.id)).rejects.toThrow();
       expect(await db.recruitingAssessment.findUnique({ where: { opportunityId: opportunity.id } })).toBeNull();

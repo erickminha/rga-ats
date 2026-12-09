@@ -16,7 +16,7 @@ export function CandidateDiscForm() {
   const [inconclusive, setInconclusive] = useState(false);
   const [error, setError] = useState('');
   const [busy, start] = useTransition();
-  const [pilotConsent, setPilotConsent] = useState(false);
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
     let request = 0;
     const load = () => {
@@ -24,7 +24,7 @@ export function CandidateDiscForm() {
       const current = ++request;
       setToken(key);
       setDraft(undefined);
-      setPilotConsent(false);
+      setChecked(false);
       setDone(false);
       setInconclusive(false);
       setError('');
@@ -50,7 +50,7 @@ export function CandidateDiscForm() {
     start(async () => {
       setError('');
       try {
-        const result = await candidateDiscAction(token, { answers: draft.answers, revision: draft.revision, submit, pilotConsent });
+        const result = await candidateDiscAction(token, { answers: draft.answers, revision: draft.revision, submit });
         if (location.hash.slice(1) !== token) return;
         if (result?.inconclusive) setInconclusive(true);
         else if (result?.done) setDone(true);
@@ -59,6 +59,19 @@ export function CandidateDiscForm() {
           setStep(target);
         } else setError(result?.error ?? 'O link expirou ou o limite temporário foi atingido.');
       } catch { if (location.hash.slice(1) === token) setError('Falha de conexão. Tente salvar novamente.'); }
+    });
+  }
+  function accept() {
+    const consent = draft?.consent;
+    if (!draft || !consent || !checked) return;
+    start(async () => {
+      setError('');
+      try {
+        const result = await candidateDiscAction(token, { acceptNotice: consent.notice.digest });
+        if (location.hash.slice(1) !== token) return;
+        if (result?.accepted) setDraft({ ...draft, consent: { ...consent, accepted: true } });
+        else setError(result?.error ?? 'O link expirou. Consulte a equipe da RGA.');
+      } catch { if (location.hash.slice(1) === token) setError('Falha de conexão. Tente registrar o aceite novamente.'); }
     });
   }
   return <section className="rga-card rga-disc-card grid gap-5 p-5 sm:p-7">
@@ -73,7 +86,17 @@ export function CandidateDiscForm() {
     {error && <p className="rga-disc-feedback rga-disc-feedback--error" role="alert">{error}</p>}
     {inconclusive ? <div role="status" className="rga-disc-feedback rga-disc-feedback--notice grid gap-2"><p>{inconclusiveDiscMessage}</p><p>Peça um novo link à equipe de recrutamento para fazer outra tentativa.</p></div> : done ? <p role="status" className="rga-disc-feedback rga-disc-feedback--success flex items-start gap-2"><CheckCircle2 aria-hidden size={19} />Respostas enviadas. Obrigado por participar!</p> : draft ? <>
       <div className="rga-disc-context rounded-card bg-muted p-3"><p className="font-medium">{draft.name}</p><p className="text-sm text-ink-2">{draft.title}</p></div>
-      {draft.pilot && <div className="rga-disc-feedback rga-disc-feedback--notice grid gap-2"><p>Participação voluntária em teste experimental da RGA. As respostas e somas experimentais são registradas exclusivamente para conferir o método pela equipe autorizada da RGA, sem classificação de candidatos, uso em parecer ou seleção. Recusar ou deixar de responder não interfere na candidatura. Para retirar sua participação, contate a equipe da RGA.</p><label className="flex items-start gap-2"><input type="checkbox" checked={pilotConsent} onChange={e => setPilotConsent(e.target.checked)} /> Aceito participar voluntariamente.</label></div>}
+      {draft.consent && !draft.consent.accepted ? <div className="rga-disc-feedback rga-disc-feedback--notice grid gap-2">
+        <h2 className="font-semibold">Participação voluntária</h2>
+        <p>{draft.consent.notice.purpose}</p>
+        <p>Guarda dos dados: {draft.consent.notice.retention}</p>
+        <p>Para solicitar acesso, correção, exclusão ou retirada, escreva para <a className="underline" href={'mailto:' + draft.consent.notice.contact}>{draft.consent.notice.contact}</a>.</p>
+        <p className="text-xs">Termo {draft.consent.notice.version}</p>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} /> Aceito participar voluntariamente.</label>
+        <button type="button" className="rga-disc-button rga-disc-button--primary" disabled={!checked || busy} onClick={accept}>
+          {busy ? 'Registrando aceite…' : 'Registrar aceite e continuar'}
+        </button>
+      </div> : <>
       <p className="rga-disc-instructions text-sm">{instructions}</p>
       <details className="rga-disc-example text-sm"><summary>Ver exemplo sem pontuação</summary>
         <p className="mt-2">Num grupo ilustrativo, use 4 para a característica que mais combina com você, 1 para a que menos combina, e 3 e 2 para as demais. Escolha cada valor uma vez.</p>
@@ -81,7 +104,7 @@ export function CandidateDiscForm() {
       <label className="rga-disc-progress grid gap-2 text-sm"><span className="flex items-center justify-between gap-3"><span>Progresso</span><strong>{completed} de 10 grupos concluídos</strong></span>
         <progress className="w-full accent-[#1581C9]" value={completed} max={10} aria-label={`${completed} de 10 grupos concluídos`} />
       </label>
-      <fieldset disabled={busy || (draft.pilot && !pilotConsent)} className="rga-disc-group grid gap-3">
+      <fieldset disabled={busy} className="rga-disc-group grid gap-3">
         <legend className="mb-1 font-semibold">Grupo {step + 1} de 10</legend>
         {groups[step].map((label, col) => <label key={label} className="rga-disc-option flex items-center justify-between gap-3 rounded-field border border-line p-3">
           <span className="min-w-0 pr-2">{label}</span>
@@ -98,11 +121,12 @@ export function CandidateDiscForm() {
       </fieldset>
       <p className="rga-disc-hint text-sm">Use cada valor uma vez. Ao reutilizar um valor, a escolha anterior fica em branco.</p>
       <div className="rga-disc-actions flex flex-wrap gap-3">
-        <button className="rga-disc-button rga-disc-button--quiet" disabled={busy || (draft.pilot && !pilotConsent) || step === 0} onClick={() => move(step - 1)}><ArrowLeft aria-hidden size={16} />Voltar</button>
-        <button className="rga-disc-button rga-disc-button--quiet" disabled={busy || (draft.pilot && !pilotConsent)} onClick={() => move(step)}>Salvar rascunho</button>
-        {step < 9 ? <button className="rga-disc-button rga-disc-button--primary" disabled={busy || (draft.pilot && !pilotConsent) || !validGroup(draft.answers[step])} onClick={() => move(step + 1)}>Próximo<ArrowRight aria-hidden size={16} /></button> :
-          <button className="rga-disc-button rga-disc-button--primary" disabled={busy || (draft.pilot && !pilotConsent) || completed !== 10} onClick={() => move(step, true)}><CheckCircle2 aria-hidden size={16} />Concluir avaliação</button>}
+        <button className="rga-disc-button rga-disc-button--quiet" disabled={busy || step === 0} onClick={() => move(step - 1)}><ArrowLeft aria-hidden size={16} />Voltar</button>
+        <button className="rga-disc-button rga-disc-button--quiet" disabled={busy} onClick={() => move(step)}>Salvar rascunho</button>
+        {step < 9 ? <button className="rga-disc-button rga-disc-button--primary" disabled={busy || !validGroup(draft.answers[step])} onClick={() => move(step + 1)}>Próximo<ArrowRight aria-hidden size={16} /></button> :
+          <button className="rga-disc-button rga-disc-button--primary" disabled={busy || completed !== 10} onClick={() => move(step, true)}><CheckCircle2 aria-hidden size={16} />Concluir avaliação</button>}
       </div>
+      </>}
     </> : !error && <p role="status">Carregando avaliação…</p>}
   </section>;
 }

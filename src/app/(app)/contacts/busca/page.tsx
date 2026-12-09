@@ -51,7 +51,7 @@ export default async function TalentSearchPage({ searchParams }: { searchParams:
   const matches = suggest && criteria ? await askProfessionalProfiles(ctx, criteria, {
     mining: true, recent: true, filters: { ...filters, q: undefined }, pool: raw.pool, offset,
     location: posting.workplaceType === 'REMOTE' ? undefined : posting.location ?? undefined,
-  }) : null;
+  }).catch(() => ({ answer: 'Não foi possível consultar as evidências agora. Tente de novo ou use a busca do banco de talentos.', sources: [] })) : null;
   const sources = new Map(matches?.sources.slice(0,12).flatMap(s => s.contactId ? [[s.contactId, s] as const] : []));
   const [groups, stages, indicators, result] = await Promise.all([
     db.talentPool.findMany({ where: { orgId: ctx.orgId }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),

@@ -1510,6 +1510,7 @@ model NativeDisc {
   questionnaireVersion String
   scoringKey Json?
   simulation Boolean @default(false)
+  pilotConsent Json?
   answers Json?
   results Json?
   revision Int @default(0)

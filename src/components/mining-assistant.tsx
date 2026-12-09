@@ -39,7 +39,7 @@ export function MiningAssistant({ postingId, title, location, workplace, require
         try {
           const result = await refineMiningAction(postingId, request);
           if ('error' in result) { setNotice(result.error ?? 'Não foi possível interpretar.'); return; }
-          setNotice(result.mode === 'ai' ? 'Critérios interpretados. Consultando o banco local.' : 'Interpretação externa não utilizada. Consultando critérios locais.');
+          setNotice(result.mode === 'ai' ? 'Critérios interpretados. Consultando o banco local.' : result.notice + ' Busca local aplicada.');
           search(result.criteria, result.mode);
         } catch { setNotice('Não foi possível concluir a solicitação. Tente a busca pelos critérios da vaga.'); }
       })}>
@@ -49,7 +49,7 @@ export function MiningAssistant({ postingId, title, location, workplace, require
         <p className="text-xs text-ink-2">Use somente competências e atividades, sem nomes ou dados pessoais. A interpretação externa recebe apenas termos de um vocabulário profissional permitido; os currículos são pesquisados localmente.</p>
         <button disabled={pending || !request.trim()} className={buttonClass({ variant: 'primary' })}>{pending ? 'Interpretando critérios…' : 'Refinar com IA'}</button>
       </form>
-      <button type="button" disabled={pending} className={btnTonal} onClick={() => search('', 'local')}>Buscar pelos critérios da vaga</button>
+      <button type="button" disabled={pending} className={btnTonal} onClick={() => start(() => search('', 'local'))}>Buscar pelos critérios da vaga</button>
       {notice && <p role="status" className="text-sm">{notice}</p>}
     </>}
   </section>;

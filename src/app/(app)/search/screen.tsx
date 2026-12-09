@@ -23,15 +23,11 @@ export function SearchScreen({ data }: { data: Awaited<ReturnType<typeof loadSea
       <div className="mx-6 mb-3"><Link className="text-sm underline" href="/contacts/busca">Busca avançada de profissionais e currículos</Link></div>
 
       <div className="mx-6 mt-2 max-w-3xl">
-        {data.aiEnabled ? (
-          <>
-            <p className={`${sectionLabel} mb-2 flex items-center gap-2`}>
-              <Bot size={20} /> Consultar IA com os registros disponíveis
-            </p>
-            <AskCorpus />
-            <p className={`${sectionLabel} mb-2`}>Buscar por palavra-chave</p>
-          </>
-        ) : null}
+        <p className={`${sectionLabel} mb-2 flex items-center gap-2`}>
+          <Bot size={20} /> Consultar o assistente
+        </p>
+        <AskCorpus />
+        <p className={`${sectionLabel} mb-2`}>Buscar por palavra-chave</p>
         <form method="get" className="mb-8 flex gap-2">
           <div className="relative min-w-0 flex-1">
             <Search

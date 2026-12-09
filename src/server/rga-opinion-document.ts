@@ -7,7 +7,7 @@ import { db } from '@/lib/db';
 import { readStoredFile } from '@/server/storage';
 import type { OpinionField, OpinionMetadata } from '@/lib/professional-opinion';
 
-type DocumentInput = { metadata: OpinionMetadata; content: Record<string, string>; issuedAt: Date; version: number; draft?: boolean; referenceImage?: Uint8Array; draftBinding?: string };
+type DocumentInput = { metadata: OpinionMetadata; content: Record<string, string>; issuedAt: Date; version: number; draft?: boolean; derived?: boolean; referenceImage?: Uint8Array; draftBinding?: string };
 
 const assetPath = path.join(process.cwd(), 'assets', 'rga', 'parecer-autocrat.docx');
 let template: Promise<Record<string, Uint8Array>> | undefined;
@@ -23,7 +23,7 @@ const layout: { heading: string; keys: OpinionField[] }[] = [
   { heading: 'Conclusão', keys: ['recommendation'] },
 ];
 
-function documentContent({ metadata, content, issuedAt, version, draft }: DocumentInput) {
+function documentContent({ metadata, content, issuedAt, version, draft, derived }: DocumentInput) {
   return {
     title: 'Parecer de Candidato',
     identity: [
@@ -31,6 +31,7 @@ function documentContent({ metadata, content, issuedAt, version, draft }: Docume
       'Candidato: ' + metadata.candidate,
       'Cargo: ' + (metadata.posting || 'Não informado'),
       draft ? 'Rascunho para revisão' : 'Versão ' + version,
+      ...(derived ? ['Cópia editável derivada. Preserve o PDF histórico como referência.'] : []),
     ].join('\n'),
     sections: layout.map(({ heading, keys }) => ({
       heading,

@@ -24,9 +24,10 @@ export function AskCorpus() {
         className="flex items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!question.trim()) return;
+          if (!question.trim() || pending) return;
           startTransition(async () => {
-            const res = await askCorpusAction(question);
+            setError(null);
+            const res = await askCorpusAction(question).catch(() => ({ error: searchBox.failed }));
             if ('error' in res) {
               setError(askError(res.error));
               setResult(null);
@@ -57,7 +58,7 @@ export function AskCorpus() {
       {error ? <p role="alert" className="mt-2 text-sm text-critical">{error}</p> : null}
 
       {pending ? (
-        <div className={`${surface} animate-fade-rise mt-3 p-5 text-sm`}>
+        <div role="status" className={`${surface} animate-fade-rise mt-3 p-5 text-sm`}>
           <ThinkingStates lines={searchBox.thinking} />
         </div>
       ) : result ? (

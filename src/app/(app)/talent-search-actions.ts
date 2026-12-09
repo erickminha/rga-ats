@@ -14,7 +14,6 @@ type Result = { message?: string; error?: string };
 
 export async function reuseTalentsAction(postingId: string, _state: Result, form: FormData): Promise<Result> {
   const ctx = await requireSession();
-  if (form.get('confirm') !== 'on') return { error: 'Confirme a inclusão na vaga.' };
   try {
     const people = form.getAll('person').map((id) => ({
       id: String(id).slice(0, 100), fileId: String(form.get(`file:${id}`) || '').slice(0, 100) || undefined,
@@ -23,6 +22,10 @@ export async function reuseTalentsAction(postingId: string, _state: Result, form
     revalidatePath('/contacts/busca');
     revalidatePath('/pipeline');
     revalidatePath(`/postings/${postingId}`);
+    if (!outcome.created && !outcome.alreadyLinked) {
+      return { error: outcome.invalidFile ? 'O currículo selecionado está indisponível. Selecione outro currículo e tente novamente.' :
+        'Cadastro indisponível para inclusão. Confira a autorização de reaproveitamento.' };
+    }
     return { message: [
       `${outcome.created} incluído(s)`,
       outcome.alreadyLinked ? `${outcome.alreadyLinked} já vinculado(s) a esta vaga` : '',
