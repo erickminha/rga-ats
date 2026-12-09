@@ -2,7 +2,6 @@ export const simulationDiscInstrument = 'DISC RGA · Simulação';
 export const pilotDiscVersion = 'rga-piloto-sem-pontuacao-1';
 export const pilotDiscConsentVersion = 'rga-piloto-adesao-3';
 export const pilotDiscPurpose = 'Participação voluntária para conferir o método do questionário. As respostas e somas experimentais são acessíveis à equipe autorizada da RGA, sem uso em classificação, seleção ou parecer. Recusar ou deixar de responder não interfere na candidatura.';
-export const pilotDiscLimit = 10;
 export function isPilotDiscKey(value: unknown) {
   return !!value && typeof value === 'object' && 'version' in value && value.version === pilotDiscVersion;
 }
@@ -102,6 +101,15 @@ export function scoreDisc(answers: unknown, key: ScoringKey): Scores {
     scores[dimension] += answers[row][col];
   }));
   return scores;
+}
+
+/** Read persisted sums without reclassifying or recomputing historical assessments. */
+export function readDiscScores(input: unknown): Scores | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const row = input as Record<string, unknown>;
+  if (!dimensions.every(d => typeof row[d] === 'number' && Number.isInteger(row[d]) && Number(row[d]) >= 10 && Number(row[d]) <= 40)) return null;
+  const result = Object.fromEntries(dimensions.map(d => [d, Number(row[d])])) as Scores;
+  return dimensions.reduce((total, d) => total + result[d], 0) === 100 ? result : null;
 }
 
 export function discProfile(scores: Scores): string {

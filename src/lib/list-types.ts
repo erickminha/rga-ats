@@ -37,6 +37,7 @@ export type ContactRow = {
   id: string;
   name: string;
   headline: string | null;
+  location?: string | null;
   desiredRole?: string | null;
   observation?: string | null;
   registeredAt?: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { authorizedDiscKey, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
+import { discHeaderOrigin } from '@/lib/base-url';
+import { authorizedDiscKey, readDiscScores, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const repeated = groups.map(() => [4, 3, 2, 1]);
 const answers = groups.map((_, index) => index === 9 ? [3, 4, 2, 1] : [4, 3, 2, 1]);
@@ -13,6 +14,20 @@ const authorizedFixture = {
 };
 
 describe('Instrumento DISC nativo', () => {
+  it('permite fallback HTTPS somente para o host conhecido do Cloud Run', () => {
+    const host = 'rga-ats-foyxwgrshq-uw.a.run.app';
+    expect(discHeaderOrigin(host, 'https')).toBe('https://' + host);
+    for (const malicious of ['example.com', host + '.example.com', host + '@example.com', host + ',example.com', host + '/path']) {
+      expect(discHeaderOrigin(malicious, 'https')).toBeNull();
+    }
+    expect(discHeaderOrigin(host, 'http')).toBeNull();
+    expect(discHeaderOrigin(null, 'https')).toBeNull();
+  });
+  it('valida somas persistidas para exibição sem recalcular o histórico', () => {
+    expect(readDiscScores({ D: 40, I: 30, S: 20, C: 10 })).toEqual({ D: 40, I: 30, S: 20, C: 10 });
+    expect(readDiscScores({ D: 40, I: 30, S: 20, C: 11 })).toBeNull();
+    expect(readDiscScores({ D: '40', I: 30, S: 20, C: 10 })).toBeNull();
+  });
   it('preserva a estrutura e soma 100 com a chave provisória', () => {
     expect(groups).toHaveLength(10);
     expect(scoreDisc(repeated, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
@@ -72,7 +87,7 @@ import { discAiConfiguration, saveDiscAiConfiguration } from '@/server/disc-ai-s
 import { hasDb } from './setup';
 import { candidate, createOrg } from './fixtures';
 import { db } from '@/lib/db';
-import { cancelDisc, candidateDisc, createDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { cancelDisc, candidateDisc, createDiscInvite, createStandardDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc, pilotConsentNotice, savePilotPrivacy } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
   it('registra adesão anterior às respostas e conserva somas experimentais fora do parecer', async () => {
@@ -83,37 +98,65 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     vi.stubEnv('RGA_WORKSPACE_ID', org.id);
     vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
     try {
-      await expect(createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true)).rejects.toThrow();
+      await expect(createDiscInvite({ ...ctx, accessRole: 'INTERVIEWER' }, opportunity.id, 7, false, true)).rejects.toThrow();
       await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow();
       vi.stubEnv('RGA_PRIVACY_CONTACT', '');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
-      await expect(createDiscInvite(ctx, opportunity.id, 7, false, true)).rejects.toThrow('prazo de guarda');
+      const fallbackInvite = await createStandardDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7);
+      expect(fallbackInvite).toMatchObject({ pilot: true, simulation: false });
+      expect(await candidateDisc(fallbackInvite.token)).toMatchObject({ pilot: true, consent: { accepted: false, notice: { configured: false, contact: '' } } });
       vi.stubEnv('RGA_PRIVACY_CONTACT', 'privacidade@example.invalid');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', 'Política fictícia da suíte de testes.');
       const invite = await createDiscInvite(ctx, opportunity.id, 7, false, true);
+      await recordDiscWhatsapp(ctx, invite.token);
+      await recordDiscWhatsapp(ctx, invite.token);
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_whatsapp_confirmed' } })).toBe(1);
       const form = await candidateDisc(invite.token);
       expect(form).toMatchObject({ pilot: true, consent: { accepted: false } });
       if (!form?.consent) throw new Error('Termo indisponível');
       expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toHaveProperty('error');
       expect(await candidateDisc(invite.token, { acceptNotice: 'versão-anterior' })).toHaveProperty('error');
       expect(await candidateDisc(invite.token, { acceptNotice: form.consent.notice.digest })).toEqual({ accepted: true });
-      const recorded = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      const recorded = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id, cancelledAt: null } });
       expect(recorded.answers).toBeNull();
       expect(recorded.pilotConsent).toMatchObject({ version: pilotDiscConsentVersion, acceptedAt: expect.any(String) });
       expect(await candidateDisc(invite.token, { acceptNotice: form.consent.notice.digest })).toEqual({ accepted: true });
       expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toEqual({ done: true });
-      const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
+      const row = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id, cancelledAt: null } });
       expect(row.simulation).toBe(true);
       expect(row.pilotConsent).toEqual(recorded.pilotConsent);
       expect(row.results).toEqual({ pilot: true, consentVersion: pilotDiscConsentVersion, experimentalScores: scoreDisc(answers, provisionalKey), experimentalKey: provisionalKey.version });
       await expect(prepareDisc(ctx, row.id)).rejects.toThrow();
       await expect(reviewDisc(ctx, row.id)).rejects.toThrow();
       expect(await db.recruitingAssessment.findUnique({ where: { opportunityId: opportunity.id } })).toBeNull();
-      for (let i = 1; i < 10; i++) await createDiscInvite(ctx, opportunity.id, 7, false, true);
-      await expect(createDiscInvite(ctx, opportunity.id, 7, false, true)).rejects.toThrow('Limite de 10 convites');
-      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_invited' } })).toBe(10);
+      for (let i = 0; i < 10; i++) await createDiscInvite(ctx, opportunity.id, 7, false, true);
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_invited' } })).toBe(12);
     } finally { vi.unstubAllEnvs(); }
   });
+  it('permite configurar a privacidade no ATS sem variáveis de aviso, somente na organização autorizada', async () => {
+    const { org, admin } = await createOrg();
+    const { org: other } = await createOrg();
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_WORKSPACE_ID', org.id);
+    vi.stubEnv('RGA_DISC_TEST_ORG_ID', '');
+    vi.stubEnv('RGA_PRIVACY_CONTACT', '');
+    vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
+    const form = new FormData();
+    form.set('contact', 'privacidade@example.invalid');
+    form.set('retention', 'Regra fictícia de guarda e descarte para teste.');
+    try {
+      expect(await pilotConsentNotice(org.id)).toMatchObject({ configured: false, contact: '' });
+      await expect(savePilotPrivacy(ctx, form)).rejects.toThrow();
+      form.set('approved', 'on');
+      await expect(savePilotPrivacy({ ...ctx, accessRole: 'TEAM_MEMBER' }, form)).rejects.toThrow();
+      await expect(savePilotPrivacy({ ...ctx, orgId: other.id }, form)).rejects.toThrow();
+      await savePilotPrivacy(ctx, form);
+      expect(await pilotConsentNotice(org.id)).toMatchObject({ contact: 'privacidade@example.invalid', retention: 'Regra fictícia de guarda e descarte para teste.' });
+      expect(await pilotConsentNotice(other.id)).toBeNull();
+      expect(await db.event.count({ where: { orgId: org.id, verb: 'disc.pilot_privacy_configured' } })).toBe(1);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('permite configurar IA apenas a administradores e limita modelos autorizados', async () => {
     const { org, admin } = await createOrg();
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };

@@ -1,3 +1,5 @@
+import { SectionLinks } from '@/components/section-links';
+import { workspaceReturn } from '@/lib/workspace-return';
 import { setPostingStagesAction } from '@/app/(app)/operational-stage-actions';
 import { btnTonal } from '@/components/form-controls';
 import { CustomerFeedbackForm, type CustomerFeedback } from '@/components/opinion-editor';
@@ -46,9 +48,9 @@ const STATE_BADGES: Record<string, { label: string; tone: Tone }> = {
   CLOSED: { label: 'Encerrada', tone: 'neutral' },
 };
 
-export default async function PostingDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PostingDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ retorno?: string }> }) {
   const ctx = await requireSession();
-  const { id } = await params;
+  const [{ id }, { retorno }] = await Promise.all([params, searchParams]);
   const [posting, teammates] = await Promise.all([
     db.posting.findFirst({
     where: { id, orgId: ctx.orgId },
@@ -140,15 +142,21 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
   const aiOn = aiConfigured();
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-6">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-6">
       <Link
-        href="/postings"
+        href={workspaceReturn(retorno, '/postings')}
         className={buttonClass({ variant: 'ghost', size: 'sm', className: '-ml-3 mb-4' })}
       >
         <ArrowLeft /> Vagas
       </Link>
 
-      <div className={`${surface} rga-posting-summary p-5`}>
+      <SectionLinks label="Seções da vaga" sections={[
+        { id: 'visao-geral', label: 'Visão geral' },
+        { id: 'pendencias-vaga', label: 'Avaliações e finalistas' },
+        ...(canRecruit ? [{ id: 'roteiro-avaliacao', label: 'Critérios e roteiro' }, { id: 'divulgacao', label: 'Divulgação' }] : []),
+        ...(canEditDetails ? [{ id: 'dados-vaga', label: 'Dados da vaga' }] : []),
+      ]} />
+      <div id="visao-geral" className={`${surface} rga-posting-summary mt-4 p-5`}>
         <div className="flex items-start justify-between gap-3">
           <Orb seed={posting.id} size={40} />
           <Badge tone={state.tone}>{state.label}</Badge>
@@ -169,8 +177,8 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
           {canRecruit ? <RoleOwner inline postingId={posting.id} owner={posting.owner} teammates={teammates} /> : posting.owner?.name ?? 'Sem responsável'}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {posting.state !== 'CLOSED' && <Link className={buttonClass({ variant: 'primary', size: 'sm' })} href={`/contacts/busca?posting=${posting.id}`}>Buscar candidatos no banco de talentos</Link>}
-          <Link className={buttonClass({ variant: 'tonal', size: 'sm' })} href={`/pipeline?posting=${posting.id}&view=kanban`}>Abrir funil desta vaga</Link>
+          {posting.state !== 'CLOSED' && <Link className={buttonClass({ variant: 'secondary', size: 'sm' })} href={`/contacts/busca?posting=${posting.id}`}>Buscar candidatos no banco de talentos</Link>}
+          <Link className={buttonClass({ variant: 'primary', size: 'sm' })} href={`/pipeline?posting=${posting.id}&view=kanban`}>Abrir funil desta vaga</Link>
           <Link className={buttonClass({ variant: 'ghost', size: 'sm' })} href={`/pipeline?posting=${posting.id}&status=archived`}>Ver participações encerradas</Link>
         </div>
         <dl className="rga-posting-metrics mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -311,7 +319,7 @@ export default async function PostingDetailPage({ params }: { params: Promise<{ 
         publicUrl: posting.state === 'PUBLISHED' ? rgaTalentBank({ id: ctx.orgId, slug: posting.org.slug }) ?? (await careersOrigin()) + careersPath(posting.org.slug, posting.slug) : null,
       })} title={posting.title} />}
       {canEditDetails ? (
-        <details className={`${surface} mt-6 p-5`}>
+        <details id="dados-vaga" className={`${surface} mt-6 p-5`}>
           <summary className="cursor-pointer text-sm font-medium">Editar dados da vaga</summary>
           <div className="mt-4">
             <NewPostingForm schedules={process.env.RGA_WORK_SCHEDULES?.split("|").map(s => s.trim()).filter(Boolean)} rga={!!rgaTalentBank({ id: ctx.orgId, slug: posting.org.slug })} initialPosting={{

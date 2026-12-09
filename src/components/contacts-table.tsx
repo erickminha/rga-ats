@@ -227,6 +227,7 @@ export function ContactsTable({
   }
 
   // A total only describes the committed list.
+  const returnHref = listHref('/contacts', committedKey) + (after ? (committedKey ? '&' : '?') + new URLSearchParams({ after }) : '');
   const shownTotal = !cached && !stale && count ? count : null;
 
   return (
@@ -288,17 +289,17 @@ export function ContactsTable({
           aria-busy={stale || (!cached && store.status === 'loading') || undefined}
           data-loaded-count={visible.length}
           className={cn(
-            'w-full min-w-[900px] table-fixed border-separate border-spacing-0 text-sm transition-opacity duration-150 motion-reduce:transition-none',
+            'w-full table-fixed lg:min-w-[760px] border-separate border-spacing-0 text-sm transition-opacity duration-150 motion-reduce:transition-none',
             stale && 'opacity-60 delay-[120ms]',
           )}
         >
           <colgroup>
             <col className="w-12" />
-            <col className="w-[26%]" />
-            <col className="w-[23%]" />
-            <col className="w-[32%]" />
-            <col className="w-36" />
-            <col className="w-32" />
+            <col />
+            <col className="hidden lg:table-column lg:w-[20%]" />
+            <col className="hidden lg:table-column lg:w-[25%]" />
+            <col className="hidden lg:table-column lg:w-32" />
+            <col className="w-28 lg:w-32" />
           </colgroup>
           <thead>
             <tr className="text-left" aria-rowindex={1}>
@@ -309,8 +310,8 @@ export function ContactsTable({
                   aria-label={`Selecionar todos os ${fmt(visible.length)} registros carregados`}
                 />
               </th>
-              {['Nome', 'Cargo pretendido', 'Observação', 'Data de candidatura ↓', 'Etapa'].map((h) => (
-                <th key={h} className={`${headCell} text-xs font-medium text-ink-2`}>
+              {['Nome', 'Cargo pretendido', 'Observação', 'Data de candidatura ↓', 'Etapa'].map((h, index) => (
+                <th key={h} className={`${headCell} ${index > 0 && index < 4 ? 'hidden lg:table-cell' : ''} text-xs font-medium text-ink-2`}>
                   {h}
                 </th>
               ))}
@@ -333,6 +334,7 @@ export function ContactsTable({
                   row={slot.row}
                   index={slot.index}
                   selected={selected.has(slot.row.id)}
+                  returnHref={returnHref}
                   onToggle={toggle}
                 />
               ),
@@ -378,6 +380,7 @@ type RowProps = {
   row: ContactRow;
   index: number;
   selected: boolean;
+  returnHref: string;
   onToggle: (id: string) => void;
 };
 
@@ -400,10 +403,11 @@ const ContactRowView = memo(
     sameContact(a.row, b.row) &&
     a.index === b.index &&
     a.selected === b.selected &&
+    a.returnHref === b.returnHref &&
     a.onToggle === b.onToggle,
 );
 
-function ContactRowCells({ row: c, index, selected, onToggle }: RowProps) {
+function ContactRowCells({ row: c, index, selected, returnHref, onToggle }: RowProps) {
   return (
     <tr data-row-id={c.id} aria-rowindex={index + 2} className="transition-colors duration-[120ms] hover:bg-muted/60">
       <td className={cell}>
@@ -413,18 +417,19 @@ function ContactRowCells({ row: c, index, selected, onToggle }: RowProps) {
         <span className="flex min-w-0 items-center gap-2.5">
           <Avatar name={c.name} seed={c.id} size={28} />
           <span className="min-w-0 truncate">
-            <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">{c.name}</Link>
+            <Link href={{ pathname: '/contacts/' + c.id, query: { retorno: returnHref } }} className="font-medium hover:underline">{c.name}</Link>
+            <span className="block truncate text-xs text-ink-2 lg:hidden">{[c.desiredRole ?? c.headline, c.location].filter(Boolean).join(' · ')}</span>
           </span>
         </span>
       </td>
-      <td className={`${cell} text-ink-2`} title={c.desiredRole ?? c.headline ?? undefined}>
-        {c.desiredRole ?? c.headline ?? '—'}
+      <td className={`${cell} hidden text-ink-2 lg:table-cell`} title={c.desiredRole ?? c.headline ?? undefined}>
+        {[c.desiredRole ?? c.headline, c.location].filter(Boolean).join(' · ') || '—'}
         {c.summaryPreview && <p className="line-clamp-2 whitespace-normal text-xs">{c.summaryPreview}</p>}
       </td>
-      <td className={cell}>
-        {c.observation ? <Link href={`/contacts/${c.id}#observacao`} className="line-clamp-2 whitespace-normal break-words text-xs leading-4 text-ink-2 hover:underline" title={c.observation}>{c.observation}</Link> : <span className="text-ink-3">—</span>}
+      <td className={`${cell} hidden lg:table-cell`}>
+        {c.observation ? <Link href={{ pathname: '/contacts/' + c.id, query: { retorno: returnHref }, hash: 'observacao' }} className="line-clamp-2 whitespace-normal break-words text-xs leading-4 text-ink-2 hover:underline" title={c.observation}>{c.observation}</Link> : <span className="text-ink-3">—</span>}
       </td>
-      <td className={`${cell} tabular-nums text-ink-2`}>{c.registeredAt ? new Date(c.registeredAt).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'}</td>
+      <td className={`${cell} hidden tabular-nums text-ink-2 lg:table-cell`}>{c.registeredAt ? new Date(c.registeredAt).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'}</td>
       <td className={cell}>
         {c.latestStage ? <Badge tone={c.archived ? 'neutral' : undefined}>{c.latestStage === 'archived' ? 'Encerrado' : c.latestStage}</Badge> : <span className="text-ink-2">Banco de talentos</span>}
       </td>

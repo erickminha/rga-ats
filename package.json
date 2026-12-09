@@ -25,7 +25,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "2.1.0",
+    "@modelcontextprotocol/client": "2.5.0",
     "@pdf-lib/fontkit": "1.1.1",
     "@prisma/client": "^6.7.0",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -39,14 +39,14 @@
     "bot-avatars": "0.1.1",
     "clsx": "^2.1.1",
     "eslint-config-next": "^16.3.6",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "jose": "^6.2.18",
     "lucide-react": "^0.525.0",
     "next": "^16.4.6",
     "next-auth": "^5.0.0-beta.32",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "10.6.6",
     "pdf-lib": "1.17.1",
-    "pdfjs-dist": "6.1.200",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "sharp": "0.35.5",
@@ -57,7 +57,7 @@
     "word-extractor": "1.0.4"
   },
   "devDependencies": {
-    "@modelcontextprotocol/server": "2.1.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "@storybook/addon-a11y": "10.6.10",
     "@storybook/addon-docs": "10.6.10",
     "@storybook/nextjs-vite": "10.6.10",
@@ -73,7 +73,20 @@
     "storybook": "10.6.10",
     "tailwindcss": "^4.1.7",
     "typescript": "^5",
-    "vite": "7.3.6",
+    "vite": "7.3.8",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    },
+    "@auth/core": {
+      "nodemailer": "$nodemailer"
+    },
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "^3.22.1"
+    },
+    "zod": "4.6.7"
   }
 }

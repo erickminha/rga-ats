@@ -22,7 +22,7 @@ export function LocalTime({
   const format = { ...options, hour12: false };
   return (
     <time dateTime={date} suppressHydrationWarning>
-      {mounted ? d.toLocaleString(appLocale, format) : d.toLocaleString(appLocale, { ...format, timeZone: 'UTC' })}
+      {mounted ? d.toLocaleString(appLocale, format) : d.toLocaleString(appLocale, { ...format, timeZone: options.timeZone ?? 'UTC' })}
     </time>
   );
 }

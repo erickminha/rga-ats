@@ -1,33 +1,13 @@
 'use client';
 
-import { appFeedback } from '@/lib/i18n/pt-BR/navigation';
-import { btnSecondary } from '@/components/form-controls';
+import { buttonClass } from '@/components/ui/button';
 
-/**
- * Friendly catch-all for the app shell. Server actions in production hide
- * error details behind a digest, so speak human here and offer a retry.
- */
-export default function AppError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  const message =
-    error.message && error.message.length < 120 && !error.message.includes('digest')
-      ? error.message
-      : appFeedback.errorMessage;
+export default function WorkspaceError({ reset }: { reset: () => void }) {
   return (
-    <div className="flex h-screen flex-col items-center justify-center gap-3 px-6 text-center">
-      <p className="text-xs font-medium text-ink-2">{appFeedback.error}</p>
-      <h1 className="max-w-prose text-xl font-medium text-ink">{message}</h1>
-      <p className="max-w-sm text-sm text-ink-2">
-        {appFeedback.retryHint}
-      </p>
-      <button type="button" onClick={reset} className={`${btnSecondary} mt-2`}>
-        {appFeedback.retry}
-      </button>
-    </div>
+    <section className="mx-auto my-8 max-w-xl px-4" aria-labelledby="workspace-error">
+      <h1 id="workspace-error" className="text-2xl font-semibold">Não foi possível carregar esta tela</h1>
+      <p className="mb-4 mt-2 text-ink-2">Tente novamente para continuar com os mesmos filtros e endereço.</p>
+      <button type="button" onClick={reset} className={buttonClass({ variant: 'primary' })}>Tentar novamente</button>
+    </section>
   );
 }

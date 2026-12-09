@@ -1,10 +1,13 @@
+import { SectionLinks } from '@/components/section-links';
 import { rgaTalentBank } from '@/server/rga-workspace';
 import { CorrectHireForm } from '@/components/correct-hire-form';
 import { ProfessionalReferences } from '@/components/professional-references';
 import { readReferenceAnswers, referenceOpinionLine, referenceQuestions, referenceStatuses } from '@/lib/professional-references';
 import { OriginalResume } from '@/components/original-resume';
 import { ResumePreview } from '@/components/resume-preview';
-import { authorizedDiscKey, dimensions, discProfile, isFlaggedDisc, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
+import { DiscInvite } from '@/components/native-disc-controls';
+import { pilotDiscAvailable, realDiscAvailable, testDiscOrganization, fictionalDiscContact } from '@/server/native-disc';
+import { authorizedDiscKey, isPilotDiscKey, pilotDiscVersion, readDiscScores, dimensions, discProfile, isFlaggedDisc, isInconclusiveDisc, scoreDisc, simulationDiscInstrument, validatedDiscInterpretation, type ScoringKey } from '@/lib/native-disc';
 import { OpinionEditor } from '@/components/opinion-editor';
 import { isRgaOpinionLayout, opinionTemplates } from '@/lib/professional-opinion';
 import { recommendationLabels, requirementLabels } from '@/lib/competency-assessment';
@@ -248,6 +251,23 @@ export async function CandidateProfile({ id }: { id: string }) {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { results: true, answers: true, scoringKey: true, simulation: true, submittedAt: true, reviewedAt: true, cancelledAt: true, expiresAt: true, revision: true },
   }) : null;
+  const canViewDisc = canManageRecruiting(ctx) && !contact.isAnonymized && !contact.retentionHold && !opportunity.confidential;
+  const candidateDiscScope = { opportunityId: id, opportunity: { orgId: ctx.orgId }, ...(testDisc ? {} : {
+    OR: [{ simulation: false }, { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } }],
+  }) };
+  const [completedQuestionnaire, activeQuestionnaire] = canViewDisc ? await Promise.all([
+    db.nativeDisc.findFirst({ where: { ...candidateDiscScope, submittedAt: { not: null }, cancelledAt: null },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+      select: { results: true, scoringKey: true, simulation: true, submittedAt: true } }),
+    db.nativeDisc.count({ where: { ...candidateDiscScope, submittedAt: null, cancelledAt: null, expiresAt: { gt: new Date() } } }),
+  ]) : [null, 0] as const;
+  const questionnaireResult = completedQuestionnaire?.results as Record<string, unknown> | null;
+  const questionnaireSelfReport = !!completedQuestionnaire?.simulation && isPilotDiscKey(completedQuestionnaire.scoringKey);
+  const questionnaireScores = readDiscScores(questionnaireSelfReport ? questionnaireResult?.experimentalScores : questionnaireResult);
+  const questionnaireAnalysis = completedQuestionnaire && !questionnaireSelfReport && authorizedDiscKey(completedQuestionnaire.scoringKey)
+    ? validatedDiscInterpretation(questionnaireResult?.analysis) : null;
+  const eligibleDiscInvite = canViewDisc && !!opportunity.postingId && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
+    && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable() || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
   const nativeResult = native?.results as Record<string, unknown> | null;
   const nativeInconclusive = isInconclusiveDisc(nativeResult);
   const authorizedNative = authorizedDiscKey(native?.scoringKey);
@@ -329,19 +349,19 @@ export async function CandidateProfile({ id }: { id: string }) {
 
   return (
     // data-profile: the drawer crossfades from its skeleton to this (globals.css)
-    <div data-profile suppressHydrationWarning className="mx-auto max-w-6xl px-6 py-6">
+    <div data-profile suppressHydrationWarning className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
       <Link
-        href="/pipeline"
+        href="/pipeline" data-return-to-list
         className={`${buttonClass({ variant: 'ghost', size: 'sm' })} -ml-3 mb-4`}
       >
-        <ArrowLeft /> Funil de recrutamento
+        <ArrowLeft /> Voltar à lista
       </Link>
 
       {/* Header: the focal identity — avatar orb, name, a quiet subtitle */}
-      <div className={`${surface} rga-candidate-identity p-6`}>
+      <div id="resumo-candidatura" className={`${surface} rga-candidate-identity p-4 sm:p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
-            <Avatar name={contact.name} seed={contact.id} size={56} />
+            <Avatar name={contact.name} seed={contact.id} size={44} />
             <div className="min-w-0">
               <h1 className="text-xl font-medium text-ink">{contact.name}</h1>
               {contact.headline || opportunity.posting ? (
@@ -358,6 +378,10 @@ export async function CandidateProfile({ id }: { id: string }) {
             {canManageRecruiting(ctx) && !contact.isAnonymized && !contact.retentionHold && (
               resumeFile ? <ResumePreview fileId={resumeFile.id} prominent /> : <OriginalResume contactId={contact.id} prominent />
             )}
+            {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && opportunity.postingId &&
+            <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>
+              {native?.submittedAt && !native.reviewedAt ? 'Abrir revisão e histórico DISC' : 'Solicitar DISC / acompanhar avaliação'}
+            </Link>}
             <ShareLinkButton
               scope="candidate"
               id={opportunity.id}
@@ -406,6 +430,13 @@ export async function CandidateProfile({ id }: { id: string }) {
         ) : null}
       </div>
 
+      <SectionLinks label="Seções da participação" sections={[
+        { id: 'resumo-candidatura', label: 'Resumo' },
+        { id: 'entrevistas', label: 'Entrevistas' },
+        { id: 'historico', label: 'Anotações' },
+        ...(!contact.isAnonymized ? [{ id: 'dados-selecao', label: 'Dados profissionais' }, { id: 'parecer', label: 'Abrir parecer' }] : []),
+      ]} />
+
       <DuplicatesBanner
         contactId={contact.id}
         duplicates={duplicates.map((d) => ({ id: d.id, name: d.name, email: d.emails[0] ?? null }))}
@@ -413,7 +444,7 @@ export async function CandidateProfile({ id }: { id: string }) {
 
       {/* Below lg the right column stacks under everything else, so the
           applications move up here to stay in reach. */}
-      <div className="mt-8 flex flex-col gap-8 lg:hidden">
+      <div id="participacoes" className="scroll-mt-4 mt-6 flex flex-col gap-6 lg:hidden">
         <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
         <RecruiterSection
           postingId={opportunity.posting?.id ?? null}
@@ -482,7 +513,7 @@ export async function CandidateProfile({ id }: { id: string }) {
               }))}
           />
 
-          <InterviewSection
+          <div id="entrevistas" className="scroll-mt-4"><InterviewSection
             opportunityId={opportunity.id}
             bookingUrl={me?.bookingUrl ?? null}
             candidate={{ name: contact.name, email: contact.emails[0] ?? null }}
@@ -513,7 +544,7 @@ export async function CandidateProfile({ id }: { id: string }) {
               state: iv.state,
               panelists: iv.panelists.map((p) => p.name),
             }))}
-          />
+          /></div>
 
           {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && <WhatsappComposer
             opportunityId={opportunity.id} templates={readWhatsappTemplates(org?.whatsappTemplates)} name={contact.name} job={opportunity.posting?.title ?? 'processo seletivo'}
@@ -584,7 +615,7 @@ export async function CandidateProfile({ id }: { id: string }) {
             }))}
           />
 
-          <section>
+          <section id="historico" className="scroll-mt-4">
             <SectionHeader title="Anotações" />
             <form action={addNote} className={`${surface} flex flex-col gap-3 p-4`}>
               <textarea {...noAutofill}
@@ -672,7 +703,18 @@ export async function CandidateProfile({ id }: { id: string }) {
           {!contact.isAnonymized && <CompetencyInterviewForm key={`competency-${opportunity.id}`} id={opportunity.id}
             plan={readPlan(opportunity.posting?.competencyPlan)} review={readInterview(assessment?.competencyInterview)}
             requirements={postingRequirements(opportunity.posting?.matchCriteria, opportunity.posting?.content)} postingId={opportunity.postingId} />}
-          {native && <section className={surface + ' grid gap-2 p-4'}>
+          {canViewDisc && <section className={surface + ' grid gap-3 p-4'}>
+            <h3 className="font-medium">Questionário DISC da candidatura</h3>
+            {eligibleDiscInvite && <DiscInvite opportunityId={opportunity.id} test={testDisc} hasActiveInvite={activeQuestionnaire > 0} />}
+            {completedQuestionnaire && <p className="text-sm">Respondido em {completedQuestionnaire.submittedAt?.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>}
+            {questionnaireScores && <div className="grid gap-2">
+              {dimensions.map(d => <div key={d} className="grid grid-cols-[3rem_1fr] items-center gap-2"><span>{d} {questionnaireScores[d]}</span><progress aria-label={'Pontuação ' + d} className="w-full accent-[#1581C9]" value={questionnaireScores[d]} max={40} /></div>)}
+              {questionnaireSelfReport && <p className="text-sm text-ink-2">Somas das respostas autorrelatadas, sem validação para decisão de seleção.</p>}
+              {questionnaireAnalysis && <><p>{questionnaireAnalysis.expected}</p><p>{questionnaireAnalysis.detail}</p><p>{questionnaireAnalysis.strengths.join(' · ')}</p><p>{questionnaireAnalysis.attention}</p><p>{questionnaireAnalysis.environment}</p><p>{questionnaireAnalysis.interview}</p></>}
+            </div>}
+            {completedQuestionnaire && !questionnaireScores && <p className="text-sm">Resposta registrada, sem pontuação disponível. Consulte o histórico na Central DISC.</p>}
+          </section>}
+          {canViewDisc && native && <section className={surface + ' grid gap-2 p-4'}>
             <h3 className="font-medium">Avaliação DISC {native.simulation ? 'simulada' : 'da participação'}</h3>
             {native.simulation && <p className="text-sm">Simulação para homologação, sem validade para seleção.</p>}
             <p className="text-sm">{nativeHistorical ? 'Registro histórico de metodologia não confirmada, preservado para consulta' : nativeInconclusive ? 'Tentativa inconclusiva, sem pontuação' :
@@ -684,10 +726,6 @@ export async function CandidateProfile({ id }: { id: string }) {
               <p className="text-sm">{discProfile(nativeScores)} · {nativeAnalysis.expected}</p>
             </>}
           </section>}
-          {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && opportunity.postingId &&
-            <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>
-              {native?.submittedAt && !native.reviewedAt ? 'Abrir revisão e histórico DISC' : 'Solicitar DISC / acompanhar avaliação'}
-            </Link>}
           {!contact.isAnonymized && <RecruitingAssessmentForm key={opportunity.id}
             id={opportunity.id} screening={textRecord(assessment?.screening)} disc={disc} discComplete={discComplete}
             discFileId={assessment?.discFileId ?? null} previousDiscs={previousDiscs.filter(row => textRecord(row.disc).instrument !== simulationDiscInstrument).map((row) => ({
@@ -713,11 +751,11 @@ export async function CandidateProfile({ id }: { id: string }) {
               attempts: attempts.map(attempt => ({ id: attempt.id, at: attempt.occurredAt.toISOString(),
                 channel: attempt.channel, result: attempt.result, actor: staffName(attempt.actorId) })),
             }))} />}
-          {!contact.isAnonymized && <OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
+          {!contact.isAnonymized && <section id="parecer" className="scroll-mt-4"><OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
             templates={opinionTemplates(org?.opinionTemplate).filter((item) => !item.inactive)}
             revision={assessment?.opinionDraftAt?.toISOString() ?? ''}
             issued={assessment?.opinionVersions.map(({ version, issuedAt, content }) => ({ version, docx: isRgaOpinionLayout(textRecord(content)._layout), date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
-            author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} />}
+            author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} /></section>}
           {isAdmin(ctx) && !contact.isAnonymized ? (
             <PrivacyControls contactId={contact.id} onHold={contact.retentionHold} />
           ) : null}

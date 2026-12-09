@@ -78,7 +78,7 @@ export default async function AppLayout({
           onboardedAt={fetched.onboardedAt ? fetched.onboardedAt.toISOString() : null}
         />
       ) : null}
-      <main id="rga-main" className="min-w-0 flex-1 pb-28 max-md:overflow-x-auto md:pb-0">
+      <main id="rga-main" tabIndex={-1} className="min-w-0 flex-1 pb-28 max-md:overflow-x-auto md:pb-0">
         {children}
         <footer className="px-6 pb-6 pt-4"><SourceCodeLinks /></footer>
       </main>

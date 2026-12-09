@@ -26,11 +26,11 @@ type DashboardInterview = {
  * the timezone, so like LocalTime this renders in UTC first (matching the
  * server HTML) and regroups in local time once hydrated.
  */
-export function DashboardInterviews({ interviews }: { interviews: DashboardInterview[] }) {
+export function DashboardInterviews({ interviews, timeZone: requestedTimeZone }: { interviews: DashboardInterview[]; timeZone?: string }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const locale = appLocale;
-  const timeZone = mounted ? undefined : 'UTC';
+  const timeZone = requestedTimeZone ?? (mounted ? undefined : 'UTC');
 
   if (interviews.length === 0) {
     return (

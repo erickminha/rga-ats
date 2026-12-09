@@ -1,4 +1,8 @@
 import { redirect } from 'next/navigation';
+import { dayBR } from '@/lib/i18n/pt-BR/recruiting';
+import { taskDate, taskDay } from '@/lib/task-dates';
+import { operationalConditions, operationalDate } from '@/server/operational-pipeline';
+import { taskScope } from '@/server/tasks';
 import { interviewAccess } from '@/server/interview-access';
 import { organization } from '@/lib/i18n/pt-BR/organization';
 /**
@@ -11,7 +15,6 @@ import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { decodeCursor } from '@/lib/list-cursor';
 import { canManageRecruiting, requireAuthenticatedSession, getAuthSession, isAdmin, requireSession } from '@/lib/session';
-import { readOrgNavCookie } from '@/lib/org-nav-cookie';
 import { aiConfigured } from '@/server/ai';
 import { searchAll } from '@/server/contacts';
 import { listPostings } from '@/server/postings';
@@ -51,62 +54,37 @@ const dashboardInterviewSelect = {
   },
 } satisfies Prisma.InterviewSelect;
 
-/** The next 20 interviews plus the 10 most recent — never the whole calendar. */
-async function dashboardInterviews(orgId: string) {
-  const now = new Date();
-  const [upcoming, recent] = await Promise.all([
-    db.interview.findMany({
-      where: { orgId, state: { not: 'CANCELED' }, startAt: { gte: now } },
-      orderBy: { startAt: 'asc' },
-      take: 20,
-      select: dashboardInterviewSelect,
-    }),
-    db.interview.findMany({
-      where: { orgId, state: { not: 'CANCELED' }, startAt: { lt: now } },
-      orderBy: { startAt: 'desc' },
-      take: 10,
-      select: dashboardInterviewSelect,
-    }),
-  ]);
-  return [...upcoming, ...recent];
+function todayInterviews(scope: Prisma.InterviewWhereInput, now: Date): Prisma.InterviewWhereInput {
+  const day = dayBR(now);
+  return { AND: [scope, { state: 'SCHEDULED', startAt: { gte: operationalDate(day), lt: operationalDate(day, true) } }] };
 }
 
 export async function loadDashboardPage() {
   const ctx = await requireSession();
   const session = await getAuthSession();
-  const [interviews, org, postingCount, pendingApprovals, contactCount, transcriptCount, upcomingCount, activePostingCount, pipelineStages, pipelineTotals] =
-    await Promise.all([
-      dashboardInterviews(ctx.orgId),
-      session?.user.orgName != null
-        ? Promise.resolve({
-            name: session.user.orgName,
-            logoFileId: session.user.orgLogoFileId ?? null,
-          })
-        : readOrgNavCookie(),
-      db.posting.count({ where: { orgId: ctx.orgId } }),
-      isAdmin(ctx) ? listPendingApprovals(ctx.orgId) : Promise.resolve([]),
-      db.contact.count({ where: { orgId: ctx.orgId, isAnonymized: false } }),
-      db.transcript.count({ where: { orgId: ctx.orgId } }),
-      db.interview.count({
-        where: { orgId: ctx.orgId, state: { not: 'CANCELED' }, startAt: { gte: new Date() } },
-      }),
-      db.posting.count({ where: { orgId: ctx.orgId, state: { in: ['PUBLISHED', 'INTERNAL'] } } }),
-      db.stage.findMany({ where: { orgId: ctx.orgId }, orderBy: { order: 'asc' }, select: { id: true, name: true } }),
-      cachedPipelineCounts({ orgId: ctx.orgId, view: 'active' }),
-    ]);
+  const now = new Date();
+  const interviewWhere = todayInterviews(interviewAccess(ctx), now);
+  const pending = operationalConditions(ctx.orgId, now, [], [], []);
+  const participation = { orgId: ctx.orgId, contact: { orgId: ctx.orgId, isAnonymized: false } };
+  const due = taskDate(taskDay(now));
+  const [interviews, interviewCount, pendingApprovals, activePostingCount, taskCount, discCount, opinionCount] = await Promise.all([
+    db.interview.findMany({ where: interviewWhere, orderBy: { startAt: 'asc' }, take: 5, select: dashboardInterviewSelect }),
+    db.interview.count({ where: interviewWhere }),
+    isAdmin(ctx) ? listPendingApprovals(ctx.orgId) : Promise.resolve([]),
+    db.posting.count({ where: { orgId: ctx.orgId, state: { in: ['PUBLISHED', 'INTERNAL'] } } }),
+    db.task.count({ where: { ...taskScope(ctx.orgId), completedAt: null, dueAt: { gte: due, lt: new Date(+due + 86_400_000) } } }),
+    db.opportunity.count({ where: { AND: [participation, pending.disc] } }),
+    db.opportunity.count({ where: { AND: [participation, pending.opinion] } }),
+  ]);
 
   return {
     activePostingCount,
-    activeCount: pipelineTotals.total,
-    stageSummary: pipelineStages.map((stage) => ({ ...stage, count: pipelineTotals.counts[stage.id] ?? 0 })),
+    interviewCount,
+    taskCount,
+    discCount,
+    opinionCount,
+    today: now.toISOString(),
     firstName: (session?.user.name ?? '').trim().split(/\s+/)[0],
-    orgName: org?.name ?? '',
-    logoFileId: org?.logoFileId ?? null,
-    postingCount,
-    contactCount,
-    upcomingCount,
-    transcriptCount,
-    aiEnabled: aiConfigured(),
     isAdmin: isAdmin(ctx),
     pendingApprovals: pendingApprovals.map((a) => ({
       id: a.id,
@@ -280,18 +258,19 @@ function interviewRow(iv: InterviewListRow) {
 }
 
 /** Scheduled interviews from an hour ago on (soonest first), plus the 20 most recent others. */
-export async function loadInterviewsPage() {
+export async function loadInterviewsPage(period?: string) {
   const ctx = await requireAuthenticatedSession();
   const scope = interviewAccess(ctx);
+  const today = period === 'hoje';
   const cutoff = new Date(Date.now() - 3_600_000);
   const [upcoming, past, suggested] = await Promise.all([
     db.interview.findMany({
-      where: { AND: [scope, { state: 'SCHEDULED', startAt: { gte: cutoff } }] },
+      where: today ? todayInterviews(scope, new Date()) : { AND: [scope, { state: 'SCHEDULED', startAt: { gte: cutoff } }] },
       orderBy: { startAt: 'asc' },
       take: 100,
       select: interviewListSelect,
     }),
-    db.interview.findMany({
+    today ? Promise.resolve([]) : db.interview.findMany({
       where: {
         ...scope,
         OR: [{ state: { not: 'SCHEDULED' } }, { startAt: { lt: cutoff } }],
@@ -304,14 +283,12 @@ export async function loadInterviewsPage() {
     // theirs), each with who it could have been with.
     canManageRecruiting(ctx) ? meetingsToReview(ctx) : Promise.resolve([]),
   ]);
-  return { upcoming: upcoming.map(interviewRow), past: past.map(interviewRow), suggested };
+  return { upcoming: upcoming.map(interviewRow), past: past.map(interviewRow), suggested, today };
 }
 
 export async function loadTasksPage(params: {situacao?:string; responsavel?:string; busca?:string; pagina?:string} = {}) {
   const ctx=await requireSession();
   const now=new Date();
-  const { taskScope }=await import('@/server/tasks');
-  const { taskDay, taskDate }=await import('@/lib/task-dates');
   const today=taskDay(now);
   const start=taskDate(today);
   const tomorrow=new Date(+start+86400000);
@@ -471,11 +448,12 @@ export async function loadReferralsPage() {
   };
 }
 
-export async function loadPostingsPage(input: { status?: string; state?: string; q?: string }) {
+export async function loadPostingsPage(input: { status?: string; state?: string; q?: string; client?: string }) {
   const ctx = await requireSession();
   const archived = input.status === 'archived';
   const stateFilter = input.state ?? '';
-  const q = input.q ?? '';
+  const q = (input.q ?? '').slice(0, 120);
+  const client = (input.client ?? '').slice(0, 100);
   const [postings, org, requisitions] = await Promise.all([
     listPostings(ctx),
     db.organization.findUnique({
@@ -492,7 +470,9 @@ export async function loadPostingsPage(input: { status?: string; state?: string;
   const needle = q.trim().toLowerCase();
   const rows = postings.filter((p) => {
     if (archived ? p.state !== 'CLOSED' : p.state === 'CLOSED') return false;
-    if (!archived && stateFilter && p.state !== stateFilter) return false;
+    if (!archived && stateFilter === 'active' && p.state !== 'INTERNAL' && p.state !== 'PUBLISHED') return false;
+    if (!archived && stateFilter && stateFilter !== 'active' && p.state !== stateFilter) return false;
+    if (client && p.clientCompany?.id !== client) return false;
     if (!needle) return true;
     return [p.title, p.clientCompany?.name, p.department?.name, p.location]
       .filter(Boolean)
@@ -501,6 +481,9 @@ export async function loadPostingsPage(input: { status?: string; state?: string;
   return {
     archived,
     stateFilter,
+    client,
+    clientOptions: Array.from(new Map(postings.flatMap(({ clientCompany }) => clientCompany ? [[clientCompany.id, clientCompany.name] as const] : [])))
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')),
     q,
     isAgency,
     canEditPostings: canManageRecruiting(ctx),
