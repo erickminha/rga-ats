@@ -115,6 +115,20 @@ export async function pilotDiscUsage(orgId: string) {
   return { issued, completed };
 }
 
+/** Single staff-facing entry point: the server selects the appropriate stored key. */
+export async function createStandardDiscInvite(ctx: SessionContext, opportunityId: string, days: number) {
+  requireRecruitingAccess(ctx);
+  const candidate = await db.opportunity.findFirst({
+    where: { id: opportunityId, orgId: ctx.orgId, ...available },
+    select: { contact: { select: { emails: true } } },
+  });
+  if (!candidate) throw new DiscInviteError('Participação indisponível.');
+  const simulation = testDiscOrganization(ctx.orgId) && fictionalDiscContact(candidate.contact.emails);
+  const pilot = !simulation && !realDiscAvailable() && pilotDiscAvailable(ctx.orgId);
+  const invite = await createDiscInvite(ctx, opportunityId, days, simulation, pilot);
+  return { ...invite, simulation, pilot };
+}
+
 export async function createDiscInvite(ctx: SessionContext, opportunityId: string, days: number, simulation: boolean, pilot = false) {
   requireRecruitingAccess(ctx);
   if (!ctx.userId || !Number.isInteger(days) || days < 1 || days > 30) throw new DiscInviteError('Informe um prazo entre 1 e 30 dias.');
