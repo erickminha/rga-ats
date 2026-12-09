@@ -434,7 +434,7 @@ export function DrawerContent({ children, standalone = false }: { children: Reac
     e.stopPropagation();
     const dest = url.pathname + url.search + url.hash;
     // a link back to the page it opened over ("← Pipeline"): just go back
-    if (!standalone && origin.current && dest === origin.current) close();
+    if (!standalone && origin.current && (dest === origin.current || a.hasAttribute('data-return-to-list'))) close();
     else close(() => (standalone ? router.replace(dest) : router.push(dest)));
   };
 

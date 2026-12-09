@@ -471,11 +471,12 @@ export async function loadReferralsPage() {
   };
 }
 
-export async function loadPostingsPage(input: { status?: string; state?: string; q?: string }) {
+export async function loadPostingsPage(input: { status?: string; state?: string; q?: string; client?: string }) {
   const ctx = await requireSession();
   const archived = input.status === 'archived';
   const stateFilter = input.state ?? '';
-  const q = input.q ?? '';
+  const q = (input.q ?? '').slice(0, 120);
+  const client = (input.client ?? '').slice(0, 100);
   const [postings, org, requisitions] = await Promise.all([
     listPostings(ctx),
     db.organization.findUnique({
@@ -492,7 +493,9 @@ export async function loadPostingsPage(input: { status?: string; state?: string;
   const needle = q.trim().toLowerCase();
   const rows = postings.filter((p) => {
     if (archived ? p.state !== 'CLOSED' : p.state === 'CLOSED') return false;
-    if (!archived && stateFilter && p.state !== stateFilter) return false;
+    if (!archived && stateFilter === 'active' && p.state !== 'INTERNAL' && p.state !== 'PUBLISHED') return false;
+    if (!archived && stateFilter && stateFilter !== 'active' && p.state !== stateFilter) return false;
+    if (client && p.clientCompany?.id !== client) return false;
     if (!needle) return true;
     return [p.title, p.clientCompany?.name, p.department?.name, p.location]
       .filter(Boolean)
@@ -501,6 +504,9 @@ export async function loadPostingsPage(input: { status?: string; state?: string;
   return {
     archived,
     stateFilter,
+    client,
+    clientOptions: Array.from(new Map(postings.flatMap(({ clientCompany }) => clientCompany ? [[clientCompany.id, clientCompany.name] as const] : [])))
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')),
     q,
     isAgency,
     canEditPostings: canManageRecruiting(ctx),

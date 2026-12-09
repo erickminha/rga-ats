@@ -32,15 +32,16 @@ const INTENT_MS = 80;
 export function CandidateLink({
   id,
   lazy = false,
+  section,
   onPointerEnter,
   onPointerLeave,
   onFocus,
   onClick,
   ...props
-}: Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> & { id: string; lazy?: boolean }) {
+}: Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> & { id: string; lazy?: boolean; section?: string }) {
   const router = useRouter();
   const drawerOpen = usePathname().startsWith('/candidates/');
-  const href = `/candidates/${id}`;
+  const href = `/candidates/${id}` + (section ? '#' + section : '');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const loaded = useRef(false);
   const load = () => {

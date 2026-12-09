@@ -1,3 +1,4 @@
+import { SectionLinks } from '@/components/section-links';
 import { rgaTalentBank } from '@/server/rga-workspace';
 import { CorrectHireForm } from '@/components/correct-hire-form';
 import { ProfessionalReferences } from '@/components/professional-references';
@@ -329,19 +330,19 @@ export async function CandidateProfile({ id }: { id: string }) {
 
   return (
     // data-profile: the drawer crossfades from its skeleton to this (globals.css)
-    <div data-profile suppressHydrationWarning className="mx-auto max-w-6xl px-6 py-6">
+    <div data-profile suppressHydrationWarning className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
       <Link
-        href="/pipeline"
+        href="/pipeline" data-return-to-list
         className={`${buttonClass({ variant: 'ghost', size: 'sm' })} -ml-3 mb-4`}
       >
-        <ArrowLeft /> Funil de recrutamento
+        <ArrowLeft /> Voltar à lista
       </Link>
 
       {/* Header: the focal identity — avatar orb, name, a quiet subtitle */}
-      <div className={`${surface} rga-candidate-identity p-6`}>
+      <div id="resumo-candidatura" className={`${surface} rga-candidate-identity p-4 sm:p-5`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
-            <Avatar name={contact.name} seed={contact.id} size={56} />
+            <Avatar name={contact.name} seed={contact.id} size={44} />
             <div className="min-w-0">
               <h1 className="text-xl font-medium text-ink">{contact.name}</h1>
               {contact.headline || opportunity.posting ? (
@@ -358,6 +359,10 @@ export async function CandidateProfile({ id }: { id: string }) {
             {canManageRecruiting(ctx) && !contact.isAnonymized && !contact.retentionHold && (
               resumeFile ? <ResumePreview fileId={resumeFile.id} prominent /> : <OriginalResume contactId={contact.id} prominent />
             )}
+            {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && opportunity.postingId &&
+            <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>
+              {native?.submittedAt && !native.reviewedAt ? 'Abrir revisão e histórico DISC' : 'Solicitar DISC / acompanhar avaliação'}
+            </Link>}
             <ShareLinkButton
               scope="candidate"
               id={opportunity.id}
@@ -406,6 +411,13 @@ export async function CandidateProfile({ id }: { id: string }) {
         ) : null}
       </div>
 
+      <SectionLinks label="Seções da participação" sections={[
+        { id: 'resumo-candidatura', label: 'Resumo' },
+        { id: 'entrevistas', label: 'Entrevistas' },
+        { id: 'historico', label: 'Anotações' },
+        ...(!contact.isAnonymized ? [{ id: 'dados-selecao', label: 'Dados profissionais' }, { id: 'parecer', label: 'Abrir parecer' }] : []),
+      ]} />
+
       <DuplicatesBanner
         contactId={contact.id}
         duplicates={duplicates.map((d) => ({ id: d.id, name: d.name, email: d.emails[0] ?? null }))}
@@ -413,7 +425,7 @@ export async function CandidateProfile({ id }: { id: string }) {
 
       {/* Below lg the right column stacks under everything else, so the
           applications move up here to stay in reach. */}
-      <div className="mt-8 flex flex-col gap-8 lg:hidden">
+      <div id="participacoes" className="scroll-mt-4 mt-6 flex flex-col gap-6 lg:hidden">
         <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
         <RecruiterSection
           postingId={opportunity.posting?.id ?? null}
@@ -482,7 +494,7 @@ export async function CandidateProfile({ id }: { id: string }) {
               }))}
           />
 
-          <InterviewSection
+          <div id="entrevistas" className="scroll-mt-4"><InterviewSection
             opportunityId={opportunity.id}
             bookingUrl={me?.bookingUrl ?? null}
             candidate={{ name: contact.name, email: contact.emails[0] ?? null }}
@@ -513,7 +525,7 @@ export async function CandidateProfile({ id }: { id: string }) {
               state: iv.state,
               panelists: iv.panelists.map((p) => p.name),
             }))}
-          />
+          /></div>
 
           {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && <WhatsappComposer
             opportunityId={opportunity.id} templates={readWhatsappTemplates(org?.whatsappTemplates)} name={contact.name} job={opportunity.posting?.title ?? 'processo seletivo'}
@@ -584,7 +596,7 @@ export async function CandidateProfile({ id }: { id: string }) {
             }))}
           />
 
-          <section>
+          <section id="historico" className="scroll-mt-4">
             <SectionHeader title="Anotações" />
             <form action={addNote} className={`${surface} flex flex-col gap-3 p-4`}>
               <textarea {...noAutofill}
@@ -684,10 +696,6 @@ export async function CandidateProfile({ id }: { id: string }) {
               <p className="text-sm">{discProfile(nativeScores)} · {nativeAnalysis.expected}</p>
             </>}
           </section>}
-          {!contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && opportunity.postingId &&
-            <Link className={btnTonal} href={`/disc?vaga=${opportunity.postingId}&participacao=${opportunity.id}`}>
-              {native?.submittedAt && !native.reviewedAt ? 'Abrir revisão e histórico DISC' : 'Solicitar DISC / acompanhar avaliação'}
-            </Link>}
           {!contact.isAnonymized && <RecruitingAssessmentForm key={opportunity.id}
             id={opportunity.id} screening={textRecord(assessment?.screening)} disc={disc} discComplete={discComplete}
             discFileId={assessment?.discFileId ?? null} previousDiscs={previousDiscs.filter(row => textRecord(row.disc).instrument !== simulationDiscInstrument).map((row) => ({
@@ -713,11 +721,11 @@ export async function CandidateProfile({ id }: { id: string }) {
               attempts: attempts.map(attempt => ({ id: attempt.id, at: attempt.occurredAt.toISOString(),
                 channel: attempt.channel, result: attempt.result, actor: staffName(attempt.actorId) })),
             }))} />}
-          {!contact.isAnonymized && <OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
+          {!contact.isAnonymized && <section id="parecer" className="scroll-mt-4"><OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
             templates={opinionTemplates(org?.opinionTemplate).filter((item) => !item.inactive)}
             revision={assessment?.opinionDraftAt?.toISOString() ?? ''}
             issued={assessment?.opinionVersions.map(({ version, issuedAt, content }) => ({ version, docx: isRgaOpinionLayout(textRecord(content)._layout), date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
-            author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} />}
+            author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} /></section>}
           {isAdmin(ctx) && !contact.isAnonymized ? (
             <PrivacyControls contactId={contact.id} onHold={contact.retentionHold} />
           ) : null}

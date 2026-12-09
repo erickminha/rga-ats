@@ -1,3 +1,4 @@
+import { CandidateLink } from '@/components/candidate-link';
 import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
 import { dayBR } from '@/lib/i18n/pt-BR/recruiting';
@@ -95,7 +96,7 @@ export default async function OperationalPipelinePage({ searchParams }: { search
     query: { ...Object.fromEntries(Object.entries(input).filter(([key]) => ['posting', 'client', 'owner', 'stage', 'from', 'to', 'pending', 'page'].includes(key))), ...change },
   });
   return <main className="mx-auto grid max-w-6xl gap-4 p-4 sm:p-6">
-    <Link className="underline" href={{ pathname: '/pipeline', query: { posting: input.posting, client: input.client, owner: input.owner } }}>Voltar ao funil</Link>
+    <Link className="underline" href={{ pathname: '/pipeline', query: { posting: input.posting, client: input.client, owner: input.owner, stage: input.stage, q: input.q, sort: input.sort, status: input.status, reason: input.reason, view: input.view } }}>Voltar ao funil</Link>
     <h1 className="text-xl font-semibold">Acompanhamento operacional</h1>
     <form className={surface + ' grid gap-3 p-4 sm:grid-cols-3'}>
       {filters.map(([key, label, options]) => <label className="grid min-w-0 gap-1 text-sm" key={key}>{label}
@@ -135,7 +136,7 @@ export default async function OperationalPipelinePage({ searchParams }: { search
     <section className={surface + ' min-w-0 p-4'}>
       <h2 className="font-medium">{metric ? operationalLabels[metric] : 'Participações'}</h2>
       <ul className="mt-2 divide-y divide-line">{rows.slice(0, pageSize).map(row => <li className="grid gap-1 break-words py-3 text-sm sm:grid-cols-3" key={row.id}>
-        <Link className="font-medium underline" href={'/candidates/' + row.id + (metric === 'references' ? '#referencias' : '')}>{row.contact.name}</Link>
+        <CandidateLink lazy className="font-medium underline" id={row.id} section={metric === 'references' ? 'referencias' : undefined}>{row.contact.name}</CandidateLink>
         <span>{[row.posting?.title, row.posting?.clientCompany?.name, row.owner?.name ?? row.posting?.owner?.name].filter(Boolean).join(' · ')}</span>
         <div>
           <p>{row.stage.name} · {Math.max(0, Math.floor((+now - +row.stageChangedAt) / 86_400_000))} dia(s) na etapa</p>

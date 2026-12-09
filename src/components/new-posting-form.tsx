@@ -41,6 +41,8 @@ export function NewPostingForm({
   const historicalRange = initialPosting?.salaryMin != null || initialPosting?.salaryMax != null;
   return (
     <form action={formAction} className="flex flex-col gap-4">
+      <fieldset className="grid min-w-0 gap-4">
+      <legend className="mb-3 text-base font-semibold">Dados essenciais</legend>
       <Field label="Título">
         <input {...noAutofill} name="title" required defaultValue={initialPosting?.title} placeholder="Analista de RH" className={inputClass} />
       </Field>
@@ -84,6 +86,23 @@ export function NewPostingForm({
         </Field>
       </div>
 
+      <Field label="Descrição">
+        <textarea {...noAutofill}
+          name="description"
+          defaultValue={initialPosting?.description}
+          rows={6}
+          placeholder="Descreva as atividades e os requisitos da vaga"
+          className={textareaClass}
+        />
+      </Field>
+
+      <Field label="Requisitos (um por linha)">
+        <textarea name="requirements" rows={4} defaultValue={initialPosting?.requirements?.join('\n')} className={textareaClass} />
+      </Field>
+      </fieldset>
+
+      <fieldset className="grid min-w-0 gap-4 rounded-card border border-line p-4">
+        <legend className="px-2 text-base font-semibold">Remuneração e divulgação <span className="text-sm font-normal text-ink-2">(opcionais)</span></legend>
       {rga && !historicalRange ? <Field label="Salário fixo (R$)">
         <input name="fixedSalary" inputMode="decimal" placeholder="3.500,00" className={inputClass}
           defaultValue={initialPosting?.fixedSalaryCents == null ? '' : (initialPosting.fixedSalaryCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
@@ -103,19 +122,6 @@ export function NewPostingForm({
         </Field>
       </div>}
 
-      <Field label="Descrição">
-        <textarea {...noAutofill}
-          name="description"
-          defaultValue={initialPosting?.description}
-          rows={6}
-          placeholder="Descreva as atividades e os requisitos da vaga"
-          className={textareaClass}
-        />
-      </Field>
-
-      <Field label="Requisitos (um por linha)">
-        <textarea name="requirements" rows={4} defaultValue={initialPosting?.requirements?.join('\n')} className={textareaClass} />
-      </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         {Object.entries(adFieldLabels).map(([key,label]) => <Field key={key} label={label}>
           {key === 'schedule' && rga ? <>
@@ -127,8 +133,9 @@ export function NewPostingForm({
         </Field>)}
       </div>
       <p className="text-xs text-ink-2">Os dados de divulgação devem conter apenas informações que podem ser publicadas.</p>
+      </fieldset>
       {state?.error ? (
-        <p className="rounded-field bg-critical/10 px-3 py-2 text-sm text-critical">{state.error}</p>
+        <p role="alert" className="rounded-field bg-critical/10 px-3 py-2 text-sm text-critical">{state.error}</p>
       ) : null}
 
       <div className="flex justify-end">

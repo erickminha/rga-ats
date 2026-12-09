@@ -1,3 +1,4 @@
+import { workspaceReturn } from '@/lib/workspace-return';
 import { TalentSummaryCard } from '@/components/talent-summary-card';
 import { getTalentCvText, getTalentSummary, usesSheetSummaries } from '@/server/talent-summary';
 import { OriginalResume } from '@/components/original-resume';
@@ -21,9 +22,9 @@ import { findDuplicates } from '@/server/contacts';
 
 import { RgaDriveResume } from '@/components/imports/rga-drive-resume';
 
-export default async function TalentProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TalentProfilePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ retorno?: string }> }) {
   const ctx = await requireSession();
-  const { id } = await params;
+  const [{ id }, { retorno }] = await Promise.all([params, searchParams]);
   const person = await db.contact.findFirst({
     where: { id, orgId: ctx.orgId, isAnonymized: false },
     include: {
@@ -71,7 +72,7 @@ export default async function TalentProfilePage({ params }: { params: Promise<{ 
         resumeFiles.length > 0 ? <ResumePreview fileId={(resumeFiles.find(file => file.id === person.resumeFileId) ?? resumeFiles[0]).id} prominent />
           : <OriginalResume contactId={id} prominent />
       )}
-      <Link className="underline" href="/contacts">Voltar ao banco de talentos</Link>
+      <Link className="underline" href={workspaceReturn(retorno, '/contacts')}>Voltar ao banco de talentos</Link>
       <Link className="underline" href={`/disc?profissional=${id}`}>Avaliações DISC</Link>
       {person.opportunities[0] && <Link className="underline" href={`/candidates/${person.opportunities[0].id}`}>Abrir participação mais recente</Link>}
     </nav>

@@ -17,7 +17,7 @@ export function PipelineScreen({ data }: { data: Awaited<ReturnType<typeof loadP
         <PipelineToolbar board={!!data.board} archived={data.archived} clients={data.clients} owners={data.owners} postingGroups={data.postingGroups} boardPostings={data.boardPostings} recruitingPostings={data.recruitingPostings} canAdd={data.canAddCandidate} />
       </div>
       <div className="px-3 pb-2 text-sm sm:px-6">
-        <Link className="underline" href={{ pathname: '/pipeline/operacao', query: { posting: data.postingFilter, client: data.clientFilter, owner: data.ownerFilter, stage: data.stageFilter } }}>Acompanhamento operacional</Link>
+        <Link className="underline" href={{ pathname: '/pipeline/operacao', query: { ...listInput, view: data.board ? 'kanban' : undefined } }}>Acompanhamento operacional</Link>
       </div>
       {data.archived && <form action="/pipeline" className="mx-6 mb-3 flex flex-wrap items-center gap-2">
         <input type="hidden" name="status" value="archived" />

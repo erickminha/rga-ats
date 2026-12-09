@@ -6,6 +6,7 @@ import { MapPin, Mail, Phone } from 'lucide-react';
 import type { StageType } from '@prisma/client';
 import { moveStageAction } from '@/app/(app)/actions';
 import { CandidateLink } from '@/components/candidate-link';
+import { toast } from '@/components/toaster';
 import { StageSelect } from '@/components/stage-select';
 import type { PipelineRow } from '@/lib/list-types';
 import { confirmStageMovement } from '@/lib/stage-movement';
@@ -28,7 +29,7 @@ export function RecruitingBoard({ stages, query }: { stages: BoardStage[]; query
     if (!input) return;
     start(async () => {
       setError('');
-      try { await moveStageAction(id, target.id, input); }
+      try { await moveStageAction(id, target.id, input); toast('Participação movida para ' + target.name + '.'); }
       catch { setError('Não foi possível mover a participação. Confira a etapa e a data informada.'); }
     });
   }
@@ -42,7 +43,7 @@ export function RecruitingBoard({ stages, query }: { stages: BoardStage[]; query
         <div className="grid gap-2">
           {stage.rows.length === 0 && <p className="text-sm text-ink-2">Nenhuma participação</p>}
           {stage.rows.map((row) => <div key={row.id} className="rga-stage-card rounded-xl p-3"
-            draggable={stage.type !== 'HIRED'} onDragStart={(event) => event.dataTransfer.setData('text/plain', row.id)}>
+            draggable={!pending && stage.type !== 'HIRED'} onDragStart={(event) => event.dataTransfer.setData('text/plain', row.id)}>
             <CandidateLink id={row.id} lazy className="block break-words text-sm font-bold hover:text-brand hover:underline">{row.name}</CandidateLink>
             <p className="mb-2 break-words text-xs text-ink-2">{row.headline || "Cargo de interesse não informado"}</p>
             {(row.postingTitle || row.clientName) && <p className="mb-2 break-words text-xs font-medium text-ink">{[row.postingTitle, row.clientName].filter(Boolean).join(' · ')}</p>}
@@ -51,7 +52,7 @@ export function RecruitingBoard({ stages, query }: { stages: BoardStage[]; query
               {row.phone && <a className="inline-flex items-center gap-1 rounded-field border border-line px-2 py-1 hover:text-brand" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}><Phone size={13} />{row.phone}</a>}
               {row.email && <a className="inline-flex items-center gap-1 rounded-field border border-line px-2 py-1 hover:text-brand" href={`mailto:${row.email}`} aria-label={`Enviar e-mail para ${row.name}`}><Mail size={13} /> E-mail</a>}
             </div>}
-            {stage.type !== 'HIRED' && <StageSelect opportunityId={row.id} currentStageId={stage.id} postingId={row.postingId} stages={stages} onSurface />}
+            {stage.type !== 'HIRED' && <StageSelect opportunityId={row.id} currentStageId={stage.id} postingId={row.postingId} stages={stages} onSurface quickAdvance />}
           </div>)}
         </div>
         {stage.hasMore && <Link className="mt-3 inline-block text-sm underline" href={`/pipeline?${query}&stage=${encodeURIComponent(stage.id)}`}>Ver todos nesta etapa</Link>}
