@@ -72,7 +72,7 @@ export function DiscInvite({ opportunityId, test, hasActiveInvite = false }: { o
         try { await navigator.clipboard.writeText(result.url!); setNotice('Link copiado.'); }
         catch { setNotice('Selecione e copie o link no campo acima.'); }
       }}>Copiar link</button>
-      {!result.simulation && !result.pilot && <button className="justify-self-start underline" disabled={busy} onClick={() => start(async () => {
+      {!result.simulation && <button className="justify-self-start underline" disabled={busy} onClick={() => start(async () => {
         const sent = await emailDiscAction(new URL(result.url!).hash.slice(1));
         setNotice(sent.message ?? sent.error ?? '');
       })}>Enviar ao e-mail cadastrado</button>}
@@ -86,7 +86,7 @@ export function DiscInvite({ opportunityId, test, hasActiveInvite = false }: { o
             catch { setNotice('Selecione e copie a mensagem manualmente.'); }
           }}>Copiar mensagem</button>
           {confirmed && draft.includes(result.url) && result.phone && <a className={buttonClass({ variant: 'primary' })} href={'https://wa.me/' + result.phone + '?text=' + encodeURIComponent(draft)} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>}
-          {!result.pilot && !result.simulation && <button className="underline" disabled={!confirmed || !draft.includes(result.url) || busy} onClick={() => {
+          {!result.simulation && <button className="underline" disabled={!confirmed || !draft.includes(result.url) || busy} onClick={() => {
             if (!window.confirm('Confirma que você enviou o convite DISC por WhatsApp?')) return;
             start(async () => {
               const response = await recordDiscWhatsappAction(new URL(result.url!).hash.slice(1));
