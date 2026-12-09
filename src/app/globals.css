@@ -797,23 +797,6 @@ body:has(.rga-workspace) .rga-surface { border: 1px solid var(--color-line); }
   isolation: isolate;
   border-bottom: 1px solid var(--color-line);
 }
-.rga-page-header::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto auto;
-  width: min(42%, 360px);
-  height: 100%;
-  background: radial-gradient(circle at 100% 0, rgb(21 129 201 / 0.12), transparent 68%);
-  content: '';
-  pointer-events: none;
-}
-.rga-page-header__marker {
-  display: inline-block;
-  width: 22px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--rga-yellow, var(--color-caution));
-}
 .rga-page-header__actions > :is(a, button) {
   min-height: 40px;
 }

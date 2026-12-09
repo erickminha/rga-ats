@@ -17,19 +17,21 @@ const MOBILE_PRIMARY = ['/dashboard', '/postings', '/pipeline', '/contacts'];
 // Institutional blue from the RGA palette, used on the selection outline.
 const activeAccent = 'ring-1 ring-inset ring-[#1581c9]';
 
+const groups = ['Operação', 'Avaliações', 'Gestão'] as const;
+
 const menu = [
-  { href: '/dashboard', label: 'Visão geral', short: 'Painel', icon: RgaDashboard, group: 'OPERAÇÃO' },
-  { href: '/postings', label: 'Vagas', short: 'Vagas', icon: RgaJobs, group: 'OPERAÇÃO' },
-  { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'OPERAÇÃO' },
-  { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'OPERAÇÃO' },
-  { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'OPERAÇÃO' },
-  { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'ACOMPANHAMENTO' },
-  { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'ACOMPANHAMENTO' },
-  { href: '/tasks', label: 'Tarefas', short: 'Tarefas', icon: RgaTasks, group: 'ACOMPANHAMENTO' },
-  { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'ACOMPANHAMENTO' },
-  { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'FERRAMENTAS' },
-  { href: '/referrals', label: 'Indicações', short: 'Indicações', icon: RgaReferrals, group: 'FERRAMENTAS' },
-  { href: '/settings', label: 'Configurações', short: 'Config.', icon: RgaSettings, group: 'FERRAMENTAS' },
+  { href: '/dashboard', label: 'Painel', short: 'Painel', icon: RgaDashboard, group: 'Operação' },
+  { href: '/postings', label: 'Vagas', short: 'Vagas', icon: RgaJobs, group: 'Operação' },
+  { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'Operação' },
+  { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'Operação' },
+  { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'Gestão' },
+  { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'Operação' },
+  { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'Avaliações' },
+  { href: '/tasks', label: 'Tarefas', short: 'Tarefas', icon: RgaTasks, group: 'Operação' },
+  { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'Gestão' },
+  { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'Operação' },
+  { href: '/referrals', label: 'Indicações', short: 'Indicações', icon: RgaReferrals, group: 'Operação' },
+  { href: '/settings', label: 'Configurações', short: 'Config.', icon: RgaSettings, group: 'Gestão' },
 ];
 
 export function Sidebar({
@@ -105,13 +107,9 @@ export function Sidebar({
           )}
           <span className="min-w-0">
             <span className="rga-display block text-lg font-semibold leading-6 text-white">RGA ATS</span>
-            <span className="block text-[10px] tracking-[.12em] text-[#b7c8dc]">RECURSOS HUMANOS</span>
+            <span className="block truncate text-xs text-[#b7c8dc]">{org.name}</span>
           </span>
         </Link>
-        <div className="mx-3 mb-3 rounded-xl border border-[#35445a] bg-[#202c3b] px-3 py-2.5">
-          <p className="truncate text-sm font-bold text-white">{org.name}</p>
-          <p className="text-xs text-[#b7c8dc]">Espaço de trabalho</p>
-        </div>
         <button type="button" onClick={() => setAskOpen(true)} className="mx-3 mb-3 flex items-center gap-2 rounded-xl border border-[#35445a] px-3 py-2.5 text-left text-sm text-[#dce8f5] hover:bg-[#27384b]">
           <RgaSearch size={20} /> <span className="flex-1">Busca global</span><kbd className="text-[10px] text-[#b7c8dc]">Ctrl K</kbd>
         </button>
@@ -120,9 +118,9 @@ export function Sidebar({
           <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Assistente IA</span><span className="block text-xs text-white/85">{aiEnabled ? 'Consultar registros' : 'Busca disponível · IA não configurada'}</span></span>
         </button>
         <nav aria-label={navigation.main} className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
-          {['OPERAÇÃO', 'ACOMPANHAMENTO', 'FERRAMENTAS'].map((group) => (
+          {groups.map((group) => (
             <div key={group} className="grid gap-1">
-              <p className="px-3 pb-1 text-[10px] font-bold tracking-[.12em] text-[#a6b8ce]">{group}</p>
+              <p className="px-3 pb-1 text-xs font-bold text-[#a6b8ce]">{group}</p>
               {nav.filter((item) => item.group === group).map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} onNavigate={() => go(href)} aria-current={isActive(href) ? 'page' : undefined}
                   data-pending={pendingHref === href || undefined}
@@ -198,8 +196,11 @@ export function Sidebar({
                 }}
                 className="menu-animate z-[350] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[200px] overflow-y-auto rounded-card bg-surface p-1 shadow-float"
               >
-                <DropdownMenu.Item onSelect={() => { searchFromMore.current = true; }} className="flex items-center gap-3 rounded-field px-3 py-2 text-sm outline-none data-[highlighted]:bg-muted"><RgaSearch size={20} /> Busca global</DropdownMenu.Item>
-                {overflow.map(({ href, label, icon: Icon }) => (
+                <DropdownMenu.Item onSelect={() => { searchFromMore.current = true; }} className="flex items-center gap-3 min-h-11 rounded-field px-3 py-2 text-sm outline-none data-[highlighted]:bg-muted"><RgaSearch size={20} /> Busca global</DropdownMenu.Item>
+                {groups.map((group) => (
+                  <DropdownMenu.Group key={group}>
+                    <DropdownMenu.Label className="px-3 pt-2 text-xs font-semibold text-ink-2">{group}</DropdownMenu.Label>
+                    {overflow.filter((item) => item.group === group).map(({ href, label, icon: Icon }) => (
                   <DropdownMenu.Item key={href} asChild>
                     <Link
                       href={href}
@@ -208,7 +209,7 @@ export function Sidebar({
                       onClick={(e) => openAsk(href, e, true)}
                       onNavigate={() => go(href)}
                       className={cn(
-                        'flex items-center gap-3 rounded-field px-3 py-2 text-sm outline-none data-[highlighted]:bg-muted',
+                        'flex items-center gap-3 min-h-11 rounded-field px-3 py-2 text-sm outline-none data-[highlighted]:bg-muted',
                         isActive(href) ? 'bg-muted text-ink' : 'text-ink',
                       )}
                     >
@@ -216,6 +217,8 @@ export function Sidebar({
                       {label}
                     </Link>
                   </DropdownMenu.Item>
+                    ))}
+                  </DropdownMenu.Group>
                 ))}
                 <DropdownMenu.Item
                   onSelect={() => mobileSignOut.current?.requestSubmit()}
