@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { discHeaderOrigin } from '@/lib/base-url';
 import { authorizedDiscKey, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const repeated = groups.map(() => [4, 3, 2, 1]);
@@ -13,6 +14,15 @@ const authorizedFixture = {
 };
 
 describe('Instrumento DISC nativo', () => {
+  it('permite fallback HTTPS somente para o host conhecido do Cloud Run', () => {
+    const host = 'rga-ats-foyxwgrshq-uw.a.run.app';
+    expect(discHeaderOrigin(host, 'https')).toBe('https://' + host);
+    for (const malicious of ['example.com', host + '.example.com', host + '@example.com', host + ',example.com', host + '/path']) {
+      expect(discHeaderOrigin(malicious, 'https')).toBeNull();
+    }
+    expect(discHeaderOrigin(host, 'http')).toBeNull();
+    expect(discHeaderOrigin(null, 'https')).toBeNull();
+  });
   it('preserva a estrutura e soma 100 com a chave provisória', () => {
     expect(groups).toHaveLength(10);
     expect(scoreDisc(repeated, provisionalKey)).toEqual({ D: 40, I: 30, S: 20, C: 10 });
