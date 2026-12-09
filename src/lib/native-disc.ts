@@ -103,6 +103,15 @@ export function scoreDisc(answers: unknown, key: ScoringKey): Scores {
   return scores;
 }
 
+/** Read persisted sums without reclassifying or recomputing historical assessments. */
+export function readDiscScores(input: unknown): Scores | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const row = input as Record<string, unknown>;
+  if (!dimensions.every(d => typeof row[d] === 'number' && Number.isInteger(row[d]) && Number(row[d]) >= 10 && Number(row[d]) <= 40)) return null;
+  const result = Object.fromEntries(dimensions.map(d => [d, Number(row[d])])) as Scores;
+  return dimensions.reduce((total, d) => total + result[d], 0) === 100 ? result : null;
+}
+
 export function discProfile(scores: Scores): string {
   const order = [...dimensions].sort((a, b) => scores[b] - scores[a]);
   if (scores[order[0]] === scores[order[3]]) return 'Resultado equilibrado nas quatro dimensões';
