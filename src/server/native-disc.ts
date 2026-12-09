@@ -33,8 +33,8 @@ export async function pilotConsentNotice(orgId: string) {
   const notice = { version: pilotDiscConsentVersion, purpose: pilotDiscPurpose,
     contact: settings?.contact ?? '',
     retention: settings?.retention ?? 'Consulte a equipe da RGA pelo canal institucional que enviou o convite para informações sobre a guarda, descarte ou retirada das respostas.',
-    configured: !!settings };
-  return { ...notice, digest: fingerprint(JSON.stringify(notice)) };
+    };
+  return { ...notice, configured: !!settings, digest: fingerprint(JSON.stringify(notice)) };
 }
 
 export async function savePilotPrivacy(ctx: SessionContext, form: FormData) {
