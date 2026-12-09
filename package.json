@@ -44,7 +44,7 @@
     "lucide-react": "^0.525.0",
     "next": "^16.4.6",
     "next-auth": "^5.0.0-beta.32",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "10.6.6",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "react": "^19.2.7",
@@ -75,5 +75,18 @@
     "typescript": "^5",
     "vite": "7.3.8",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    },
+    "@auth/core": {
+      "nodemailer": "$nodemailer"
+    },
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "^3.22.1"
+    },
+    "zod": "4.6.7"
   }
 }
