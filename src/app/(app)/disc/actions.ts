@@ -5,7 +5,18 @@ import { requireSession } from '@/lib/session';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { messageFor, readWhatsappTemplates, whatsappPhone } from '@/lib/rga-productivity';
 import { readCareerProfile } from '@/lib/talent-profile';
-import { DiscInviteError, cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc } from '@/server/native-disc';
+import { DiscInviteError, cancelDisc, createDiscInvite, discMessage, editDiscInterpretation, emailDisc, prepareDisc, recalculateDisc, recordDiscWhatsapp, reviewDisc, savePilotPrivacy } from '@/server/native-disc';
+
+export async function savePilotPrivacyAction(form: FormData) {
+  const ctx = await requireSession();
+  try {
+    await savePilotPrivacy(ctx, form);
+    revalidatePath('/disc');
+    return { message: 'Configuração de privacidade salva.' };
+  } catch (error) {
+    return { error: error instanceof DiscInviteError ? error.message : 'Não foi possível salvar a configuração. Tente novamente.' };
+  }
+}
 
 export async function issueDiscAction(opportunityId: string, days: number, simulation: boolean, pilot = false) {
   const ctx = await requireSession();
