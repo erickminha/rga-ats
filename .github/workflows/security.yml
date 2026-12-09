@@ -55,7 +55,7 @@ jobs:
             range="$BASE_SHA..HEAD"
           fi
           # Preserve the strict default policy, independent of a PR's config.
-          printf '[extend]\\nuseDefault = true\\n' > gitleaks-default.toml
+          printf '%s\n' '[extend]' 'useDefault = true' > gitleaks-default.toml
           scan_status=0
           ./gitleaks git --config gitleaks-default.toml --gitleaks-ignore-path "$RUNNER_TEMP" --ignore-gitleaks-allow --redact=100 --no-banner --exit-code=2 --report-format=json --report-path=gitleaks-redacted.json --log-opts="$range" "$GITHUB_WORKSPACE" > gitleaks.log 2>&1 || scan_status=$?
           if [[ "$scan_status" -eq 2 ]]; then
