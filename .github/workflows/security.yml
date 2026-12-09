@@ -88,40 +88,6 @@ jobs:
           jq -e '(.vulnerabilities | type == "object") and (.metadata.vulnerabilities | type == "object")' "$RUNNER_TEMP/npm-audit.json" >/dev/null
           jq -c '[.vulnerabilities | to_entries[] | select(.value.severity == "high" or .value.severity == "critical") | {package: .key, severity: .value.severity, fix: .value.fixAvailable, advisories: [.value.via[] | objects | {source, severity, range, url}]}]' "$RUNNER_TEMP/npm-audit.json"
           node scripts/security/npm-audit-gate.mjs --release
-      - name: Diagnosticar correção compatível sem alterar o repositório
-        if: failure()
-        run: |
-          mkdir -p "$RUNNER_TEMP/npm-remediation"
-          cp package.json package-lock.json "$RUNNER_TEMP/npm-remediation/"
-          cd "$RUNNER_TEMP/npm-remediation"
-          fix_status=0
-          npm audit fix --package-lock-only --ignore-scripts --no-fund --registry=https://registry.npmjs.org/ || fix_status=$?
-          echo "npm audit fix exit: $fix_status"
-          node --input-type=module -e 'import fs from "node:fs"; const before=JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE+"/package-lock.json")); const after=JSON.parse(fs.readFileSync("package-lock.json")); console.log(JSON.stringify(Object.entries(after.packages).filter(([p,v])=>before.packages[p]?.version!==v.version).map(([p,v])=>({path:p,from:before.packages[p]?.version,to:v.version}))))'
-          # Resolve direct upgrades and narrow overrides confirmed by the advisory
-          # report. Generate a machine-readable proposal for review, not a
-          # commit and not a substitute for the release gate.
-          # Remaining fixes: narrow overrides on the dependency owners only.
-          # Auth.js uses Credentials/Google in the app; its optional SMTP peer
-          # needs compatibility validation with the patched Nodemailer major.
-          npm pkg set 'dependencies.nodemailer=10.6.6' 'overrides.next-auth.nodemailer=$nodemailer' 'overrides.@auth/core.nodemailer=$nodemailer' 'overrides.@prisma/config.deepmerge-ts=8.0.2' 'overrides.@prisma/config.effect=^3.22.1' 'overrides.zod=4.6.7'
-          proposal_status=0
-          npm install --package-lock-only --ignore-scripts --no-fund --registry=https://registry.npmjs.org/ || proposal_status=$?
-          echo "Proposed lock resolution exit: $proposal_status"
-          if [[ "$proposal_status" -eq 0 ]]; then
-            node --input-type=module -e 'import fs from "node:fs"; const base=JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE+"/package-lock.json")); const next=JSON.parse(fs.readFileSync("package-lock.json")); console.log("RGA_LOCK_PROPOSAL_BEGIN"); console.log(JSON.stringify({manifest: JSON.parse(fs.readFileSync("package.json")), removed:Object.keys(base.packages).filter(p=>!Object.hasOwn(next.packages,p)), packages:Object.fromEntries(Object.entries(next.packages).filter(([p,v])=>JSON.stringify(base.packages[p])!==JSON.stringify(v)))})); console.log("RGA_LOCK_PROPOSAL_END")'
-            npm audit --json --package-lock-only --registry=https://registry.npmjs.org/ > "$RUNNER_TEMP/proposal-audit.json" || test "$?" -eq 1
-            jq -c '[.vulnerabilities | to_entries[] | select(.value.severity == "high" or .value.severity == "critical") | {package: .key, severity: .value.severity, fix: .value.fixAvailable, advisories: [.value.via[] | objects | {source, severity, range, url}]}]' "$RUNNER_TEMP/proposal-audit.json"
-          fi
-          # Check compatibility for the unresolved dependency chains. This
-          # metadata is public; no secrets or environment values are logged.
-          npm view next-auth@beta version peerDependencies dependencies --json
-          npm view @auth/core@latest version peerDependencies --json
-          npm view prisma@6 version --json
-          npm view @vercel/cli-config@latest version dependencies --json
-          npm view deepmerge-ts@latest version engines --json
-          npm view effect@latest version engines --json
-          # A proposal is not a passed release: the previous failing step remains failed.
 
   manual-image:
     name: Auditoria estrita de publicação — imagem
@@ -147,7 +113,7 @@ jobs:
           ./trivy image --quiet --image-src docker --format json --output image-scan.json --scanners vuln "$image"
           # Keep the complete report and log only package/CVE metadata.
           jq -e '(.Results | type == "array" and length > 0)' image-scan.json >/dev/null
-          jq -c '[.Results[] | .Class as $class | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL") | {class: $class, id: .VulnerabilityID, package: .PkgName, installed: .InstalledVersion, fixed: .FixedVersion, severity: .Severity, status: .Status}]' image-scan.json
+          jq -c '[.Results[] | .Target as $target | .Class as $class | .Vulnerabilities[]? | select(.Severity == "HIGH" or .Severity == "CRITICAL") | {target: $target, path: .PkgPath, class: $class, id: .VulnerabilityID, package: .PkgName, installed: .InstalledVersion, fixed: .FixedVersion, severity: .Severity, status: .Status}]' image-scan.json
           # Only the OS scan uses --ignore-unfixed. Application libraries remain
           # subject to the full high/critical gate, even without a patch.
           ./trivy image --quiet --image-src docker --pkg-types os --ignore-unfixed --format json --output os-fixed-scan.json --scanners vuln "$image"
