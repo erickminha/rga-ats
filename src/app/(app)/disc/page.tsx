@@ -26,7 +26,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     FROM "Event" e
     JOIN "NativeDisc" d ON d.id = e.payload->>'assessmentId' AND d."opportunityId" = e."subjectId"
     WHERE e."orgId" = ${ctx.orgId}
-      AND e."subjectType" = 'opportunity' AND e.verb = 'disc.whatsapp_confirmed'
+      AND e."subjectType" = 'opportunity' AND e.verb IN ('disc.whatsapp_confirmed', 'disc.pilot_whatsapp_confirmed')
       AND d."submittedAt" IS NULL AND d."cancelledAt" IS NULL AND d."expiresAt" > ${deadline}
   `).map(row => row.id));
   const pilotCompleted = { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion }, submittedAt: { not: null } } satisfies Prisma.NativeDiscWhereInput;
@@ -73,7 +73,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   return <main className="grid gap-4 p-5">
     <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
     <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
-    {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Questionário DISC · {usage.issued} convites</h2><p>{usage.completed} respostas concluídas. Pontuações experimentais exclusivamente para conferência do método; sem classificação de candidatos, uso em parecer ou seleção. </p></section>}
+    {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Questionário DISC · {usage.issued} convites</h2><p>{usage.completed} respostas concluídas. Resultados disponíveis na ficha da candidatura. </p></section>}
     {isAdmin(ctx) && <section className="rga-card grid gap-2 p-4">
       <h2 className="font-semibold">Diagnóstico de emissão DISC</h2>
       <p>Origem pública: {origin ? 'configurada' : 'pendente · AUTH_URL'}</p>
@@ -128,9 +128,9 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
         const analysis = scores && (scores.analysis ?? localDiscInterpretation(scores));
         const version = (row.scoringKey as { version?: string } | null)?.version;
         return <article className="grid gap-2 border-t border-line pt-3" key={row.id}>
-          <h3 className="font-medium">{label}{pilotRow ? ' · Validação experimental' : row.simulation && ' · Simulação'}</h3>
+          <h3 className="font-medium">{label}{!pilotRow && row.simulation && ' · Simulação'}</h3>
           <p className="text-sm">{staffNames.get(row.createdById) ?? 'Responsável indisponível'} · Criado em {date(row.createdAt)} · Prazo até {date(row.expiresAt)}{row.emailedAt && ' · Enviado em ' + date(row.emailedAt)}{row.submittedAt && ' · Respondido em ' + date(row.submittedAt)}</p>
-          {experimental?.experimentalQuality === 'repeated' && <p className="text-sm">Sequência repetida: tentativa experimental sem pontuação.</p>}
+          {experimental?.experimentalQuality === 'repeated' && <p className="text-sm">Sequência repetida: resposta registrada sem pontuação.</p>}
           {recordedSums && <section className="grid gap-2 rounded-card border border-line p-3"><p className="font-medium">Respostas autorrelatadas · D, I, S e C</p>{dimensions.map(d => <div key={d} className="grid grid-cols-[4rem_1fr] items-center gap-2"><span>{d} {recordedSums[d]}</span><div aria-hidden="true" className="h-2 rounded bg-[#F5F5F5]"><div className="h-2 rounded" style={{ backgroundColor: colors[d], width: (recordedSums[d] / 40 * 100) + '%' }} /></div></div>)}<p className="text-sm">Somas do questionário; não constituem avaliação validada para seleção.</p></section>}
           {inconclusive && <p className="text-sm">Tentativa preservada, sem pontuação. {qualityReviewed ? 'Ocorrência revisada.' : 'Aguardando revisão da ocorrência.'} Gere outro link se precisar solicitar nova tentativa.</p>}
           {inconclusive && !qualityReviewed && <DiscManage id={row.id} action="review" label="Revisar ocorrência inconclusiva" />}
