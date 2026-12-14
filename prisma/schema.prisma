@@ -375,6 +375,8 @@ model RecruitingAssessment {
 }
 
 model ProfessionalOpinionVersion {
+  driveFileId String?
+  acceptedAt DateTime?
   opportunityId String
   assessment RecruitingAssessment @relation(fields: [opportunityId], references: [opportunityId], onDelete: Cascade)
   version Int

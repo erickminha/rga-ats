@@ -1,3 +1,4 @@
+import { opinionPagination } from '@/lib/opinion-pagination';
 import { recentDisc } from '@/lib/talent-disc';
 import sharp from 'sharp';
 import { rgaTalentBank } from '@/server/rga-workspace';
@@ -94,6 +95,8 @@ export async function saveRecruitingAssessment(ctx: SessionContext, opportunityI
     referenceImage = await storeFile({ orgId: ctx.orgId, filename: 'referencia-profissional.png', mime: 'image/png', data: png }, { staged: true });
   }
 
+  let revision = "";
+  let version: number | undefined;
   try {
     await db.$transaction(async (tx) => {
       if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId) ||
@@ -181,14 +184,15 @@ export async function saveRecruitingAssessment(ctx: SessionContext, opportunityI
           reusePurpose: read(form, 'reusePurpose', 500) } : disc && { ...disc, ...discOrigin },
         opinion,
         ...(replace ? { discFileId: file?.id ?? null } : {}),
-        ...(opinion ? { opinionAuthorId: ctx.userId, opinionFinalizedAt: issuedAt, opinionDraftAt: new Date() } : {}),
+        ...(opinion ? { opinionAuthorId: ctx.userId, opinionFinalizedAt: issuedAt, opinionDraftAt: new Date(Math.max(Date.now(), (current?.opinionDraftAt?.getTime() ?? 0) + 1)) } : {}),
       };
-      await tx.recruitingAssessment.upsert({ where: { opportunityId }, create: { opportunityId, ...data }, update: data });
+      const saved = await tx.recruitingAssessment.upsert({ where: { opportunityId }, create: { opportunityId, ...data }, update: data, select: { opinionDraftAt: true } });
+      revision = saved.opinionDraftAt?.toISOString() ?? "";
       if (issuedAt && opinion) {
         const latest = await tx.professionalOpinionVersion.findFirst({ where: { opportunityId }, orderBy: { version: 'desc' }, select: { version: true } });
         const [identity, author, issuer] = await Promise.all([
           tx.opportunity.findFirstOrThrow({ where: { id: opportunityId, orgId: ctx.orgId, contactId: opportunity.contactId },
-            select: { contact: { select: { name: true } }, posting: { select: { orgId: true, title: true,
+            select: { contact: { select: { name: true } }, posting: { select: { orgId: true, id: true, clientCompanyId: true, title: true,
               clientCompany: { select: { orgId: true, name: true } } } } } }),
           ctx.userId ? tx.user.findFirst({ where: { id: ctx.userId, orgId: ctx.orgId }, select: { name: true } }) : null,
           tx.organization.findUnique({ where: { id: ctx.orgId }, select: { name: true, slug: true } }),
@@ -196,8 +200,13 @@ export async function saveRecruitingAssessment(ctx: SessionContext, opportunityI
         const rga = issuer && rgaTalentBank({ id: ctx.orgId, slug: issuer.slug });
         if (rga && form.get('reviewConfirmed') !== 'on') throw new Error('Confirme a revisão humana do documento editável antes da emissão.');
         const posting = identity.posting?.orgId === ctx.orgId ? identity.posting : null;
-        await tx.professionalOpinionVersion.create({ data: { opportunityId, version: (latest?.version ?? 0) + 1,
+        if (rga && !opinionPagination(opinion, !!opinion._referenceImage, [
+          identity.contact.name, posting?.title ?? '', posting?.clientCompany?.name ?? '',
+        ]).fits) throw new Error('O parecer excede duas páginas A4. Resuma os blocos mais longos antes de emitir.');
+        version = (latest?.version ?? 0) + 1;
+        await tx.professionalOpinionVersion.create({ data: { opportunityId, version,
           authorId: ctx.userId, issuedAt, content: { ...opinion, _candidate: identity.contact.name,
+            _postingId: posting?.id ?? '', _clientId: posting?.clientCompanyId ?? '',
             _posting: posting?.title ?? '', _client: posting?.clientCompany?.orgId === ctx.orgId ? posting.clientCompany.name : '',
             _author: author?.name ?? '', _organization: issuer?.name ?? '',
             ...(rga ? { _layout: rgaOpinionLayout } : {}) } } });
@@ -219,4 +228,5 @@ export async function saveRecruitingAssessment(ctx: SessionContext, opportunityI
     throw error;
   }
   if (part === 'disc' || referenceImage || removeReferenceImage) await retryPendingFileDeletion(ctx.orgId).catch(() => undefined);
+  return { revision, version };
 }

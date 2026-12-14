@@ -1,3 +1,4 @@
+import { interviewFields, type InterviewProfile } from '@/lib/interview-profile';
 import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
 import { isAdmin, requireRecruitingAccess, type SessionContext } from '@/lib/session';
@@ -49,7 +50,7 @@ export async function saveCompetencyInterview(ctx: SessionContext, opportunityId
     if (!row || !await lockIdentifiableContact(tx, ctx.orgId, row.contactId)) throw new Error('Participação indisponível.');
     const entry = await tx.opportunity.findFirstOrThrow({
       where: { id: opportunityId, orgId: ctx.orgId, contactId: row.contactId },
-      select: { posting: { select: { orgId: true, competencyPlan: true, matchCriteria: true, content: true } },
+      select: { contact:{select:{retentionHold:true}}, posting: { select: { orgId: true, competencyPlan: true, matchCriteria: true, content: true } },
         recruitingAssessment: { select: { competencyInterview: true } } },
     });
     const posting = entry.posting?.orgId === ctx.orgId ? entry.posting : null;
@@ -76,7 +77,12 @@ export async function saveCompetencyInterview(ctx: SessionContext, opportunityId
     }
     const completed = form.get('completed') === 'on';
     if (completed && !recommendation) throw new Error('Informe a recomendação antes de concluir.');
-    const competencyInterview = { questions, scale, answers, requirements, recommendation, justification, completed,
+    const profile = entry.contact.retentionHold ? previous?.profile : Object.fromEntries(Object.keys(interviewFields).map(key => {
+      const field = key as keyof InterviewProfile;
+      const name = 'profile-' + key;
+      return [key, form.has(name) ? readText(form, name, ['history','education','notes'].includes(key) ? 4000 : 180) : previous?.profile?.[field] ?? ''];
+    }));
+    const competencyInterview = { profile, questions, scale, answers, requirements, recommendation, justification, completed,
       reviewerId: ctx.userId, savedAt: new Date().toISOString() };
     await tx.recruitingAssessment.upsert({ where: { opportunityId }, create: { opportunityId, competencyInterview }, update: { competencyInterview } });
     await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: 'assessment.competency_saved', subjectType: 'opportunity', subjectId: opportunityId });

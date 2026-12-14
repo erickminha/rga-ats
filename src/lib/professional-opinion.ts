@@ -1,10 +1,10 @@
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
 
 export const legacyRgaOpinionLayout = 'rga-autocrat-2025';
-export const rgaOpinionLayout = 'rga-autocrat-2026-12';
+export const rgaOpinionLayout = 'rga-autocrat-2026-12-v2';
 
 export function isRgaOpinionLayout(value: unknown) {
-  return value === rgaOpinionLayout || value === legacyRgaOpinionLayout;
+  return value === 'rga-autocrat-2026-12' || value === rgaOpinionLayout || value === legacyRgaOpinionLayout;
 }
 
 export type OpinionField = keyof typeof opinionFields;

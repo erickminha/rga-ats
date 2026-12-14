@@ -1,5 +1,5 @@
 import { makeRgaOpinionDocx, makeRgaOpinionPdf, readOpinionReference } from '@/server/rga-opinion-document';
-import { isRgaOpinionLayout } from '@/lib/professional-opinion';
+import { isRgaOpinionLayout, rgaOpinionLayout } from '@/lib/professional-opinion';
 import { getSessionContext, canManageRecruiting } from '@/lib/session';
 import { db } from '@/lib/db';
 import { makeOpinionPdf, orgOpinionBrand, pdfResponse, textRecord } from '@/server/opinion-pdf';
@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const author = await db.user.findFirst({ where: { orgId: ctx.orgId, id: row.recruitingAssessment.opinionAuthorId ?? '' }, select: { name: true } });
     const posting = row.posting?.orgId === ctx.orgId ? row.posting : null;
     const document = { metadata: { candidate: row.contact.name, posting: posting?.title ?? '', client: posting?.clientCompany?.orgId === ctx.orgId ? posting.clientCompany.name : '', author: author?.name ?? '', organization: brand.name },
-      content: textRecord(row.recruitingAssessment.opinion), issuedAt: row.recruitingAssessment.opinionDraftAt, version: 0, draft: true, color: brand.color, logo: brand.logo };
+      content: textRecord(row.recruitingAssessment.opinion), issuedAt: row.recruitingAssessment.opinionDraftAt, version: 0, layoutVersion: rgaOpinionLayout, draft: true, color: brand.color, logo: brand.logo };
     if (brand.rga) {
       const referenceImage = await readOpinionReference(ctx.orgId, row.contactId, document.content._referenceImage);
       if (docx) return docxResponse(await makeRgaOpinionDocx({ ...document, referenceImage, draftBinding: id + ':' + document.issuedAt.toISOString() }));

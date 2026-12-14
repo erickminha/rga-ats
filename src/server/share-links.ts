@@ -98,8 +98,8 @@ const professionalOpinion = (value: unknown) => {
   return { history: fields.history || '', experience: fields.experience || '', competencies: fields.competencies || '', recommendation: fields.recommendation || '' };
 };
 
-const publicFinalists = (orgId: string, postingId: string) => ({
-  ...shareableOpportunity(orgId), postingId, status: 'ACTIVE' as const,
+export const publicFinalists = (orgId: string, postingId?: string) => ({
+  ...shareableOpportunity(orgId), ...(postingId === undefined ? {} : { postingId }), status: 'ACTIVE' as const,
   contact: { orgId, isAnonymized: false, retentionHold: false },
   stage: finalistStage(orgId),
 });
@@ -130,13 +130,13 @@ const selectionForShortlist = {
   id: true, contactId: true, contact: { select: { name: true, headline: true } },
   applicationResume: { select: { id: true, orgId: true, contactId: true, deletePendingAt: true } },
   recruitingAssessment: { select: { opinion: true, opinionFinalizedAt: true,
-    opinionVersions: { orderBy: { version: 'desc' as const }, take: 1, select: { version: true, issuedAt: true, content: true } },
+    opinionVersions: { orderBy: { version: 'desc' as const }, take: 1, select: { version: true, issuedAt: true, acceptedAt: true, content: true } },
     discFile: { select: { id: true, orgId: true, contactId: true, deletePendingAt: true } },
   } },
 } as const;
 
 export async function createShortlistShare(ctx: SessionContext, postingId: string, ids: string[], opinions: string[],
-  documents: { pdf?: string[]; resumes?: string[]; discs?: string[]; reviewed?: Map<string, string> } = {}) {
+  documents: { publication?: { clientId: string; version: number }; pdf?: string[]; resumes?: string[]; discs?: string[]; reviewed?: Map<string, string> } = {}) {
   if (!canManageRecruiting(ctx)) throw new Error('Seu perfil não pode apresentar finalistas.');
   const { pdf = [], resumes = [], discs = [] } = documents;
   if (!ids.length || ids.length > 30 || new Set(ids).size !== ids.length ||
@@ -153,6 +153,8 @@ export async function createShortlistShare(ctx: SessionContext, postingId: strin
   const candidates = rows.map((row) => {
     const assessment = row.recruitingAssessment;
     const version = assessment?.opinionVersions[0];
+    if (documents.publication && (documents.publication.clientId !== posting.clientCompanyId || documents.publication.version !== version?.version))
+      throw new Error('A versão ou a empresa mudou.');
     if (documents.reviewed && documents.reviewed.get(row.id) !== shortlistReviewFingerprint({
       name: row.contact.name, headline: row.contact.headline, summary: safeOpinion(assessment?.opinion), version: version?.version,
       resumeId: publicFile(ctx.orgId, row.contactId, row.applicationResume),
@@ -194,7 +196,7 @@ export async function readShortlistShare(payload: SharePayload) {
     const opinion = assessment?.opinionFinalizedAt && approval?.opinionHash === 'v2:' + versionHash ? content :
       assessment?.opinionFinalizedAt && approval?.opinionHash === hash(legacy) ? safeOpinion(legacy) : null;
     const opinionPdf = assessment?.opinionFinalizedAt && version && approval?.opinionPdfHash === versionHash
-      ? { content, version: version.version, issuedAt: version.issuedAt, layout: textRecord(version.content)._layout } : null;
+      ? { content, acceptedAt: version.acceptedAt, version: version.version, issuedAt: version.issuedAt, layout: textRecord(version.content)._layout } : null;
     const resumeId = publicFile(payload.orgId, candidate.contactId, candidate.applicationResume);
     const discId = publicFile(payload.orgId, candidate.contactId, assessment?.discFile ?? null);
     return { id: candidate.id, name: candidate.contact.name, headline: candidate.contact.headline, opinion, opinionPdf,
@@ -229,5 +231,30 @@ export async function recordShortlistSend(ctx: SessionContext, postingId: string
       orgId: ctx.orgId, ...actorOf(ctx), verb: 'shortlist.sent_manually', subjectType: 'posting', subjectId: postingId,
       payload: { count: selection.candidates.length },
     });
+  });
+}
+
+// Receipt of a specific report does not change recruitment or hiring status.
+export async function acceptSharedOpinion(token: string, id: string, version: number) {
+  if (!TOKEN_RE.test(token)) return false;
+  const share = await resolveShare(token);
+  if (!share?.selection || share.scope !== 'shortlist') return false;
+  const selection = share.selection;
+  const expected = selection.candidates.find(row => row.id === id)?.opinionPdfHash;
+  if (!expected) return false;
+  return db.$transaction(async tx => {
+    const link = await tx.shareLink.findFirst({where:{code:tokenHash(token),orgId:share.orgId,scope:'shortlist',
+      targetId:share.id,revokedAt:null,expiresAt:{gt:new Date()}},select:{code:true}});
+    if (!link) return false;
+    const where = { ...publicFinalists(share.orgId,share.id),id,
+      posting:{orgId:share.orgId,state:'PUBLISHED' as const,clientCompanyId:selection.clientId,clientCompany:{orgId:share.orgId,active:true}} };
+    const row = await tx.opportunity.findFirst({ where, select:selectionForShortlist });
+    const assessment = row?.recruitingAssessment;
+    const current = assessment?.opinionVersions[0];
+    if (!assessment?.opinionFinalizedAt || current?.version !== version || hash([safeOpinion(assessment.opinion),version]) !== expected) return false;
+    if (current.acceptedAt) return true;
+    const result=await tx.professionalOpinionVersion.updateMany({where:{opportunityId:id,version,acceptedAt:null,
+      assessment:{opportunity:where,opinionFinalizedAt:assessment.opinionFinalizedAt}},data:{acceptedAt:new Date()}});
+    return result.count === 1;
   });
 }

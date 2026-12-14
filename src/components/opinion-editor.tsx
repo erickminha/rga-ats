@@ -1,7 +1,9 @@
 'use client';
 
+import { headings, layout } from '@/lib/opinion-pagination';
+import { useOpinionDraft } from './use-opinion-draft';
 import { useState, useTransition } from 'react';
-import { assistOpinionAction, saveAssessmentAction, saveCustomerFeedbackAction, saveOpinionTemplateAction } from '@/app/(app)/recruiting-actions';
+import { assistOpinionAction, generateOpinionAction, saveCustomerFeedbackAction, saveOpinionTemplateAction } from '@/app/(app)/recruiting-actions';
 import { btnTonal, inputClass, surface, textareaClass } from '@/components/form-controls';
 import { assistedFields, customerFeedbackLabels, opinionKeys, type OpinionField, type OpinionTemplate } from '@/lib/professional-opinion';
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
@@ -28,37 +30,57 @@ export function OpinionTemplateForm({ template }: { template?: OpinionTemplate }
   </form>;
 }
 
-export function OpinionEditor({ id, templates, content, prefill, revision, issued, author, finalized, ai, editableDocument, referenceOptions = [] }: {
+export function OpinionEditor({ id, userId, candidate, job, postingId, clientId, client, templates, content, prefill, revision: initial, issued, author, finalized, ai, editableDocument, referenceOptions = [] }: {
+  userId: string; candidate: string; job: string; client: string; postingId: string; clientId: string;
   id: string; templates: OpinionTemplate[]; content: Record<string, string>; prefill: Record<string, string>;
-  revision: string; issued: { version: number; date: string; docx: boolean }[]; author: string | null; finalized: boolean; ai: boolean; editableDocument: boolean;
+  revision: string; issued: { version: number; date: string; accepted: boolean; docx: boolean }[]; author: string | null; finalized: boolean; ai: boolean; editableDocument: boolean;
   referenceOptions?: { id: string; text: string }[];
 }) {
-  const [fields, setFields] = useState(content);
+  const { fields, setFields, revision, version, message, setMessage, link, formRef, save, conflict } =
+    useOpinionDraft(id,userId,content,initial,finalized ? issued[0]?.version : undefined);
   const [template, setTemplate] = useState(templates[0]?.id);
-  const sections = opinionKeys.filter((key) => templates.find((item) => item.id === template)?.sections.includes(key) || !!fields[key]);
+  const sections = opinionKeys.filter((key) => templates.find((item) => item.id === template)?.sections.includes(key) || !!fields[key] || (editableDocument && template === 'rga' && key === 'complementary'));
   const missing = sections.filter(key => !fields[key]?.trim() && !prefill[key]?.trim() && key !== 'complementary');
   const [pending, start] = useTransition();
-  const [message, setMessage] = useState('');
   const [documentChanges, setDocumentChanges] = useState<Partial<Record<OpinionField, string>>>();
+  const [generation,setGeneration]=useState('');
   const [suggestion, setSuggestion] = useState<{ key: OpinionField; text: string }>();
   const update = (key: string, value: string) => setFields((old) => ({ ...old, [key]: value }));
   return <details className={`${surface} min-w-0 p-4`}>
-    <summary className="cursor-pointer font-medium">Parecer · {finalized ? 'Finalizado' : 'Rascunho'}</summary>
+    <summary className="cursor-pointer font-medium">Parecer · {version ? 'Finalizado' : 'Rascunho'}</summary>
     {author && <p className="mt-2 text-sm">Responsável pela última edição — {author}</p>}
     {revision && <p className="text-sm">Última alteração — {new Date(revision).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</p>}
-    <form className="mt-3 grid grid-cols-1 gap-3" action={(form) => start(async () => {
-      try {
-        await saveAssessmentAction(id, 'opinion', form);
-        setMessage(form.get('intent') === 'finalize' ? 'Parecer finalizado.' : 'Rascunho salvo.');
-      } catch { setMessage('Não foi possível salvar. Confira a recomendação, a autorização da referência, a confirmação de revisão e a versão do rascunho.'); }
-    })}>
-      <input type="hidden" name="opinionRevision" value={revision} />
+    <h3 className="mt-3 font-medium">1 · Identificação</h3>
+    <p className="text-sm">{[candidate, job, client].filter(Boolean).join(' · ')}</p>
+    {conflict && <details><summary>Comparar alterações locais não salvas</summary>
+      {opinionKeys.map(key => conflict[key] && <p key={key} className="whitespace-pre-wrap break-words">{opinionFields[key]} · {conflict[key]}</p>)}</details>}
+    <form ref={formRef} className="mt-3 grid min-w-0 grid-cols-1 gap-3" onSubmit={event=>{
+      event.preventDefault();
+      const button = (event.nativeEvent as SubmitEvent).submitter;
+      const intent = button instanceof HTMLButtonElement ? button.value : 'draft';
+      start(async()=>{await save(intent);});
+    }}>
+      <input type="hidden" name="clientId" value={clientId} />
+      <input type="hidden" name="postingId" value={postingId} />
+      <button className={btnTonal} type="button" disabled={pending} onClick={()=>start(async()=>{
+        try {
+          const result=await generateOpinionAction(id);
+          setFields(old=>{
+            const next={...old};
+            for(const key of opinionKeys) if(!next[key]?.trim() && result.fields[key]) next[key]=result.fields[key];
+            return next;
+          });
+          setGeneration(result.truncated ? 'Alguns trechos extensos foram resumidos ou limitados. Confira o original antes de emitir.' : result.assisted?'Parecer gerado com IA. Revise o texto.':'Rascunho montado com os registros disponíveis, sem IA.');
+        } catch { setMessage('Não foi possível gerar o parecer. Confira os registros da vaga.'); }
+      })}>Gerar parecer com IA</button>
+      {generation && <p className="text-sm" role="status">{generation}</p>}
+      <p className="text-xs text-ink-2">Ao gerar, você autoriza o envio de trechos profissionais e escores revisados ao provedor configurado. O texto já preenchido será preservado.</p>
       <label className="grid gap-1">Modelo de parecer
         <select className={inputClass} value={template} onChange={(event) => setTemplate(event.target.value)}>
           {templates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
-      <button type="button" className={btnTonal} onClick={() => setFields((current) => {
+      <button type="button" className={btnTonal} disabled={pending} onClick={() => setFields((current) => {
         const result = { ...current };
         for (const key of sections) if (!result[key] && prefill[key]) result[key] = prefill[key];
         return result;
@@ -68,7 +90,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
       {!!referenceOptions.length && <details className="grid gap-2">
         <summary>Selecionar informações de referências</summary>
         {referenceOptions.map(option => <div className="flex flex-wrap items-start gap-2 py-2 text-sm" key={option.id}>
-          <button type="button" className={btnTonal} disabled={fields.references?.includes(option.text) || (fields.references?.length ?? 0) + option.text.length + 1 > 4000}
+          <button type="button" className={btnTonal} disabled={pending || fields.references?.includes(option.text) || (fields.references?.length ?? 0) + option.text.length + 1 > 4000}
             onClick={() => update('references', [fields.references, option.text].filter(Boolean).join('\n'))}>Incluir no parecer</button>
           <span className="min-w-0 break-words">{option.text}</span>
         </div>)}
@@ -79,9 +101,19 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
         <label><input type="checkbox" name="referenceImageAuthorized" /> Confirmei a autorização e ocultei os dados de terceiros que não são necessários.</label>
         {!!content._referenceImage && <label><input type="checkbox" name="removeReferenceImage" /> Remover a imagem do rascunho</label>}
       </fieldset>}
-      {sections.map((key) => <label key={key} className="grid gap-1 text-sm">{opinionFields[key]}
-        <textarea name={key} rows={3} className={textareaClass} maxLength={4000} value={fields[key] ?? ''} onChange={(event) => update(key, event.target.value)} />
-      </label>)}
+      {[
+        ...layout.slice(0,4).map(({keys},i)=>({keys,label:headings[i]})),
+        {keys:[...layout[4].keys,...layout[5].keys],label:'Referências e antecedentes criminais'},
+        {keys:layout[6].keys,label:headings[6]},
+      ].map(({keys,label},i)=>{
+        const visible = keys.filter(key=>sections.includes(key));
+        return visible.length > 0 && <fieldset key={label} className="grid min-w-0 gap-2">
+          <legend className="mb-2 font-medium">{i+2} · {label}</legend>
+          {visible.map(key=><label key={key} className="grid min-w-0 gap-1 text-sm">{opinionFields[key]}
+            <textarea readOnly={pending} name={key} rows={3} className={textareaClass} maxLength={4000} value={fields[key] ?? ''} onChange={(event) => update(key, event.target.value)} />
+          </label>)}
+        </fieldset>;
+      })}
       {sections.includes('complementary') && <fieldset className="grid min-w-0 gap-2 rounded-field border border-line p-3">
         <legend className="px-1 text-sm font-medium">Contexto da verificação complementar</legend>
         <p className="text-sm">Registre apenas o resultado profissional pertinente e a referência da autorização. Use os dados mínimos e mantenha documentos pessoais fora do parecer.</p>
@@ -90,7 +122,7 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
           ['verificationAuthorization', '_verificationAuthorization', 'Referência da autorização'],
           ['verificationBasis', '_verificationBasis', 'Fundamento aplicável'],
         ] as const).map(([name, key, label]) => <label className="grid gap-1 text-sm" key={name}>{label}
-          <input name={name} maxLength={500} value={fields[key] ?? ''} onChange={event => update(key, event.target.value)} className={inputClass} />
+          <input readOnly={pending} name={name} maxLength={500} value={fields[key] ?? ''} onChange={event => update(key, event.target.value)} className={inputClass} />
         </label>)}
       </fieldset>}
       {editableDocument && <label className="text-sm">
@@ -99,7 +131,11 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
       <div className="flex flex-wrap gap-2">
         <button name="intent" value="draft" className={btnTonal} disabled={pending}>Salvar rascunho</button>
         <button name="intent" value="finalize" className={btnTonal} disabled={pending}>Finalizar e emitir versão</button>
+        {clientId && <button name="intent" value="publish" className={btnTonal} disabled={pending}>Aprovar e publicar parecer</button>}
       </div>
+      {clientId && <p className="text-xs text-ink-2">Ao publicar, confirmo a revisão e autorizo a divulgação para {client} no Drive e no portal. A cópia inclui identificação, formação, histórico, experiência, competências e recomendação.</p>}
+      {link && <a className="break-all underline" href={link} target="_blank" rel="noreferrer">{link}</a>}
+      <p role="status" className="text-sm">{pending ? 'Aguarde…' : message}</p>
     </form>
     {ai && <details className="mt-4">
       <summary>Assistência opcional de redação</summary>
@@ -155,14 +191,14 @@ export function OpinionEditor({ id, templates, content, prefill, revision, issue
     </div> : <a className="mt-3 inline-block underline" target="_blank" rel="noreferrer" href={`/api/pareceres/${id}/preview`}>Visualizar PDF do rascunho salvo</a>)}
     {!!issued.length && <section className="mt-4 grid gap-2">
       <h3 className="font-medium">Versões emitidas</h3>
-      {issued.map(({ version, date, docx }) => <p key={version} className="flex flex-wrap gap-2 text-sm">
-        <span>Versão {version} · {date}</span>
+      {issued.map(({ version, date, docx, accepted }) => <p key={version} className="flex flex-wrap gap-2 text-sm">
+        <span>Versão {version} · {date}{accepted && ' · Parecer aceito pelo cliente'}</span>
         <a className="underline" target="_blank" rel="noreferrer" href={`/api/pareceres/${id}/${version}`}>Visualizar PDF</a>
         <a className="underline" download href={`/api/pareceres/${id}/${version}?download`}>Baixar PDF</a>
         {(docx || editableDocument) && <a className="underline" download href={`/api/pareceres/${id}/${version}?format=docx`}>{docx ? 'Baixar Word (.docx)' : 'Baixar Word (.docx) · cópia derivada'}</a>}
       </p>)}
     </section>}
-    <p className="mt-2 text-sm" role="status">{pending ? 'Aguarde…' : message}</p>
+
   </details>;
 }
 

@@ -1,3 +1,4 @@
+import { AcceptOpinion } from '@/components/accept-opinion';
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
 import { dateBR } from '@/lib/i18n/pt-BR/recruiting';
 import { notFound } from 'next/navigation';
@@ -44,6 +45,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           <h2 className="font-semibold">{person.name}</h2>
           {person.headline && <p>{person.headline}</p>}
           {person.opinionPdf && <p><a className="underline" href={`/share/documento/${person.id}/parecer`}>Visualizar parecer em PDF</a></p>}
+          {person.opinionPdf && (person.opinionPdf.acceptedAt ? <p>Parecer aceito.</p> : <AcceptOpinion id={person.id} version={person.opinionPdf.version} />)}
           {person.resumeId && <p><a className="underline" href={`/share/documento/${person.id}/curriculo`}>Baixar currículo autorizado</a></p>}
           {person.discId && <p><a className="underline" href={`/share/documento/${person.id}/disc`}>Baixar relatório DISC autorizado</a></p>}
           {person.opinion && Object.entries(person.opinion).map(([key, value]) => value && <div className="mt-3" key={key}>

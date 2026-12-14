@@ -4,8 +4,8 @@ import { mappingSuggestion } from '@/lib/rga-import';
 const sheetScope = 'https://www.googleapis.com/auth/spreadsheets.readonly' as const;
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 
-export async function readGoogleToken(scope: typeof sheetScope | 'https://www.googleapis.com/auth/drive.readonly') {
-  const secret = process.env.RGA_GOOGLE_SERVICE_ACCOUNT;
+export async function readGoogleToken(scope: typeof sheetScope | 'https://www.googleapis.com/auth/drive.file' | 'https://www.googleapis.com/auth/drive.readonly') {
+  const secret = scope.endsWith('drive.file') ? process.env.RGA_OPINION_GOOGLE_SERVICE_ACCOUNT : process.env.RGA_GOOGLE_SERVICE_ACCOUNT;
   if (!secret) throw new Error('Credencial de leitura não configurada.');
   const account = JSON.parse(secret) as { client_email: string; private_key: string };
   const now = Math.floor(Date.now() / 1000);
