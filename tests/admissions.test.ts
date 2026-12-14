@@ -131,7 +131,8 @@ it.skipIf(!hasDb)('faturamento de admissão: isolamento, transições e bloqueio
   await changeAdmissionBilling(ctx, item.id, { operation: 'release', amount: '500.50' });
   await expect(changeAdmissionBilling(ctx, item.id, { operation: 'release', amount: '100' })).rejects.toThrow();
   await changeAdmissionBilling(ctx, item.id, { operation: 'save', amount: '600.25' });
-  await changeAdmissionBilling(ctx, item.id, { operation: 'invoice', invoiceNumber: 'NF-123' });
+  await expect(changeAdmissionBilling(ctx, item.id, { operation: 'invoice', invoiceNumber: 'NF-123', expectedStatus: 'READY_TO_INVOICE', expectedAmount: '50050' })).rejects.toThrow();
+  await changeAdmissionBilling(ctx, item.id, { operation: 'invoice', invoiceNumber: 'NF-123', expectedStatus: 'READY_TO_INVOICE', expectedAmount: '60025' });
   await expect(changeAdmissionBilling(ctx, item.id, { operation: 'save', amount: '100' })).rejects.toThrow();
   await expect(moveStage(ctx, o.id, stages[0].id, { correctHire: true, note: 'Correção' })).rejects.toThrow();
   await changeAdmissionBilling(ctx, item.id, { operation: 'pay' });

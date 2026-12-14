@@ -91,8 +91,8 @@ const states = Object.keys(billingLabels) as BillingStatus[];
 export async function loadBilling(ctx: SessionContext, input: { status?: string; periodo?: string; pagina?: string }) {
   await assertBilling(ctx);
   const current = taskDay().slice(0, 7);
-  const period = input.periodo === 'todos' || /^\d{4}-(0[1-9]|1[0-2])$/.test(input.periodo ?? '') ? input.periodo! : current;
-  const status = states.includes(input.status as BillingStatus) ? input.status as BillingStatus : '';
+  const period = typeof input.periodo === 'string' && /^(?:19\d{2}|20\d{2}|21\d{2})-(0[1-9]|1[0-2])$/.test(input.periodo) ? input.periodo : 'todos';
+  const status = typeof input.status === 'string' && states.includes(input.status as BillingStatus) ? input.status as BillingStatus : '';
   const month = period === 'todos' ? current : period;
   const from = operationalDate(month + '-01')!;
   const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10);
@@ -132,6 +132,7 @@ function eventDate(value: string, minimum: Date | null) {
 
 export async function changeAdmissionBilling(ctx: SessionContext, id: string, input: {
   operation: string; amount?: string; invoiceNumber?: string; date?: string; notes?: string;
+  expectedStatus?: string; expectedAmount?: string;
 }) {
   await assertBilling(ctx);
   const { orgId } = ctx;
@@ -142,6 +143,10 @@ export async function changeAdmissionBilling(ctx: SessionContext, id: string, in
     const row = await tx.admission.findFirst({ where: scope, select: { id: true, opportunityId: true, postingId: true, clientId: true,
       receivableStatus: true, receivableCents: true, billedAt: true, invoicedAt: true, invoiceNumber: true } });
     if (!row) throw new BillingError('Admissão indisponível.');
+    if ((input.expectedStatus !== undefined && input.expectedStatus !== row.receivableStatus) ||
+        (input.expectedAmount !== undefined && input.expectedAmount !== String(row.receivableCents ?? ''))) {
+      throw new BillingError('O status ou valor mudou. Atualize a página e confira antes de continuar.');
+    }
     const data: Prisma.AdmissionUpdateManyMutationInput = {};
     if (input.operation === 'save' || input.operation === 'release') {
       if (row.receivableStatus !== 'DRAFT' && row.receivableStatus !== 'READY_TO_INVOICE') throw new BillingError('Valor não pode mais ser alterado.');

@@ -11,6 +11,7 @@ export async function saveAdmissionBilling(id: string, _previous: BillingActionS
       operation: String(form.get('operation') ?? ''), amount: String(form.get('amount') ?? ''),
       invoiceNumber: String(form.get('invoiceNumber') ?? ''), date: String(form.get('date') ?? ''),
       notes: form.has('notes') ? String(form.get('notes') ?? '') : undefined,
+      expectedStatus: String(form.get('expectedStatus') ?? ''), expectedAmount: String(form.get('expectedAmount') ?? ''),
     });
     revalidatePath('/tasks');
     revalidatePath('/candidates/' + result.opportunityId);

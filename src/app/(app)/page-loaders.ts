@@ -41,19 +41,19 @@ import {
 /** Rows per page for the long lists (contacts, pipeline, review). */
 export { PAGE_SIZE };
 
-const dashboardInterviewSelect = {
+const dashboardInterviewSelect = (orgId: string) => ({
   id: true,
   title: true,
   startAt: true,
   durationMins: true,
-  panelists: { select: { name: true, orgId: true }, orderBy: { name: 'asc' } },
+  panelists: { where: { orgId }, select: { name: true }, orderBy: { name: 'asc' } },
   opportunity: {
     select: {
       contact: { select: { name: true } },
       posting: { select: { title: true, orgId: true, clientCompany: { select: { name: true, orgId: true } } } },
     },
   },
-} satisfies Prisma.InterviewSelect;
+} satisfies Prisma.InterviewSelect);
 
 function todayInterviews(scope: Prisma.InterviewWhereInput, now: Date): Prisma.InterviewWhereInput {
   const day = dayBR(now);
@@ -64,14 +64,14 @@ export async function loadDashboardPage() {
   const ctx = await requireSession();
   const session = await getAuthSession();
   const now = new Date();
-  const interviewScope: Prisma.InterviewWhereInput = { AND: [interviewAccess(ctx), { opportunity: { orgId: ctx.orgId, contact: { orgId: ctx.orgId, isAnonymized: false }, OR: [{ postingId: null }, { posting: { orgId: ctx.orgId } }] } }] };
+  const interviewScope: Prisma.InterviewWhereInput = { AND: [interviewAccess(ctx), { opportunity: { orgId: ctx.orgId, contact: { orgId: ctx.orgId, isAnonymized: false }, OR: [{ postingId: null }, { posting: { orgId: ctx.orgId, OR: [{ clientCompanyId: null }, { clientCompany: { orgId: ctx.orgId } }] } }] } }] };
   const interviewWhere = todayInterviews(interviewScope, now);
   const pending = operationalConditions(ctx.orgId, now, [], [], []);
   const participation = { orgId: ctx.orgId, contact: { orgId: ctx.orgId, isAnonymized: false } };
   const due = taskDate(taskDay(now));
   const pipelineWhere: Prisma.OpportunityWhereInput = { ...participation, stage: { orgId: ctx.orgId }, status: { in: ['ACTIVE', 'HIRED'] }, AND: [{ OR: [{ snoozedUntil: null }, { snoozedUntil: { lte: now } }] }, { OR: [{ postingId: null }, { posting: { orgId: ctx.orgId } }] }] };
   const [interviews, interviewCount, pendingApprovals, activePostingCount, taskCount, discCount, opinionCount, postingCount, contactCount, upcomingCount, pipelineStages, pipelineTotals, upcoming, recent] = await Promise.all([
-    db.interview.findMany({ where: interviewWhere, orderBy: { startAt: 'asc' }, take: 5, select: dashboardInterviewSelect }),
+    db.interview.findMany({ where: interviewWhere, orderBy: { startAt: 'asc' }, take: 5, select: dashboardInterviewSelect(ctx.orgId) }),
     db.interview.count({ where: interviewWhere }),
     isAdmin(ctx) ? listPendingApprovals(ctx.orgId) : Promise.resolve([]),
     db.posting.count({ where: { orgId: ctx.orgId, state: { in: ['PUBLISHED', 'INTERNAL'] } } }),
@@ -83,8 +83,8 @@ export async function loadDashboardPage() {
     db.interview.count({ where: { AND: [interviewScope, { state: 'SCHEDULED', startAt: { gte: now } }] } }),
     db.stage.findMany({ where: { orgId: ctx.orgId }, orderBy: { order: 'asc' }, select: { id: true, name: true } }),
     db.opportunity.groupBy({ by: ['stageId'], where: pipelineWhere, _count: { _all: true } }),
-    db.interview.findMany({ where: { AND: [interviewScope, { state: 'SCHEDULED', startAt: { gte: now } }] }, orderBy: { startAt: 'asc' }, take: 20, select: dashboardInterviewSelect }),
-    db.interview.findMany({ where: { AND: [interviewScope, { state: { not: 'CANCELED' }, startAt: { lt: now } }] }, orderBy: { startAt: 'desc' }, take: 10, select: dashboardInterviewSelect }),
+    db.interview.findMany({ where: { AND: [interviewScope, { state: 'SCHEDULED', startAt: { gte: now } }] }, orderBy: { startAt: 'asc' }, take: 20, select: dashboardInterviewSelect(ctx.orgId) }),
+    db.interview.findMany({ where: { AND: [interviewScope, { state: { not: 'CANCELED' }, startAt: { lt: now } }] }, orderBy: { startAt: 'desc' }, take: 10, select: dashboardInterviewSelect(ctx.orgId) }),
   ]);
 
   return {
@@ -116,7 +116,7 @@ export async function loadDashboardPage() {
       contactName: iv.opportunity.contact.name,
       postingTitle: iv.opportunity.posting?.orgId === ctx.orgId ? iv.opportunity.posting.title : null,
       clientName: iv.opportunity.posting?.orgId === ctx.orgId && iv.opportunity.posting.clientCompany?.orgId === ctx.orgId ? iv.opportunity.posting.clientCompany.name : null,
-      panelistNames: iv.panelists.filter(p => p.orgId === ctx.orgId).map(p => p.name),
+      panelistNames: iv.panelists.map(p => p.name),
     })),
   };
 }
