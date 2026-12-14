@@ -90,6 +90,31 @@ import { db } from '@/lib/db';
 import { cancelDisc, candidateDisc, createDiscInvite, createStandardDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc, pilotConsentNotice, savePilotPrivacy } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
+  it('isola a chave oficial, exige D/I/S/C e bloqueia o link ao encerrar a vaga', async () => {
+    const { org, stages, admin } = await createOrg();
+    const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    const posting = await db.posting.create({ data: { orgId: org.id, title: 'Mecânico', slug: 'disc-oficial' } });
+    const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id });
+    try {
+      vi.stubEnv('RGA_WORKSPACE_ID', 'outro');
+      vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
+      await expect(createStandardDiscInvite(ctx, opportunity.id, 7)).rejects.toThrow('organização');
+      vi.stubEnv('RGA_WORKSPACE_ID', org.id);
+      const itemMapping = { ...authorizedFixture.itemMapping, 'g10-i1': 'I', 'g10-i2': 'D' };
+      vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify({ ...authorizedFixture, itemMapping }));
+      await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow('D/I/S/C');
+      vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
+      const invite = await createStandardDiscInvite(ctx, opportunity.id, 7);
+      expect(invite).toMatchObject({ simulation: false, pilot: false });
+      vi.stubEnv('RGA_WORKSPACE_ID', 'outro');
+      expect(await candidateDisc(invite.token)).toBeNull();
+      vi.stubEnv('RGA_WORKSPACE_ID', org.id);
+      expect(await candidateDisc(invite.token)).toMatchObject({ revision: 0 });
+      await db.posting.update({ where: { id: posting.id }, data: { state: 'CLOSED' } });
+      expect(await candidateDisc(invite.token, { answers, revision: 0, submit: true })).toBeNull();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('registra adesão anterior às respostas e conserva somas experimentais fora do parecer', async () => {
     const { org, stages, admin } = await createOrg();
     const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga piloto', slug: 'disc-piloto', state: 'INTERNAL' } });
@@ -184,6 +209,7 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'TEAM_MEMBER' };
     const { opportunity: extra } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, emails: ['outra@example.invalid'] });
     vi.stubEnv('RGA_DISC_TEST_ORG_ID', org.id);
+    vi.stubEnv('RGA_WORKSPACE_ID', org.id);
     vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
     try {
       await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow(/aguarda validação/);
@@ -245,6 +271,7 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga fictícia', slug: 'disc-sinalizado' } });
     const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, emails: ['teste@example.invalid'] });
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
+    vi.stubEnv('RGA_WORKSPACE_ID', org.id);
     vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
     try {
       const invite = await createDiscInvite(ctx, opportunity.id, 7, false);
@@ -266,6 +293,7 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     const posting = await db.posting.create({ data: { orgId: org.id, title: 'Vaga de teste IA', slug: 'disc-teste-ia' } });
     const { opportunity } = await candidate(org.id, stages, [[0, 0]], { postingId: posting.id, name: 'Nome fictício omitido' });
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'TEAM_MEMBER' };
+    vi.stubEnv('RGA_WORKSPACE_ID', org.id);
     vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
     vi.stubEnv('RGA_ALLOW_EXTERNAL_AI', 'true');
     vi.stubEnv('RGA_DISC_AI_PROVIDERS', 'groq,openai');

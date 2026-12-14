@@ -267,7 +267,7 @@ export async function CandidateProfile({ id }: { id: string }) {
   const questionnaireAnalysis = completedQuestionnaire && !questionnaireSelfReport && authorizedDiscKey(completedQuestionnaire.scoringKey)
     ? validatedDiscInterpretation(questionnaireResult?.analysis) : null;
   const eligibleDiscInvite = canViewDisc && !!opportunity.postingId && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
-    && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable() || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
+    && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable(ctx.orgId) || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
   const nativeResult = native?.results as Record<string, unknown> | null;
   const nativeInconclusive = isInconclusiveDisc(nativeResult);
   const authorizedNative = authorizedDiscKey(native?.scoringKey);

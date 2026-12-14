@@ -67,7 +67,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   const origin = !!await discPublicOrigin();
   const privacyNotice = isAdmin(ctx) && pilotDiscAvailable(ctx.orgId) ? await pilotConsentNotice(ctx.orgId) : null;
   const policy = !!privacyNotice?.configured;
-  const real = realDiscAvailable();
+  const real = realDiscAvailable(ctx.orgId);
   const pilot = !real && pilotDiscAvailable(ctx.orgId);
   const usage = pilot ? await pilotDiscUsage(ctx.orgId) : null;
   return <main className="grid gap-4 p-5">
@@ -77,6 +77,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
     {isAdmin(ctx) && <section className="rga-card grid gap-2 p-4">
       <h2 className="font-semibold">Diagnóstico de emissão DISC</h2>
       <p>Origem pública: {origin ? 'configurada' : 'pendente · AUTH_URL'}</p>
+      <p>DISC oficial: {real ? 'chave validada para este workspace' : 'indisponível · confira RGA_WORKSPACE_ID e RGA_DISC_APPROVED_KEY'}</p>
       <p>Organização para validação: {pilotDiscAvailable(ctx.orgId) ? 'autorizada' : 'pendente · RGA_WORKSPACE_ID'}</p>
       {pilotDiscAvailable(ctx.orgId) && <><p>Canal e guarda da validação: {policy ? 'configurados' : 'aviso padrão'}</p><DiscPilotPrivacyForm notice={privacyNotice?.configured ? { contact: privacyNotice.contact, retention: privacyNotice.retention } : null} /></>}
     </section>}
@@ -146,7 +147,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
           {!historical && row.submittedAt && !row.reviewedAt && scores?.analysis && <DiscInterpretationEditor id={row.id} revision={row.revision} analysis={scores.analysis} />}
           {!pilotRow && !historical && !flagged && !inconclusive && row.submittedAt && !row.reviewedAt && (!scores?.analysis || scores.aiPending) && <DiscManage id={row.id} action="prepare" />}
           {!historical && row.submittedAt && !row.reviewedAt && scores?.analysis && <DiscManage id={row.id} action="review" label={flagged ? "Revisar ocorrência e concluir avaliação" : undefined} />}
-          {isAdmin(ctx) && realDiscAvailable() && row.reviewedAt && !row.simulation && <DiscManage id={row.id} action="recalculate" />}
+          {isAdmin(ctx) && real && row.reviewedAt && !row.simulation && <DiscManage id={row.id} action="recalculate" />}
           {row.reviewedAt && <Link className="underline" href={'/candidates/' + item.id}>Abrir ficha e preparar parecer</Link>}
         </article>;
       })}
