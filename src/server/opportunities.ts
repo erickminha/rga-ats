@@ -1,3 +1,4 @@
+import { recordAdmission, sendAdmission } from './admissions';
 import { stageEntry, inviteOnEntry } from './stage-automation';
 import { knownContact } from '@/server/contact-identity';
 import { maybeAutoSendSchedulingLink } from '@/server/scheduling';
@@ -223,12 +224,20 @@ export async function moveStage(
       },
     });
     const invite = !correctHire && await stageEntry(tx, ctx, updated, toStage.name);
-    return { updated, destination: toStage, invite };
+    if (correctHire) {
+      const active = { orgId: ctx.orgId, opportunityId, cancelledAt: null };
+      if (await tx.admission.count({ where: { ...active, replacement: { orgId: ctx.orgId } } }))
+        throw new Error('Há uma reposição vinculada à contratação.');
+      await tx.admission.updateMany({ where: active, data: { cancelledAt: new Date(), tokenHash: null, expiresAt: null, receivableStatus: 'CANCELLED' } });
+    }
+    const admission = hiring ? await recordAdmission(tx, updated) : null;
+    return { updated, destination: toStage, invite, admission };
   });
   if (invalidate) invalidatePipelineCounts(ctx.orgId);
 
   const origin = emailPublicOrigin();
-  if (result.invite) await inviteOnEntry(ctx, result.updated);
+  if (result.admission) await sendAdmission(ctx, result.admission.id).catch(() => false);
+  else if (result.invite) await inviteOnEntry(ctx, result.updated);
   else if (origin && result.destination && !correctHire) {
     await maybeAutoSendSchedulingLink(ctx, opportunityId, result.destination, origin);
   }

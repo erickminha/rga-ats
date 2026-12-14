@@ -348,7 +348,7 @@ async function planImport(tx: Prisma.TransactionClient, ctx: SessionContext, fil
     }
     const incoming = { ...data, id, orgId, externalSource: ext ? source : null, externalId: ext, createdAt: date ?? null };
     write.companyNew.push(incoming);
-    companyRows.set(id, incoming);
+    companyRows.set(id, { ...incoming, feeBasisPoints: null, flatFeeCents: null, guaranteeDays: null });
     return 'created';
   }
 

@@ -1,17 +1,35 @@
+import { db } from '@/lib/db';
+import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { appLocale } from '@/lib/i18n';
 import { companyFields, maskCnpj, maskPhone, maskPostalCode, postingStates } from '@/lib/client-company';
-import { requireSession } from '@/lib/session';
+import { isAdmin, requireSession } from '@/lib/session';
 import { firstParams, type SearchParams } from '@/lib/utils';
 import { canViewClientCompanies, clientPostingHistory, getClientCompany } from '@/server/client-companies';
 import { CommercialContactForm } from '@/components/client-company-form';
-import { surface } from '@/components/form-controls';
+import { inputClass, btnPrimary, surface } from '@/components/form-controls';
 import { Badge } from '@/components/ui/primitives';
 import { buttonClass } from '@/components/ui/button';
 
 const day = new Intl.DateTimeFormat(appLocale, { timeZone: 'America/Sao_Paulo', dateStyle: 'short' });
 const number = new Intl.NumberFormat(appLocale);
+
+async function saveTerms(id:string, form:FormData) {
+  'use server';
+  const ctx=await requireSession();
+  if(!isAdmin(ctx)||!await canViewClientCompanies(ctx))throw new Error('Acesso restrito.');
+  const amount=String(form.get('amount')).trim().replace(',','.');
+  const days=Number(form.get('days'));
+  const mode=form.get('mode');
+  if(!/^\d{1,7}(\.\d{1,2})?$/.test(amount)||![30,60,90].includes(days)||!['flat','percentage'].includes(String(mode)))throw new Error('Regra inválida.');
+  const value=Math.round(Number(amount)*100);
+  if(mode==='percentage'&&value>100000)throw new Error('Percentual acima do limite.');
+  await db.clientCompany.update({where:{id,orgId:ctx.orgId,active:true},data:{
+    feeBasisPoints:mode==='percentage'?value:null,flatFeeCents:mode==='flat'?value:null,guaranteeDays:days,
+  }});
+  revalidatePath('/clients/'+id);
+}
 
 export default async function ClientDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: SearchParams;
@@ -48,7 +66,18 @@ export default async function ClientDetailPage({ params, searchParams }: {
           <Link href={clientPath + '/edit'} className={buttonClass({ variant: 'tonal' })}>Editar empresa</Link>
         </div>
       </header>
-      <section aria-labelledby="client-data" className={`${surface} p-4 sm:p-5`}>
+      {isAdmin(ctx) && client.active && <form action={saveTerms.bind(null,id)} className={surface+' grid gap-3 p-4 sm:grid-cols-3'}>
+        <h2 className="font-semibold sm:col-span-3">Contrato de recrutamento</h2>
+        <label>Honorários<select name="mode" className={inputClass} defaultValue={client.flatFeeCents!=null?'flat':'percentage'}>
+          <option value="percentage">Percentual da remuneração (%)</option><option value="flat">Valor fixo (R$)</option></select></label>
+        <label>Valor ou percentual<input name="amount" className={inputClass} type="number" min="0" max="9999999" required step="0.01"
+          defaultValue={client.flatFeeCents!=null?client.flatFeeCents/100:client.feeBasisPoints!=null?client.feeBasisPoints/100:''}/></label>
+        <label>Garantia<select name="days" className={inputClass} required defaultValue={client.guaranteeDays??''}>
+          <option disabled value="">Selecione</option>{[30,60,90].map(d=><option value={d} key={d}>{d} dias</option>)}</select></label>
+        <button className={btnPrimary}>Salvar contrato</button>
+        <p className="text-sm text-ink-2 sm:col-span-2">A regra vale para as próximas contratações.</p>
+      </form>}
+      <section aria-labelledby="client-data"  className={`${surface} p-4 sm:p-5`}>
         <h2 id="client-data" className="mb-3 text-md font-medium">Dados da empresa</h2>
         <dl className="grid min-w-0 gap-3 break-words text-sm sm:grid-cols-2">
           <div><dt className="text-ink-2">Data do cadastro</dt><dd>{client.createdAt ? day.format(client.createdAt) : 'Não registrada'}</dd></div>

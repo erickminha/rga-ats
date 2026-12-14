@@ -137,6 +137,10 @@ export default async function PostingDetailPage({ params, searchParams }: { para
     if (row.status === 'ACTIVE') byStage.set(row.stageId, (byStage.get(row.stageId) ?? 0) + row._count);
     summary[row.status === 'ARCHIVED' ? outcomeCategory(byReason.get(row.archiveReasonId ?? '')) : row.status] += row._count;
   }
+  const adOpenings = Number(readAdFields(posting.content).openings);
+  const capacity = Number.isSafeInteger(adOpenings) && adOpenings > 0 ? adOpenings : 1;
+  const vacancies = posting.requisition?.orgId === ctx.orgId
+    ? posting.requisition.openings - posting.requisition.filled : capacity - summary.HIRED;
   const labels = { ACTIVE: 'Ativos', HIRED: 'Contratados', ...outcomeNames };
   const state = STATE_BADGES[posting.state] ?? { label: posting.state, tone: 'neutral' as Tone };
   const criteria = cleanCriteria(posting.matchCriteria);
@@ -163,6 +167,8 @@ export default async function PostingDetailPage({ params, searchParams }: { para
           <Badge tone={state.tone}>{state.label}</Badge>
         </div>
         <h1 className="mt-5 text-xl font-medium text-ink">{posting.title}</h1>
+        <p className="mt-2 text-sm font-semibold">Saldo de posições: {Math.max(0, vacancies)}
+          {posting.feeExempt && ' · Reposição isenta de honorários'}</p>
         <p className="mt-1 text-sm text-ink-2">
           {[
             linkedClient?.name ?? posting.department?.name,

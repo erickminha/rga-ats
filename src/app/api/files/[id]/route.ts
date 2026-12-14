@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSessionContext } from '@/lib/session';
+import { getSessionContext, canManageRecruiting } from '@/lib/session';
 import { resumeAccess } from '@/server/interview-access';
 import { db } from '@/lib/db';
 import { presignedResumeUrl, fileResponseHeaders, openStoredFile, StoredFileMissingError } from '@/server/storage';
@@ -12,6 +12,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const file = await db.storedFile.findFirst({
     where: { ...resumeAccess(ctx), id, deletePendingAt: null, AND: [
+      { OR: [{ documentKind: null }, ...(canManageRecruiting(ctx) ? [{ admission: {
+        orgId: ctx.orgId, cancelledAt: null, opportunity: { orgId: ctx.orgId, status: 'HIRED' as const, confidential: false,
+          contact: { orgId: ctx.orgId, isAnonymized: false, retentionHold: false } }
+      } }] : [])] },
       { OR: [{ contactId: null }, { contact: { orgId: ctx.orgId, isAnonymized: false } }] },
       { OR: [
         { resumeVersion: false },

@@ -123,6 +123,9 @@ model Department {
 
 // For staffing agencies: the client company a posting is hired for
 model ClientCompany {
+  feeBasisPoints Int?
+  flatFeeCents Int?
+  guaranteeDays Int?
   id               String       @id @default(uuid())
   orgId            String
   org              Organization @relation(fields: [orgId], references: [id])
@@ -303,6 +306,7 @@ enum Origin {
 }
 
 model Opportunity {
+  admissions Admission[]
   id              String            @id @default(uuid())
   orgId           String
   org             Organization      @relation(fields: [orgId], references: [id])
@@ -478,6 +482,9 @@ enum Commitment {
 }
 
 model Posting {
+  feeExempt Boolean @default(false)
+  replacementForId String? @unique
+  replacementFor Admission? @relation(fields: [replacementForId], references: [id])
   stageExclusions PostingStageExclusion[]
   id            String        @id @default(uuid())
   orgId         String
@@ -1020,6 +1027,10 @@ model WebhookDelivery {
 // ---------- Files (resumes, attachments) ----------
 
 model StoredFile {
+  admissionId String?
+  admission Admission? @relation(fields: [admissionId], references: [id])
+  documentKind String?
+  @@unique([admissionId, documentKind])
   id        String       @id @default(uuid())
   orgId     String
   org       Organization @relation(fields: [orgId], references: [id])
@@ -1713,4 +1724,29 @@ model GoogleMirror {
   @@id([orgId,key])
   @@unique([orgId,sheetRow])
   @@index([orgId,status,dueAt])
+}
+
+model Admission {
+  id String @id @default(uuid())
+  orgId String
+  opportunityId String
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  postingId String?
+  clientId String?
+  admittedAt DateTime
+  guaranteeUntil DateTime?
+  cancelledAt DateTime?
+  salaryCents Int?
+  feeBasisPoints Int?
+  flatFeeCents Int?
+  receivableCents Int?
+  receivableStatus String @default("DRAFT")
+  tokenHash String?
+  expiresAt DateTime?
+  sentAt DateTime?
+  documents StoredFile[]
+  replacement Posting?
+
+  @@index([orgId, cancelledAt, guaranteeUntil])
+  @@index([orgId, opportunityId])
 }
