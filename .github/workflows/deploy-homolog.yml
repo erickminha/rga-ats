@@ -1,0 +1,71 @@
+name: Deploy manual de homologação
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: SHA completo do HEAD de homolog aprovado para implantação
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: rga-ats-cloud-run-homolog
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT: rga-ats-homolog
+      REGION: us-west1
+      SERVICE: rga-ats
+      SHA: ${{ inputs.commit }}
+      TRIGGER: ${{ vars.RGA_HOMOLOG_BUILD_TRIGGER }}
+      TRIGGER_REGION: ${{ vars.RGA_HOMOLOG_BUILD_REGION }}
+    steps:
+      - name: Conferir SHA aprovado e configuração
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SHA" == "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/homolog" --jq .object.sha)" ]]
+          test -n "$TRIGGER"
+          test -n "$TRIGGER_REGION"
+          test -n "${{ vars.RGA_HOMOLOG_WIF_PROVIDER != '' && 'configured' || '' }}"
+          test -n "${{ vars.RGA_HOMOLOG_DEPLOY_ACCOUNT != '' && 'configured' || '' }}"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: rga-ats-homolog
+          workload_identity_provider: ${{ vars.RGA_HOMOLOG_WIF_PROVIDER }}
+          service_account: ${{ vars.RGA_HOMOLOG_DEPLOY_ACCOUNT }}
+      - name: Acionar Cloud Build e acompanhar
+        run: |
+          build=$(gcloud builds triggers run "$TRIGGER" --project="$PROJECT" \
+            --region="$TRIGGER_REGION" --sha="$SHA" --async --format='value(id)')
+          [[ "$build" =~ ^[a-f0-9-]{36}$ ]]
+          echo "Cloud Build $build · commit $SHA" >> "$GITHUB_STEP_SUMMARY"
+          for attempt in {1..120}; do
+            status=$(gcloud builds describe "$build" --project="$PROJECT" \
+              --region="$TRIGGER_REGION" --format='value(status)')
+            case "$status" in
+              SUCCESS) break ;;
+              PENDING|QUEUED|WORKING) sleep 15 ;;
+              *) echo "Cloud Build terminou com status $status"; exit 1 ;;
+            esac
+          done
+          [[ "$status" == SUCCESS ]]
+      - name: Confirmar revisão e tráfego
+        run: |
+          service=$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json)
+          revision=$(jq -er '.status.traffic[] | select(.percent == 100) | .revisionName' <<< "$service")
+          url=$(jq -er '.status.url' <<< "$service")
+          printf 'Cloud Build confirmou a imagem de %s.\n\nRevisão com 100%% do tráfego: %s\n\nURL: %s\n' \
+            "$SHA" "$revision" "$url" >> "$GITHUB_STEP_SUMMARY"
