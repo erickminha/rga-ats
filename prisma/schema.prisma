@@ -1741,6 +1741,11 @@ model Admission {
   flatFeeCents Int?
   receivableCents Int?
   receivableStatus String @default("DRAFT")
+  billedAt DateTime?
+  invoiceNumber String?
+  invoicedAt DateTime?
+  paidAt DateTime?
+  billingNotes String?
   tokenHash String?
   expiresAt DateTime?
   sentAt DateTime?
@@ -1749,4 +1754,8 @@ model Admission {
 
   @@index([orgId, cancelledAt, guaranteeUntil])
   @@index([orgId, opportunityId])
+  @@index([orgId, receivableStatus, admittedAt], map: "Admission_billing_admitted_idx")
+  @@index([orgId, receivableStatus, billedAt], map: "Admission_billing_start_idx")
+  @@index([orgId, receivableStatus, invoicedAt], map: "Admission_billing_invoice_idx")
+  @@index([orgId, receivableStatus, paidAt], map: "Admission_billing_paid_idx")
 }

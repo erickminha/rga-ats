@@ -3,8 +3,8 @@
 import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ChevronDown, LogOut } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { LogOut } from 'lucide-react';
 import { RgaDashboard, RgaJobs, RgaPipeline, RgaTalents, RgaClients, RgaInterviews, RgaTasks, RgaReports, RgaReview, RgaReferrals, RgaSettings, RgaSearch, RgaMore, RgaDisc, RgaAi } from '@/components/ui/rga-icons';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -28,6 +28,7 @@ const menu = [
   { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'Vagas & Funil' },
   { href: '/disc', label: 'Avaliações DISC', short: 'DISC', icon: RgaDisc, group: 'Banco de Talentos' },
   { href: '/tasks', label: 'Operação & Pendências', short: 'Operação', icon: RgaTasks, group: 'Operação & Pendências' },
+  { href: '/tasks?aba=financeiro', label: 'Financeiro', short: 'Financeiro', icon: RgaReports, group: 'Operação & Pendências' },
   { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'Operação & Pendências' },
   { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'Vagas & Funil' },
   { href: '/referrals', label: 'Indicações', short: 'Indicações', icon: RgaReferrals, group: 'Banco de Talentos' },
@@ -49,7 +50,9 @@ export function Sidebar({
   showClients?: boolean;
 }) {
   const pathname = usePathname();
-  const nav = menu.filter((item) => item.href !== '/clients' || showClients);
+  const searchParams = useSearchParams();
+  const financeActive = pathname === '/tasks' && searchParams.get('aba') === 'financeiro';
+  const nav = menu.filter((item) => (item.href !== '/clients' && item.href !== '/tasks?aba=financeiro') || showClients);
   const [askOpen, setAskOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
@@ -82,9 +85,9 @@ export function Sidebar({
 
   useEffect(() => {
     setPendingHref(null);
-  }, [pathname]);
+  }, [pathname, financeActive]);
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
+  const isActive = (href: string) => href === '/tasks?aba=financeiro' ? financeActive : href === '/tasks' && financeActive ? false : pathname === href || pathname.startsWith(href + '/');
   const go = (href: string) => {
     if (!isActive(href)) setPendingHref(href);
   };
@@ -93,7 +96,6 @@ export function Sidebar({
   const pendingLabel = nav.find(({ href }) => href === pendingHref)?.label;
 
   const primary = MOBILE_PRIMARY.flatMap(href => nav.filter(n => n.href === href));
-  const [expanded, setExpanded] = useState<string>(() => nav.find(item => isActive(item.href))?.group ?? groups[0]);
   const overflow = nav.filter((n) => !MOBILE_PRIMARY.includes(n.href));
 
   return (
@@ -128,14 +130,10 @@ export function Sidebar({
                 <Link href={href} className="flex min-h-11 flex-1 items-center gap-2 px-2 font-semibold" onNavigate={() => go(href)} aria-current={isActive(href) ? 'page' : undefined}>
                   <Icon size={20} className="shrink-0"/>{label}
                 </Link>
-                {!!children.length && <button type="button" className="grid size-10 place-items-center rounded-lg hover:bg-white/10"
-                  aria-label={'Opções de ' + label} aria-expanded={expanded === group} onClick={() => setExpanded(expanded === group ? '' : group)}>
-                  <ChevronDown size={16} className={expanded === group ? 'rotate-180' : ''}/>
-                </button>}
               </div>
-              {expanded === group && children.map(item => <Link key={item.href} href={item.href} onNavigate={() => go(item.href)}
+              {children.map(item => <Link key={item.href} href={item.href} onNavigate={() => go(item.href)}
                 aria-current={isActive(item.href) ? 'page' : undefined}
-                className="ml-4 block border-l border-white/20 px-4 py-2 text-sm text-[#dae5f2] hover:text-white">{item.label}</Link>)}
+                className={cn("ml-4 block border-l border-white/20 px-4 py-2 text-sm text-[#dae5f2] hover:text-white", isActive(item.href) && "border-[#1581c9] bg-[#304560] font-semibold text-white")}>{item.label}</Link>)}
             </div>;
           })}
         </nav>
