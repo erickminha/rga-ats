@@ -1,3 +1,4 @@
+import { AdmissionBillingSection } from '@/components/admission-billing-section';
 import { QuickReview } from '@/components/quick-review';
 import { SectionLinks } from '@/components/section-links';
 import { workspaceReturn } from '@/lib/workspace-return';
@@ -251,6 +252,7 @@ export default async function PostingDetailPage({ params, searchParams }: { para
             ) : null}
           </div>
 
+      {canManageClient && <AdmissionBillingSection postingId={posting.id} />}
       {isAdmin(ctx) && <details className={`${surface} my-5 p-5`}>
         <summary className="font-medium">Etapas desta vaga</summary>
         <form className="mt-3 grid gap-2" action={setPostingStagesAction.bind(null, id)}>

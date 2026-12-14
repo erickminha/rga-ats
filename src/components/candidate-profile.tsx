@@ -1,3 +1,4 @@
+import { AdmissionBillingSection } from '@/components/admission-billing-section';
 import { interviewProfile } from '@/lib/interview-profile';
 import { ReuseRecentDisc } from '@/components/reuse-recent-disc';
 import { recentDisc } from '@/lib/talent-disc';
@@ -739,6 +740,7 @@ export async function CandidateProfile({ id }: { id: string }) {
             discFileId={assessment?.discFileId ?? null} previousDiscs={previousDiscs.filter(row => textRecord(row.disc).instrument !== simulationDiscInstrument).map((row) => ({
               id: row.opportunityId, title: row.opportunity.posting?.title ?? 'Vaga anterior',
             }))} />}
+          {opportunity.status === 'HIRED' && !contact.isAnonymized && !contact.retentionHold && !opportunity.confidential && <AdmissionBillingSection opportunityId={opportunity.id} />}
           {isAdmin(ctx) && !contact.isAnonymized && opportunity.status === 'HIRED' && <details className={surface + ' p-4'}>
             <summary>Corrigir contratação registrada</summary>
             <CorrectHireForm id={opportunity.id} stages={stages.filter(stage => stage.type !== 'HIRED' && !stage.disabled && !stage.postingExclusions.some(row => row.postingId === opportunity.postingId)).map(({ id, name }) => ({ id, name }))} />

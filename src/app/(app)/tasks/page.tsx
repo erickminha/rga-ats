@@ -1,3 +1,7 @@
+import { FinanceView } from './finance';
+import { AdmissionBillingControls } from '@/components/admission-billing-controls';
+import { billingRows, billingLabels, type BillingStatus } from '@/server/admission-billing';
+import { canViewClientCompanies } from '@/server/client-companies';
 import { taskDay, taskDate, taskDateLabel } from '@/lib/task-dates';
 import { admissionScope, replaceHire, sendAdmission } from '@/server/admissions';
 import { btnPrimary, surface } from '@/components/form-controls';
@@ -21,6 +25,8 @@ type Params = {
   responsavel?: string;
   busca?: string;
   pagina?: string;
+  periodo?: string;
+  status?: string;
 };
 const tabs = [
   ['tarefas', 'Tarefas', '/tasks'],
@@ -28,6 +34,7 @@ const tabs = [
   ['pareceres', 'Pareceres pendentes', '/tasks?aba=pareceres'],
   ['admissoes', 'Admissões', '/tasks?aba=admissoes'],
   ['garantias', 'Garantias', '/tasks?aba=garantias'],
+  ['financeiro', 'Financeiro', '/tasks?aba=financeiro'],
 ] as const;
 
 async function Participations({ page }: { page: number }) {
@@ -87,7 +94,8 @@ function upcoming(today: Date) {
   return { replacement: null, guaranteeUntil: { gte: today, lte: new Date(+today + 7 * 86400000) } };
 }
 async function AdmissionList({ guarantees, page, soon }: { guarantees: boolean; page: number; soon: boolean }) {
-  const { orgId } = await requireSession();
+  const ctx = await requireSession();
+  const { orgId } = ctx;
   const today = taskDate(taskDay());
   const rows = await db.opportunity.findMany({
     where: {
@@ -128,6 +136,8 @@ async function AdmissionList({ guarantees, page, soon }: { guarantees: boolean; 
     },
     select: { id: true, name: true, active: true },
   });
+  const financeRows = !guarantees && await canViewClientCompanies(ctx) ? await billingRows(ctx, { ids: rows.slice(0, 50).flatMap(r => r.admissions[0] ? [r.admissions[0].id] : []) }) : [];
+  const billingById = new Map(financeRows.map(row => [row.id, row]));
   const tab = guarantees ? (soon ? 'garantias&vence=7' : 'garantias') : 'admissoes';
   return (
     <section className="m-4 grid max-w-5xl gap-3 sm:m-6">
@@ -135,6 +145,7 @@ async function AdmissionList({ guarantees, page, soon }: { guarantees: boolean; 
       {rows.slice(0, 50).map((row) => {
         const item = row.admissions[0];
         const client = companies.find((c) => c.id === item?.clientId);
+        const billing = item ? billingById.get(item.id) : undefined;
         return (
           <article key={row.id} className={surface + ' grid gap-2 p-4 text-sm'}>
             <CandidateLink id={row.id} className="font-semibold underline">
@@ -153,13 +164,10 @@ async function AdmissionList({ guarantees, page, soon }: { guarantees: boolean; 
                   <>
                     <p>
                       Remuneração {item.salaryCents != null ? money(item.salaryCents) : 'a confirmar'} ·{' '}
-                      {item.receivableStatus === 'EXEMPT'
-                        ? 'Isento de honorários'
-                        : 'Conta a receber (rascunho) · ' +
-                          (item.receivableCents != null
-                            ? money(item.receivableCents)
-                            : 'Revisar contrato ou remuneração')}
+                      {billingLabels[item.receivableStatus as BillingStatus] ?? 'Estado desconhecido'}
+                      {billing && ' · ' + (item.receivableCents != null ? money(item.receivableCents) : 'Revisar contrato ou remuneração')}
                     </p>
+                    {billing && <AdmissionBillingControls key={billing.id + ':' + billing.status + ':' + billing.amount} row={billing}/>}
                     <div className="flex flex-wrap gap-3">
                       {['identity', 'address'].map((kind) => {
                         const doc = item.documents.find((d) => d.documentKind === kind);
@@ -224,11 +232,13 @@ async function AdmissionList({ guarantees, page, soon }: { guarantees: boolean; 
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
-  const { orgId } = await requireSession();
+  const ctx = await requireSession();
+  const { orgId } = ctx;
+  const showFinance = await canViewClientCompanies(ctx);
   const today = taskDate(taskDay());
   const expiring = await db.admission.count({ where: { ...admissionScope(orgId), ...upcoming(today) } });
   const tab =
-    params.aba === 'pareceres' || params.aba === 'admissoes'
+    params.aba === 'pareceres' || params.aba === 'admissoes' || params.aba === 'financeiro'
       ? params.aba
       : params.aba === 'garantias'
         ? 'garantias'
@@ -255,7 +265,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         </p>
       )}
       <nav aria-label="Pendências" className="mx-4 flex flex-wrap gap-2 sm:mx-6">
-        {tabs.map(([key, label, href]) => (
+        {tabs.filter(([key]) => key !== 'financeiro' || showFinance).map(([key, label, href]) => (
           <Link
             key={key}
             href={href}
@@ -266,7 +276,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </nav>
-      {tab === 'admissoes' || tab === 'garantias' ? (
+      {tab === 'financeiro' ? <FinanceView input={params} /> : tab === 'admissoes' || tab === 'garantias' ? (
         <AdmissionList soon={params.vence === '7'} guarantees={tab === 'garantias'} page={page} />
       ) : tab === 'pareceres' ? (
         <Participations page={page} />
