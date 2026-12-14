@@ -1,5 +1,4 @@
 import { fakeSmtp } from './fake-smtp';
-import { authorizedFixture } from './disc-fixture';
 import { remindPending } from '@/server/disc-operations';
 import { describe, expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
@@ -94,7 +93,7 @@ describe.skipIf(!hasDb)('Operação da vaga', () => {
     try {
       vi.stubEnv('SMTP_URL', smtp.url);
       vi.stubEnv('RGA_WORKSPACE_ID', ctx.orgId);
-      vi.stubEnv('RGA_DISC_APPROVED_KEY', JSON.stringify(authorizedFixture));
+      vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
       const {opportunity:o} = await candidate(ctx.orgId,stages,[[0,0]],{postingId:job.id,emails:['ana@example.test']});
       const approve = () => decideReview(ctx,job.id,o.id,o.stageId,'approve','','https://example.test');
       const attempts = await Promise.allSettled([approve(),approve()]);
@@ -121,7 +120,7 @@ describe.skipIf(!hasDb)('Operação da vaga', () => {
     await db.nativeDisc.createMany({data:[{...data,tokenHash:crypto.randomUUID(),cancelledAt:new Date()},{...data,tokenHash:crypto.randomUUID(),simulation:true}]});
     const mock = vi.fn(async (_url: string, init: RequestInit) => {
       expect(JSON.parse(String(init.body)).response_format.type).toBe('json_schema');
-      return Response.json({choices:[{message:{content:JSON.stringify({intent:'disc_pending',posting:'Mecânico'})}}]});
+      return Response.json({choices:[{message:{content:JSON.stringify({postingQuery:'Mecânico',discStatus:'pending',stageType:null,stageName:null,city:null,uf:null,interviewStatus:null,staleDays:null,opinionPending:null,referencesPending:null})}}]});
     });
     vi.stubGlobal('fetch',mock);
     for(const [k,v] of Object.entries({ALLOW_EXTERNAL_AI:'true',MODEL:'openai/gpt-oss-20b',PROVIDER:'groq',TOKEN:'teste'})) vi.stubEnv('RGA_ASSISTANT_'+k,v);

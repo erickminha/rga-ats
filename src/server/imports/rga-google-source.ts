@@ -4,9 +4,9 @@ import { mappingSuggestion } from '@/lib/rga-import';
 const sheetScope = 'https://www.googleapis.com/auth/spreadsheets.readonly' as const;
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 
-export async function readGoogleToken(scope: typeof sheetScope | 'https://www.googleapis.com/auth/drive.file' | 'https://www.googleapis.com/auth/drive.readonly') {
-  const secret = scope.endsWith('drive.file') ? process.env.RGA_OPINION_GOOGLE_SERVICE_ACCOUNT : process.env.RGA_GOOGLE_SERVICE_ACCOUNT;
-  if (!secret) throw new Error('Credencial de leitura não configurada.');
+export async function readGoogleToken(scope: typeof sheetScope | 'https://www.googleapis.com/auth/spreadsheets' | 'https://www.googleapis.com/auth/drive.file' | 'https://www.googleapis.com/auth/drive.readonly') {
+  const secret = (scope.endsWith('drive.file') || scope.endsWith('/spreadsheets')) ? process.env.RGA_OPINION_GOOGLE_SERVICE_ACCOUNT : process.env.RGA_GOOGLE_SERVICE_ACCOUNT;
+  if (!secret) throw new Error('Credencial Google não configurada.');
   const account = JSON.parse(secret) as { client_email: string; private_key: string };
   const now = Math.floor(Date.now() / 1000);
   const encode = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -15,7 +15,7 @@ export async function readGoogleToken(scope: typeof sheetScope | 'https://www.go
   const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
   const response = await fetch(tokenUrl, { method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000),
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + signature }) });
-  if (!response.ok) throw new Error('A conta de leitura não conseguiu autenticar.');
+  if (!response.ok) throw new Error('A conta Google não conseguiu autenticar.');
   const token = (await response.json()).access_token;
   if (typeof token !== 'string' || !token) throw new Error('Resposta de autenticação inválida.');
   return token;

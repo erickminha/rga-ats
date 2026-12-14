@@ -68,21 +68,21 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
   const privacyNotice = isAdmin(ctx) && pilotDiscAvailable(ctx.orgId) ? await pilotConsentNotice(ctx.orgId) : null;
   const policy = !!privacyNotice?.configured;
   const real = realDiscAvailable(ctx.orgId);
-  const pilot = !real && pilotDiscAvailable(ctx.orgId);
+  const pilot = pilotDiscAvailable(ctx.orgId);
   const usage = pilot ? await pilotDiscUsage(ctx.orgId) : null;
   return <main className="grid gap-4 p-5">
     <PageHeader title="Central DISC" subtitle="Solicite o DISC, gere o link individual e acompanhe as respostas." />
     <Link className="underline" href="/disc?modo=talentos">Histórico e instrumentos externos (banco de talentos)</Link>
-    {pilot && usage && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Questionário DISC · {usage.issued} convites</h2><p>{usage.completed} respostas concluídas. Resultados disponíveis na ficha da candidatura. </p></section>}
+    {pilot && usage && usage.issued > 0 && <section className="rga-card grid gap-2 p-4"><h2 className="font-semibold">Histórico piloto · {usage.issued} convites</h2><p>{usage.completed} respostas concluídas. Resultados disponíveis na ficha da candidatura. </p></section>}
     {isAdmin(ctx) && <section className="rga-card grid gap-2 p-4">
       <h2 className="font-semibold">Diagnóstico de emissão DISC</h2>
       <p>Origem pública: {origin ? 'configurada' : 'pendente · AUTH_URL'}</p>
-      <p>DISC oficial: {real ? 'chave validada para este workspace' : 'indisponível · confira RGA_WORKSPACE_ID e RGA_DISC_APPROVED_KEY'}</p>
-      <p>Organização para validação: {pilotDiscAvailable(ctx.orgId) ? 'autorizada' : 'pendente · RGA_WORKSPACE_ID'}</p>
+      <p>DISC oficial: {real ? 'ativo · D/I/S/C em dez grupos' : 'indisponível · confira a organização e a configuração opcional'}</p>
+      <p>Piloto experimental separado: {pilotDiscAvailable(ctx.orgId) ? 'autorizada' : 'pendente · RGA_WORKSPACE_ID'}</p>
       {pilotDiscAvailable(ctx.orgId) && <><p>Canal e guarda da validação: {policy ? 'configurados' : 'aviso padrão'}</p><DiscPilotPrivacyForm notice={privacyNotice?.configured ? { contact: privacyNotice.contact, retention: privacyNotice.retention } : null} /></>}
     </section>}
     {!origin && <p role="status" className="text-sm">{discInviteBlock({ active: true, closed: false, origin, mode: null })}</p>}
-    {!test && !real && !pilot && <p className="text-sm">A emissão do questionário requer organização autorizada.</p>}
+    {!test && !real && <p className="text-sm">A emissão do questionário requer organização autorizada.</p>}
     {isAdmin(ctx) && <Link className="underline" href="/settings/ia">Configurar inteligência artificial</Link>}
     <form className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="modo" value="vagas" />
@@ -108,7 +108,7 @@ export default async function DiscPage({ searchParams }: { searchParams: Promise
       <p>{item.posting?.title} {item.posting?.clientCompany && '· ' + item.posting.clientCompany.name}</p>
       {(() => {
         const fictional = test && fictionalDiscContact(item.contact.emails);
-        const mode = fictional ? 'simulation' : real ? 'authorized' : pilot ? 'pilot' : null;
+        const mode = fictional ? 'simulation' : real ? 'authorized' : null;
         const error = discInviteBlock({ active: item.status === 'ACTIVE', closed: item.posting?.state === 'CLOSED',
           origin, mode });
         return error ? <p className="text-sm">{error}</p> :

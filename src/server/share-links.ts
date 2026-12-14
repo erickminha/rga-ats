@@ -49,12 +49,28 @@ export async function createRecruitingShare(ctx: SessionContext, scope: ShareSco
   return persistShare(ctx, scope, target.id);
 }
 
-async function persistShare(ctx: SessionContext, scope: ShareScope, id: string, selection?: SharePayload['selection']) {
+type Publication = { clientId:string; version:number; revision:string };
+async function persistShare(ctx: SessionContext, scope: ShareScope, id: string, selection?: SharePayload['selection'], publication?:Publication) {
   const { orgId } = ctx;
   const code = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + expiryDays() * DAY);
   const recordId = tokenHash(code);
   await db.$transaction(async (tx) => {
+    if (publication && selection) {
+      if (!selection.candidates.length || selection.candidates.length !== 1 || !selection.candidates[0].opinionPdfHash) {
+        throw new Error('Publicação exige uma versão de parecer por vez.');
+      }
+      const sourceId=selection.candidates[0].id;
+      const {version,revision}=publication;
+      const current=await tx.professionalOpinionVersion.findFirst({where:{version,opportunityId:sourceId,
+        assessment:{opinionDraftAt:new Date(revision),opinionFinalizedAt:{not:null},opportunity:{...publicFinalists(orgId,id),
+          posting:{orgId,clientCompanyId:publication.clientId,state:'PUBLISHED',clientCompany:{orgId,active:true}}},opinionVersions:{none:{version:{gt:version}}}}},
+        select:{version:true}});
+      if(!current) throw new Error('A versão ou o destinatário mudou.');
+      const key='Opinion:'+sourceId+':'+version;
+      await tx.googleMirror.createMany({data:[{orgId,key,sourceId,kind:'Opinion',version,revision}],skipDuplicates:true});
+      await tx.googleMirror.updateMany({where:{orgId,key,status:'FAILED'},data:{attempts:0,status:'PENDING',dueAt:new Date()}});
+    }
     await tx.shareLink.create({ data: { code: recordId, orgId, scope, targetId: id, expiresAt, selection } });
     await emitEvent(tx, {
       orgId, ...actorOf(ctx), verb: 'share.created', subjectType: scope === 'candidate' ? 'opportunity' : scope === 'shortlist' ? 'posting' : scope,
@@ -136,7 +152,7 @@ const selectionForShortlist = {
 } as const;
 
 export async function createShortlistShare(ctx: SessionContext, postingId: string, ids: string[], opinions: string[],
-  documents: { publication?: { clientId: string; version: number }; pdf?: string[]; resumes?: string[]; discs?: string[]; reviewed?: Map<string, string> } = {}) {
+  documents: { publication?: Publication; pdf?: string[]; resumes?: string[]; discs?: string[]; reviewed?: Map<string, string> } = {}) {
   if (!canManageRecruiting(ctx)) throw new Error('Seu perfil não pode apresentar finalistas.');
   const { pdf = [], resumes = [], discs = [] } = documents;
   if (!ids.length || ids.length > 30 || new Set(ids).size !== ids.length ||
@@ -173,7 +189,7 @@ export async function createShortlistShare(ctx: SessionContext, postingId: strin
       opinionPdfHash: wantsPdf ? hash([safeOpinion(assessment?.opinion), version?.version]) : undefined,
     };
   });
-  return persistShare(ctx, 'shortlist', postingId, { clientId: posting.clientCompanyId, candidates });
+  return persistShare(ctx, 'shortlist', postingId, { clientId: posting.clientCompanyId, candidates },documents.publication);
 }
 
 export async function readShortlistShare(payload: SharePayload) {

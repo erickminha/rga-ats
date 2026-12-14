@@ -25,6 +25,7 @@ enum OrgKind {
 }
 
 model Organization {
+  googleMirrors GoogleMirror[]
   id          String    @id @default(uuid())
   slug        String    @unique
   name        String
@@ -1225,6 +1226,8 @@ enum EmailStatus {
 }
 
 model EmailMessage {
+  resendId String?
+  @@unique([orgId,resendId])
   id            String       @id @default(uuid())
   orgId         String
   org           Organization @relation(fields: [orgId], references: [id])
@@ -1688,4 +1691,23 @@ model TalentDisc {
 
   @@index([orgId, contactId, createdAt])
   @@index([orgId, status])
+}
+
+model GoogleMirror {
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  key String
+  kind String
+  sourceId String
+  version Int?
+  revision String?
+  sheetRow Int?
+  status String @default("PENDING")
+  attempts Int @default(0)
+  generation Int @default(1)
+  dueAt DateTime @default(now())
+
+  @@id([orgId,key])
+  @@unique([orgId,sheetRow])
+  @@index([orgId,status,dueAt])
 }

@@ -69,7 +69,7 @@ describe.skipIf(!hasDb)('public careers portal', () => {
     });
     const person = await db.contact.create({ data: { orgId: org.id, name: 'Pessoa Fictícia' } });
     const opportunity = await db.opportunity.create({ data: { orgId: org.id, contactId: person.id, postingId: published.id, stageId: stages[0].id } });
-    expect((await buildOpportunityVars(opportunity.id)).vars.company_name).toBe(org.name);
+    expect((await buildOpportunityVars(org.id,opportunity.id)).vars.company_name).toBe(org.name);
     expect((await getLogo()).status).toBe(404);
     expect((await list(request, params)).status).toBe(200);
     const hidden = await (await list(request, params)).text();
@@ -85,7 +85,7 @@ describe.skipIf(!hasDb)('public careers portal', () => {
     await expect(setPublicClientIdentity({ ...ctx, accessRole: 'TEAM_MEMBER' }, published.id, client.id, true)).rejects.toThrow(/permissão/);
     await expect(setPublicClientIdentity(ctx, published.id, foreign.id, true)).rejects.toThrow(/indisponível/);
     await setPublicClientIdentity(ctx, published.id, client.id, true);
-    expect((await buildOpportunityVars(opportunity.id)).vars.company_name).toBe('Empresa Reservada');
+    expect((await buildOpportunityVars(org.id,opportunity.id)).vars.company_name).toBe('Empresa Reservada');
     expect(await (await list(request, params)).text()).toContain('Empresa Reservada');
     expect(await (await feed(request, params)).text()).toContain('Empresa Reservada');
     expect((await getLogo()).status).toBe(200);

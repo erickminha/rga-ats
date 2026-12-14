@@ -85,9 +85,9 @@ export function useOpinionDraft(id: string, userId: string, content: Fields, ini
           setLink(result.link);
           try {
             await navigator.clipboard.writeText(result.link);
-            setMessage('Parecer publicado. Link copiado para o WhatsApp.');
+            setMessage('Publicado no portal. Drive em fila. Link copiado para o WhatsApp.');
           } catch {
-            setMessage('Parecer publicado. Copie o link abaixo.');
+            setMessage('Publicado no portal. Drive em fila. Copie o link abaixo.');
           }
         } else setMessage(intent === 'finalize' ? 'Parecer finalizado.' : 'Rascunho salvo.');
       })

@@ -14,14 +14,19 @@ const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-zA
 
 export async function publicationTarget(ctx: SessionContext, id: string) {
   requireRecruitingAccess(ctx);
+  return findDestination(ctx.orgId, id);
+}
+
+async function findDestination(orgId: string, id: string) {
   const origin = emailPublicOrigin();
-  if (!origin || !process.env.RGA_OPINION_GOOGLE_SERVICE_ACCOUNT) return null;
-  const eligible = publicFinalists(ctx.orgId);
+  if (orgId !== process.env.RGA_WORKSPACE_ID?.trim() || !origin || !process.env.RGA_OPINION_GOOGLE_SERVICE_ACCOUNT)
+    return null;
+  const eligible = publicFinalists(orgId);
   const candidate = await db.opportunity.findFirst({
     where: {
       ...eligible,
       id,
-      posting: { orgId: ctx.orgId, state: 'PUBLISHED', clientCompany: { orgId: ctx.orgId, active: true } },
+      posting: { orgId, state: 'PUBLISHED', clientCompany: { orgId, active: true } },
     },
     select: { posting: { select: { id: true, clientCompanyId: true } } },
   });
@@ -29,7 +34,7 @@ export async function publicationTarget(ctx: SessionContext, id: string) {
   if (!job?.clientCompanyId) return null;
   let target;
   try {
-    target = JSON.parse(process.env.RGA_OPINION_DRIVE_FOLDERS || '{}')?.[ctx.orgId]?.[job.id];
+    target = JSON.parse(process.env.RGA_OPINION_DRIVE_FOLDERS || '{}')?.[orgId]?.[job.id];
   } catch {
     return null;
   }
@@ -40,15 +45,26 @@ export async function publicationTarget(ctx: SessionContext, id: string) {
 export async function publishOpinion(ctx: SessionContext, id: string, version: number, revision: string) {
   const target = await publicationTarget(ctx, id);
   if (!target) throw new Error('Destino indisponível.');
-  const { postingId, clientId, folderId, origin } = target;
+  const { postingId, clientId, origin } = target;
+  const share = await createShortlistShare(ctx, postingId, [id], [id], {
+    pdf: [id],
+    publication: { version, clientId, revision },
+  });
+  return new URL(capabilityPath('share', share.code), origin).href;
+}
+
+export async function mirrorOpinion(orgId: string, id: string, version: number, revision: string) {
+  const target = await findDestination(orgId, id);
+  if (!target) throw new Error('Destino indisponível.');
+  const { postingId, clientId, folderId } = target;
   const where = {
-    ...publicFinalists(ctx.orgId, postingId),
+    ...publicFinalists(orgId, postingId),
     id,
     posting: {
-      orgId: ctx.orgId,
+      orgId,
       state: 'PUBLISHED' as const,
       clientCompanyId: clientId,
-      clientCompany: { orgId: ctx.orgId, active: true },
+      clientCompany: { orgId, active: true },
     },
   };
   const scope = {
@@ -79,7 +95,7 @@ export async function publishOpinion(ctx: SessionContext, id: string, version: n
       },
     },
   });
-  const brand = await orgOpinionBrand(ctx.orgId);
+  const brand = await orgOpinionBrand(orgId);
   if (!row || !brand) throw new Error('Parecer indisponível.');
   const identity = textRecord(row.content);
   if (
@@ -133,7 +149,7 @@ export async function publishOpinion(ctx: SessionContext, id: string, version: n
   if (!validId(fileId)) throw new Error('Arquivo inválido.');
   const boundary = randomUUID();
   const digest = createHash('sha256')
-    .update(JSON.stringify([ctx.orgId, id, clientId, postingId, version, document.metadata, document.content]))
+    .update(JSON.stringify([orgId, id, clientId, postingId, version, document.metadata, document.content]))
     .digest('hex');
   const metadata = {
     id: fileId,
@@ -168,9 +184,4 @@ export async function publishOpinion(ctx: SessionContext, id: string, version: n
     if (!prior || prior.trashed || !prior.parents?.includes(folderId) || prior.appProperties?.digest !== digest)
       throw new Error('Arquivo divergente.');
   } else if (!upload.ok || (await upload.json()).id !== fileId) throw new Error('Publicação indisponível.');
-  const share = await createShortlistShare(ctx, postingId, [id], [id], {
-    pdf: [id],
-    publication: { version, clientId },
-  });
-  return new URL(capabilityPath('share', share.code), origin).href;
 }

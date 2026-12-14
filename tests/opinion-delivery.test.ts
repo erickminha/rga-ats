@@ -1,3 +1,4 @@
+import { processGoogleMirror } from '@/server/google-mirror';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hasDb } from './setup';
 import { createOrg } from './fixtures';
@@ -103,8 +104,12 @@ describe.skipIf(!hasDb)('parecer da entrevista ao aceite', () => {
       }
       return Response.json(metadata);
     });
-    await expect(publishOpinion(ctx, id, 1, issued.revision)).rejects.toThrow('resposta perdida');
     const token = new URL(await publishOpinion(ctx, id, 1, issued.revision)).hash.slice(1);
+    expect(reservations).toBe(0);
+    expect(await processGoogleMirror(orgId)).toMatchObject({ retry: 1 });
+    await db.googleMirror.updateMany({where:{orgId,kind:'Opinion'},data:{dueAt:new Date(0)}});
+    expect(await processGoogleMirror(orgId)).toMatchObject({ done: 1 });
+    expect(await processGoogleMirror(orgId)).toMatchObject({ done: 0 });
     expect(metadata).toMatchObject({ name: 'Parecer - Pessoa Teste.pdf', parents: ['folder00123'] });
     expect(reservations).toBe(1);
     const detail = await readShortlistShare((await resolveShare(token))!);

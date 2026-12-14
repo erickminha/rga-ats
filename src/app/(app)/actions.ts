@@ -391,13 +391,12 @@ export async function sendEmailAction(_prev: FormState, formData: FormData): Pro
     if (Number.isNaN(scheduledAt.getTime())) return { error: 'Informe um horário válido para o envio.' };
   }
 
-  // buildOpportunityVars doesn't scope by org — verify ownership first
   const owned = await db.opportunity.findFirst({
     where: { id: opportunityId, orgId: ctx.orgId },
     select: { id: true },
   });
   if (!owned) return { error: 'Registro não encontrado.' };
-  const { vars, toEmail, contactId } = await buildOpportunityVars(opportunityId);
+  const { vars, toEmail, contactId } = await buildOpportunityVars(ctx.orgId,opportunityId);
   if (!toEmail) return { error: 'O contato não tem e-mail cadastrado.' };
 
   await sendEmail({

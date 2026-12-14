@@ -76,6 +76,7 @@ describe('Instrumento DISC nativo', () => {
 });
 
 import { vi } from 'vitest';
+import { generateOpinion } from '@/server/opinion-generation';
 import { discAiConfiguration, saveDiscAiConfiguration } from '@/server/disc-ai-settings';
 import { hasDb } from './setup';
 import { candidate, createOrg } from './fixtures';
@@ -83,6 +84,26 @@ import { db } from '@/lib/db';
 import { cancelDisc, candidateDisc, createDiscInvite, createStandardDiscInvite, editDiscInterpretation, prepareDisc, recordDiscWhatsapp, reviewDisc, pilotConsentNotice, savePilotPrivacy } from '@/server/native-disc';
 
 describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
+  it('usa D/I/S/C posicional sem segredo e mantém o resultado oficial para revisão', async () => {
+    const {org,stages,admin}=await createOrg();
+    const ctx={orgId:org.id,userId:admin.id,accessRole:'ADMIN'};
+    const posting=await db.posting.create({data:{orgId:org.id,title:'Mecânico',slug:'padrao'}});
+    const {opportunity}=await candidate(org.id,stages,[[0,0]],{postingId:posting.id});
+    vi.stubEnv('RGA_WORKSPACE_ID','');
+    vi.stubEnv('RGA_DISC_APPROVED_KEY','');
+    try {
+      const invite=await createStandardDiscInvite(ctx,opportunity.id,7);
+      expect(invite).toMatchObject({simulation:false,pilot:false});
+      expect(await candidateDisc(invite.token,{answers,revision:0,submit:true})).toEqual({done:true});
+      const row=await db.nativeDisc.findFirstOrThrow({where:{opportunityId:opportunity.id,opportunity:{orgId:org.id}}});
+      expect(row.results).toMatchObject(scoreDisc(answers,provisionalKey));
+      expect(row.simulation).toBe(false);
+      await reviewDisc(ctx,row.id);
+      const opinion=await generateOpinion(ctx,opportunity.id);
+      expect(opinion.fields.behavior).toContain('D '+scoreDisc(answers,provisionalKey).D);
+    } finally {vi.unstubAllEnvs();}
+  });
+
   it('isola a chave oficial, exige D/I/S/C e bloqueia o link ao encerrar a vaga', async () => {
     const { org, stages, admin } = await createOrg();
     const ctx = { orgId: org.id, userId: admin.id, accessRole: 'ADMIN' };
@@ -117,11 +138,9 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
     try {
       await expect(createDiscInvite({ ...ctx, accessRole: 'INTERVIEWER' }, opportunity.id, 7, false, true)).rejects.toThrow();
-      await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow();
       vi.stubEnv('RGA_PRIVACY_CONTACT', '');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', '');
-      const fallbackInvite = await createStandardDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7);
-      expect(fallbackInvite).toMatchObject({ pilot: true, simulation: false });
+      const fallbackInvite = await createDiscInvite({ ...ctx, accessRole: 'TEAM_MEMBER' }, opportunity.id, 7, false, true);
       expect(await candidateDisc(fallbackInvite.token)).toMatchObject({ pilot: true, consent: { accepted: false, notice: { configured: false, contact: '' } } });
       vi.stubEnv('RGA_PRIVACY_CONTACT', 'privacidade@example.invalid');
       vi.stubEnv('RGA_DISC_PILOT_RETENTION_NOTICE', 'Política fictícia da suíte de testes.');
@@ -205,10 +224,10 @@ describe.skipIf(!hasDb)('Fluxo DISC com PostgreSQL', () => {
     vi.stubEnv('RGA_WORKSPACE_ID', org.id);
     vi.stubEnv('RGA_DISC_APPROVED_KEY', '');
     try {
-      await expect(createDiscInvite(ctx, opportunity.id, 7, false)).rejects.toThrow(/aguarda validação/);
       await expect(createDiscInvite({ ...ctx, accessRole: 'INTERVIEWER' }, opportunity.id, 7, true)).rejects.toThrow();
       await expect(createDiscInvite({ ...ctx, orgId: other.id }, opportunity.id, 7, true)).rejects.toThrow();
-      const cancelled = await createDiscInvite(ctx, opportunity.id, 7, true);
+      const cancelled = await createStandardDiscInvite(ctx, opportunity.id, 7);
+      expect(cancelled).toMatchObject({simulation:true,pilot:false});
       const first = await db.nativeDisc.findFirstOrThrow({ where: { opportunityId: opportunity.id } });
       expect(first.tokenHash).not.toContain(cancelled.token);
       await cancelDisc({ ...ctx, orgId: other.id }, first.id);

@@ -158,15 +158,15 @@ export async function mergeContacts(ctx: SessionContext, primaryId: string, dupl
       });
     }
     await tx.opportunity.updateMany({
-      where: { contactId: duplicate.id },
+      where: { orgId: ctx.orgId, contactId: duplicate.id },
       data: { contactId: primary.id },
     });
     await tx.emailMessage.updateMany({
-      where: { contactId: duplicate.id },
+      where: { orgId: ctx.orgId, contactId: duplicate.id },
       data: { contactId: primary.id },
     });
     await tx.consentRecord.updateMany({
-      where: { contactId: duplicate.id },
+      where: { orgId: ctx.orgId, contactId: duplicate.id },
       data: { contactId: primary.id },
     });
     // An import that brought in the duplicate should keep finding the person
@@ -190,13 +190,13 @@ export async function mergeContacts(ctx: SessionContext, primaryId: string, dupl
     let resume = primary.resumeFileId || !duplicate.resumeFileId ? primary : duplicate;
     if (resume === primary && primary.resumeFileId && !primary.resumeText && duplicate.resumeFileId && duplicate.resumeText) {
       const file = await tx.storedFile.findUnique({
-        where: { id: primary.resumeFileId },
+        where: { orgId: ctx.orgId, id: primary.resumeFileId },
         select: { textStatus: true, textVersion: true, textAttempts: true },
       });
       if (!file || !textPending(file)) resume = duplicate;
     }
     const updated = await tx.contact.update({
-      where: { id: primary.id },
+      where: { orgId: ctx.orgId, id: primary.id },
       data: {
         emails: union(primary.emails, duplicate.emails),
         phones: union(primary.phones, duplicate.phones),
@@ -221,12 +221,12 @@ export async function mergeContacts(ctx: SessionContext, primaryId: string, dupl
       },
     });
     // Newsletter copies follow the person; where both got the same one, keep the primary's
-    const primaryNewsletters = await tx.newsletterRecipient.findMany({ where: { contactId: primary.id }, select: { newsletterId: true } });
+    const primaryNewsletters = await tx.newsletterRecipient.findMany({ where: { orgId: ctx.orgId, contactId: primary.id }, select: { newsletterId: true } });
     await tx.newsletterRecipient.deleteMany({
-      where: { contactId: duplicate.id, newsletterId: { in: primaryNewsletters.map((r) => r.newsletterId) } },
+      where: { orgId: ctx.orgId, contactId: duplicate.id, newsletterId: { in: primaryNewsletters.map((r) => r.newsletterId) } },
     });
-    await tx.newsletterRecipient.updateMany({ where: { contactId: duplicate.id }, data: { contactId: primary.id } });
-    await tx.contact.delete({ where: { id: duplicate.id } });
+    await tx.newsletterRecipient.updateMany({ where: { orgId: ctx.orgId, contactId: duplicate.id }, data: { contactId: primary.id } });
+    await tx.contact.delete({ where: { orgId: ctx.orgId, id: duplicate.id } });
     await emitEvent(tx, {
       orgId: ctx.orgId,
       ...actorOf(ctx),
@@ -264,6 +264,7 @@ export async function importContactRows(
   rows: string[][],
   firstRow: number,
 ): Promise<CsvImportResult> {
+  requireRecruitingAccess(ctx);
   const cols = header.map((h) => h.trim().toLowerCase());
   const col = (name: string) => cols.indexOf(name);
   if (col('name') === -1) return { created: 0, skipped: 0, errors: ['Missing required "name" column.'] };
@@ -277,6 +278,7 @@ export async function importContactRows(
       name: cell('name'),
       email: cell('email').toLowerCase(),
       phone: cell('phone'),
+      cpf: cell('cpf').replace(/\D/g, ''),
       headline: cell('headline'),
       location: cell('location'),
       tags: cell('tags') ? cell('tags').split(';').map((t) => t.trim()).filter(Boolean) : [],
@@ -285,54 +287,62 @@ export async function importContactRows(
 
   const phones = parsed.map(r => phoneDigits(r.phone)).filter(p => p.length >= 8);
   const emails = [...new Set(parsed.map((r) => r.email).filter(Boolean))];
-  const taken = new Set<string>();
-  if (emails.length || phones.length) {
-    const rows = await db.$queryRaw<{ key: string }[]>`
-      SELECT unnest(public.rga_identity(emails, phones, "careerProfile")) AS key FROM "Contact"
-      WHERE "orgId" = ${ctx.orgId} AND NOT "isAnonymized"
-        AND public.rga_identity(emails, phones, "careerProfile") && public.rga_identity(${emails}::text[],${phones}::text[],NULL)`;
-    for (const { key } of rows) taken.add(key);
-  }
-
-  const contacts: {
-    id: string;
-    orgId: string;
-    name: string;
-    headline: string | null;
-    location: string | null;
-    emails: string[];
-    phones: string[];
-    tags: string[];
-  }[] = [];
-  for (const r of parsed) {
-    if (!r.name) {
-      if (!r.blank) result.errors.push(`Row ${r.line}: missing name.`);
-      continue;
+  await db.$transaction(async tx=>{
+    const taken = new Set<string>();
+    const cpfs = parsed.filter(r => r.cpf.length === 11).map(r => 'c:' + r.cpf);
+    if (emails.length || phones.length || cpfs.length) {
+      // Match the lock order used by manual applications and concurrent CSV batches.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(CASE WHEN left(k,2)='e:'
+          THEN 'apply:' || ${ctx.orgId} || ':' || substr(k,3)
+          ELSE 'identity:' || ${ctx.orgId} || ':' || k END))
+        FROM (SELECT DISTINCT unnest(public.rga_identity(${emails}::text[],${phones}::text[],NULL) || ${cpfs}::text[]) AS k ORDER BY k) keys`;
+      const rows = await tx.$queryRaw<{ key: string }[]>`
+        SELECT unnest(public.rga_identity(emails, phones, "careerProfile")) AS key FROM "Contact"
+        WHERE "orgId" = ${ctx.orgId} AND NOT "isAnonymized"
+          AND public.rga_identity(emails, phones, "careerProfile") && (public.rga_identity(${emails}::text[],${phones}::text[],NULL) || ${cpfs}::text[])`;
+      for (const { key } of rows) taken.add(key);
     }
-    const phone = phoneDigits(r.phone);
-    const keys = [r.email && 'e:' + r.email, phone.length >= 8 && 'p:' + phone].filter(Boolean) as string[];
-    if (keys.some(k => taken.has(k))) {
-      result.skipped++;
-      continue;
-    }
-    keys.forEach(k => taken.add(k));
-    contacts.push({
-      id: crypto.randomUUID(),
-      orgId: ctx.orgId,
-      name: capName(r.name),
-      headline: r.headline || null,
-      location: r.location || null,
-      emails: r.email ? [r.email] : [],
-      phones: r.phone ? [r.phone] : [],
-      tags: r.tags,
-    });
-  }
 
-  if (contacts.length) {
-    const { actorType, actorId } = actorOf(ctx);
-    await db.$transaction([
-      db.contact.createMany({ data: contacts }),
-      db.event.createMany({
+    const contacts: {
+      id: string;
+      orgId: string;
+      name: string;
+      headline: string | null;
+      location: string | null;
+      emails: string[];
+      phones: string[];
+      careerProfile?: { cpf: string };
+      tags: string[];
+    }[] = [];
+    for (const r of parsed) {
+      if (!r.name) {
+        if (!r.blank) result.errors.push(`Row ${r.line}: missing name.`);
+        continue;
+      }
+      const phone = phoneDigits(r.phone);
+      const keys = [r.cpf.length === 11 && 'c:' + r.cpf, r.email && 'e:' + r.email, phone.length >= 8 && 'p:' + phone].filter(Boolean) as string[];
+      if (keys.some(k => taken.has(k))) {
+        result.skipped++;
+        continue;
+      }
+      keys.forEach(k => taken.add(k));
+      contacts.push({
+        id: crypto.randomUUID(),
+        orgId: ctx.orgId,
+        name: capName(r.name),
+        headline: r.headline || null,
+        location: r.location || null,
+        emails: r.email ? [r.email] : [],
+        phones: r.phone ? [r.phone] : [],
+        ...(r.cpf.length === 11 ? { careerProfile: { cpf: r.cpf } } : {}),
+        tags: r.tags,
+      });
+    }
+
+    if (contacts.length) {
+      const { actorType, actorId } = actorOf(ctx);
+      await tx.contact.createMany({ data: contacts });
+      await tx.event.createMany({
         data: contacts.map((c) => ({
           orgId: ctx.orgId,
           actorType,
@@ -342,11 +352,11 @@ export async function importContactRows(
           subjectId: c.id,
           payload: { name: c.name, via: 'csv_import' },
         })),
-      }),
-    ]);
-  }
-  result.created = contacts.length;
-  if (contacts.length) invalidateContactCounts(ctx.orgId);
+      });
+    }
+    result.created = contacts.length;
+  });
+  if (result.created) invalidateContactCounts(ctx.orgId);
   return result;
 }
 

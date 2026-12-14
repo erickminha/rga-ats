@@ -125,7 +125,7 @@ function ReminderButton({ ids }: { ids: string[] }) {
         }
         setMessage(sent + ' lembrete(s) enviado(s). ' + (ids.length - sent) + ' sem envio. Confira o histórico e o limite diário.');
       } catch { setMessage('Não foi possível confirmar todos os envios. Confira o histórico antes de repetir.'); }
-    })}>{working ? 'Enviando…' : 'Cobrar pendentes (' + ids.length + ')'}</button>
+    })}>{working ? 'Enviando…' : 'Cobrar DISC pendentes (' + ids.length + ')'}</button>
     <p role="status" className="text-sm">{message}</p>
   </div>;
 }

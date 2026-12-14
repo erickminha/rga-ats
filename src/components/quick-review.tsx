@@ -17,7 +17,7 @@ function Resume({ row, terms }: { row: Row; terms: string[] }) {
     if (!pdf || !row.pdf) return;
     let object = '';
     const controller = new AbortController();
-    fetch('/api/files/' + encodeURIComponent(row.pdf), { signal: controller.signal, cache: 'no-store', redirect: 'error' })
+    fetch('/api/files/' + encodeURIComponent(row.pdf) + '?stream', { signal: controller.signal, cache: 'no-store', redirect: 'error' })
       .then(async response => {
         const blob = await response.blob();
         if (!response.ok || blob.type !== 'application/pdf') throw new Error();

@@ -38,5 +38,5 @@ export function hasSensitiveSearchCriteria(value: string) {
 }
 
 export function isWorkflowQuestion(question: string) {
-  return /\b(?:disc|entrevistas?|entrevistad[oa]s?|parecer(?:es)?|referencias?|sem movimentacao)\b/.test(fold(question));
+  return /\b(?:disc|entrevistas?|entrevistad[oa]s?|parecer(?:es)?|referencias?|sem movimentacao|etapas?|funil|triagem|parad[oa]s?|finalistas?|candidatos? (?:na|da|em|de) (?:vaga|cidade|uf))\b/.test(fold(question));
 }

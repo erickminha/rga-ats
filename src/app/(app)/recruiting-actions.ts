@@ -1,5 +1,7 @@
 'use server';
 
+import { after } from 'next/server';
+import { processGoogleMirror } from '@/server/google-mirror';
 import { generateOpinion } from '@/server/opinion-generation';
 import { publicationTarget, publishOpinion } from '@/server/opinion-publication';
 import { revalidatePath } from 'next/cache';
@@ -109,7 +111,11 @@ export async function saveOpinionAction(id: string, form: FormData) {
   }
   let link;
   if (publish && saved.version) {
-    try { link = await publishOpinion(ctx, id, saved.version, saved.revision); }
+    try {
+      link = await publishOpinion(ctx, id, saved.version, saved.revision);
+      const key = 'Opinion:' + id + ':' + saved.version;
+      after(async () => { await processGoogleMirror(ctx.orgId, key); });
+    }
     catch { return { ...saved, error: 'Versão emitida. Publicação pendente. Confira a etapa de finalista e o acesso ao Drive e tente novamente.' }; }
   }
   if (intent !== 'auto') revalidatePath('/postings/[id]', 'page');
