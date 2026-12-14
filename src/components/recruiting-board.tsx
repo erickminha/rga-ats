@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { refreshBoardDisc } from '@/app/(app)/operational-stage-actions';
+import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { MapPin, Mail, Phone } from 'lucide-react';
 import type { StageType } from '@prisma/client';
@@ -13,7 +14,40 @@ import { confirmStageMovement } from '@/lib/stage-movement';
 
 type BoardStage = { id: string; name: string; type: StageType; disabled?: boolean; excludedPostingIds?: string[]; rows: PipelineRow[]; hasMore: boolean };
 
-export function RecruitingBoard({ stages, query }: { stages: BoardStage[]; query: string }) {
+export function RecruitingBoard({ initial, stages, query }: { initial: Record<string,string>; stages: BoardStage[]; query: string }) {
+  const [badges, setBadges] = useState(initial);
+  useEffect(() => {
+    setBadges(initial);
+    let ids = Object.keys(initial).filter(id => initial[id] === 'Pendente');
+    if (!ids.length) return;
+    let busy = false;
+    let disposed = false;
+    async function refresh() {
+      if (busy || document.hidden || !ids.length) return;
+      busy = true;
+      try {
+        const next: Record<string,string> = {};
+        for (let i = 0; i < ids.length; i += 500) Object.assign(next, await refreshBoardDisc(ids.slice(i, i + 500)));
+        if (disposed) return;
+        const previousIds = ids;
+        setBadges(current => {
+          const updated = { ...current };
+          for (const id of previousIds) delete updated[id];
+          return { ...updated, ...next };
+        });
+        ids = ids.filter(id => next[id] === 'Pendente');
+      } catch {
+        // Retry on the next visible tick.
+      } finally { busy = false; }
+    }
+    const timer = window.setInterval(refresh, 12000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [initial]);
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
   function move(id: string, target: BoardStage) {
@@ -52,6 +86,7 @@ export function RecruitingBoard({ stages, query }: { stages: BoardStage[]; query
               {row.phone && <a className="inline-flex items-center gap-1 rounded-field border border-line px-2 py-1 hover:text-brand" href={`tel:${row.phone.replace(/[^+\d]/g, '')}`}><Phone size={13} />{row.phone}</a>}
               {row.email && <a className="inline-flex items-center gap-1 rounded-field border border-line px-2 py-1 hover:text-brand" href={`mailto:${row.email}`} aria-label={`Enviar e-mail para ${row.name}`}><Mail size={13} /> E-mail</a>}
             </div>}
+            {badges[row.id] && <p aria-live="polite" className="mb-2 w-fit rounded-lg bg-muted px-2 py-1 text-xs font-semibold text-ink">DISC: {badges[row.id]}</p>}
             {stage.type !== 'HIRED' && <StageSelect opportunityId={row.id} currentStageId={stage.id} postingId={row.postingId} stages={stages} onSurface quickAdvance />}
           </div>)}
         </div>

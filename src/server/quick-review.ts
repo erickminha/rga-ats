@@ -1,3 +1,4 @@
+import { mailReady, discStages } from './stage-automation';
 import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { requireRecruitingAccess, type SessionContext } from '@/lib/session';
@@ -35,10 +36,6 @@ export async function nextReview(ctx: SessionContext, postingId: string, skip: s
     text: cv && !valid ? null : cv?.resumeContent || (!row.applicationResume || cv?.id === row.contact.resumeFile?.id ? row.contact.resumeText : null) };
 }
 
-export function mailReady() {
-  return Boolean(process.env.SMTP_URL?.trim() || (process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()));
-}
-
 async function bankReason(orgId: string) {
   const reason = await db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'bank:' + orgId}))`;
@@ -72,7 +69,7 @@ export async function decideReview(ctx: SessionContext, postingId: string, id: s
   const email = row.contact.emails[0];
   if (row.contact.emailOptOutAt || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.invalid$/i.test(email)) throw new DiscInviteError('Confira o e-mail do candidato.');
   const stage = await db.stage.findFirst({ where: { ...availableStageWhere(orgId, postingId), type: 'ONSITE',
-    name: { in: ['Avaliação DISC', 'DISC'], mode: 'insensitive' } } });
+    name: { in: discStages, mode: 'insensitive' } } });
   if (!stage) throw new DiscInviteError('Habilite a etapa Avaliação DISC nesta vaga.');
   const invite = await createDiscInvite(ctx, id, 7, false, false, expected);
   try {

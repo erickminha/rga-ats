@@ -4,7 +4,7 @@ import { navigation } from '@/lib/i18n/pt-BR/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { ChevronDown, LogOut } from 'lucide-react';
 import { RgaDashboard, RgaJobs, RgaPipeline, RgaTalents, RgaClients, RgaInterviews, RgaTasks, RgaReports, RgaReview, RgaReferrals, RgaSettings, RgaSearch, RgaMore, RgaDisc, RgaAi } from '@/components/ui/rga-icons';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
@@ -12,26 +12,26 @@ import { Avatar } from '@/components/ui/orb';
 import { AskBox } from '@/components/ask-box';
 
 /** Items the mobile floating nav shows directly; the rest live under More. */
-const MOBILE_PRIMARY = ['/dashboard', '/postings', '/pipeline', '/contacts'];
+const MOBILE_PRIMARY = ['/postings', '/contacts', '/clients', '/tasks'];
 
 // Institutional blue from the RGA palette, used on the selection outline.
 const activeAccent = 'ring-1 ring-inset ring-[#1581c9]';
 
-const groups = ['Operação', 'Avaliações', 'Gestão'] as const;
+const groups = ['Vagas & Funil', 'Banco de Talentos', 'Clientes & Contratos', 'Operação & Pendências'] as const;
 
 const menu = [
-  { href: '/dashboard', label: 'Painel', short: 'Painel', icon: RgaDashboard, group: 'Operação' },
-  { href: '/postings', label: 'Vagas', short: 'Vagas', icon: RgaJobs, group: 'Operação' },
-  { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'Operação' },
-  { href: '/contacts', label: 'Banco de talentos', short: 'Talentos', icon: RgaTalents, group: 'Operação' },
-  { href: '/clients', label: 'Empresas clientes', short: 'Empresas', icon: RgaClients, group: 'Gestão' },
-  { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'Operação' },
-  { href: '/disc', label: 'Central DISC', short: 'DISC', icon: RgaDisc, group: 'Avaliações' },
-  { href: '/tasks', label: 'Tarefas', short: 'Tarefas', icon: RgaTasks, group: 'Operação' },
-  { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'Gestão' },
-  { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'Operação' },
-  { href: '/referrals', label: 'Indicações', short: 'Indicações', icon: RgaReferrals, group: 'Operação' },
-  { href: '/settings', label: 'Configurações', short: 'Config.', icon: RgaSettings, group: 'Gestão' },
+  { href: '/dashboard', label: 'Painel', short: 'Painel', icon: RgaDashboard, group: 'Operação & Pendências' },
+  { href: '/postings', label: 'Vagas & Funil', short: 'Vagas', icon: RgaJobs, group: 'Vagas & Funil' },
+  { href: '/pipeline', label: 'Funil de recrutamento', short: 'Funil', icon: RgaPipeline, group: 'Vagas & Funil' },
+  { href: '/contacts', label: 'Banco de Talentos', short: 'Talentos', icon: RgaTalents, group: 'Banco de Talentos' },
+  { href: '/clients', label: 'Clientes & Contratos', short: 'Empresas', icon: RgaClients, group: 'Clientes & Contratos' },
+  { href: '/interviews', label: 'Entrevistas', short: 'Agenda', icon: RgaInterviews, group: 'Vagas & Funil' },
+  { href: '/disc', label: 'Avaliações DISC', short: 'DISC', icon: RgaDisc, group: 'Banco de Talentos' },
+  { href: '/tasks', label: 'Operação & Pendências', short: 'Operação', icon: RgaTasks, group: 'Operação & Pendências' },
+  { href: '/reports', label: 'Relatórios', short: 'Relatórios', icon: RgaReports, group: 'Operação & Pendências' },
+  { href: '/review', label: 'Revisão de candidaturas', short: 'Revisão', icon: RgaReview, group: 'Vagas & Funil' },
+  { href: '/referrals', label: 'Indicações', short: 'Indicações', icon: RgaReferrals, group: 'Banco de Talentos' },
+  { href: '/settings', label: 'Configurações', short: 'Config.', icon: RgaSettings, group: 'Operação & Pendências' },
 ];
 
 export function Sidebar({
@@ -92,7 +92,8 @@ export function Sidebar({
   // vertical). It moves on click, before the route resolves, so nav feels instant.
   const pendingLabel = nav.find(({ href }) => href === pendingHref)?.label;
 
-  const primary = nav.filter((n) => MOBILE_PRIMARY.includes(n.href));
+  const primary = MOBILE_PRIMARY.flatMap(href => nav.filter(n => n.href === href));
+  const [expanded, setExpanded] = useState<string>(() => nav.find(item => isActive(item.href))?.group ?? groups[0]);
   const overflow = nav.filter((n) => !MOBILE_PRIMARY.includes(n.href));
 
   return (
@@ -119,18 +120,24 @@ export function Sidebar({
           <span className="min-w-0 flex-1"><span className="block text-sm font-bold">Assistente IA</span><span className="block text-xs text-white/85">{aiEnabled ? 'Consultar registros' : 'Busca disponível · IA não configurada'}</span></span>
         </button>
         <nav aria-label={navigation.main} className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
-          {groups.map((group) => (
-            <div key={group} className="grid gap-1">
-              <p className="px-3 pb-1 text-xs font-bold text-[#a6b8ce]">{group}</p>
-              {nav.filter((item) => item.group === group).map(({ href, label, icon: Icon }) => (
-                <Link key={href} href={href} onNavigate={() => go(href)} aria-current={isActive(href) ? 'page' : undefined}
-                  data-pending={pendingHref === href || undefined}
-                  className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#dae5f2] transition-colors hover:bg-[#27384b]">
-                  <Icon size={22} strokeWidth={1.65} className="shrink-0" />{label}
+          {primary.map(({ href, label, group, icon: Icon }) => {
+            const children = overflow.filter(item => item.group === group);
+            const active = isActive(href) || children.some(item => isActive(item.href));
+            return <div key={href}>
+              <div className={cn('flex items-center rounded-lg text-sm text-white',active && 'bg-[#304560]')}>
+                <Link href={href} className="flex min-h-11 flex-1 items-center gap-2 px-2 font-semibold" onNavigate={() => go(href)} aria-current={isActive(href) ? 'page' : undefined}>
+                  <Icon size={20} className="shrink-0"/>{label}
                 </Link>
-              ))}
-            </div>
-          ))}
+                {!!children.length && <button type="button" className="grid size-10 place-items-center rounded-lg hover:bg-white/10"
+                  aria-label={'Opções de ' + label} aria-expanded={expanded === group} onClick={() => setExpanded(expanded === group ? '' : group)}>
+                  <ChevronDown size={16} className={expanded === group ? 'rotate-180' : ''}/>
+                </button>}
+              </div>
+              {expanded === group && children.map(item => <Link key={item.href} href={item.href} onNavigate={() => go(item.href)}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+                className="ml-4 block border-l border-white/20 px-4 py-2 text-sm text-[#dae5f2] hover:text-white">{item.label}</Link>)}
+            </div>;
+          })}
         </nav>
         <div role="group" aria-label={navigation.account} className="m-3 flex items-center gap-3 rounded-xl border border-[#35445a] bg-[#202c3b] p-2.5">
           <Avatar name={user.name || user.email} size={32} />
@@ -148,7 +155,7 @@ export function Sidebar({
 
       {/* Mobile: floating white pill nav — icon over an 11px label */}
       <nav aria-label={navigation.main} className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 md:hidden">
-        <div className="grid w-full max-w-sm grid-cols-6 items-center gap-0.5 rounded-2xl border border-line bg-surface p-1.5 shadow-float">
+        <div style={{gridTemplateColumns: `repeat(${primary.length + 2}, minmax(0,1fr))`}} className="grid w-full max-w-sm items-center gap-0.5 rounded-2xl border border-line bg-surface p-1.5 shadow-float">
           {primary.map(({ href, short, icon: Icon }) => {
             const active = isActive(href);
             return (
@@ -198,7 +205,7 @@ export function Sidebar({
                 className="menu-animate z-[350] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[200px] overflow-y-auto rounded-card bg-surface p-1 shadow-float"
               >
                 <DropdownMenu.Item onSelect={() => { searchFromMore.current = true; }} className="flex items-center gap-3 min-h-11 rounded-field px-3 py-2 text-sm outline-none data-[highlighted]:bg-muted"><RgaSearch size={20} /> Busca global</DropdownMenu.Item>
-                {groups.map((group) => (
+                {groups.filter(group => overflow.some(item => item.group === group)).map((group) => (
                   <DropdownMenu.Group key={group}>
                     <DropdownMenu.Label className="px-3 pt-2 text-xs font-semibold text-ink-2">{group}</DropdownMenu.Label>
                     {overflow.filter((item) => item.group === group).map(({ href, label, icon: Icon }) => (

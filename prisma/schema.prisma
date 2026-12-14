@@ -328,6 +328,7 @@ model Opportunity {
   // Snoozed candidates are hidden from the pipeline until this passes
   snoozedUntil    DateTime?
   stageChangedAt  DateTime          @default(now())
+  finalistClientId String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
@@ -1509,6 +1510,8 @@ model CaseStudy {
 
 
 model NativeDisc {
+  reminderDueAt DateTime?
+  @@index([reminderDueAt])
   id String @id @default(uuid())
   opportunityId String
   opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)

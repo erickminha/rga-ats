@@ -1,3 +1,4 @@
+import { stageEntry, inviteOnEntry } from './stage-automation';
 import { knownContact } from '@/server/contact-identity';
 import { maybeAutoSendSchedulingLink } from '@/server/scheduling';
 import { emailPublicOrigin } from '@/lib/base-url';
@@ -113,12 +114,13 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
         subjectId: opportunity.id,
         payload: { contactName: contact.name, stageName: stage.name },
       });
-      return opportunity;
+      return { opportunity, invite: await stageEntry(tx, ctx, opportunity, stage.name) };
     });
     linked = true;
+    if (created.invite) await inviteOnEntry(ctx, created.opportunity);
     invalidatePipelineCounts(ctx.orgId);
     invalidateContactCounts(ctx.orgId);
-    return created;
+    return created.opportunity;
   } finally {
     if (resume && !linked) await discardUnlinkedFile(ctx.orgId, resume.file.id).catch(() => undefined);
   }
@@ -191,7 +193,7 @@ export async function moveStage(
     const updated = await tx.opportunity.update({
       where: { orgId:ctx.orgId, id: opportunity.id },
       data: {
-        stageId: toStage.id,
+        stageId: toStage.id, finalistClientId: null,
         stageChangedAt: new Date(),
         status: correctHire ? 'ACTIVE' : hiring ? 'HIRED' : current.status,
         ...(hiredAt || correctHire ? { hiredAt } : {}),
@@ -220,12 +222,14 @@ export async function moveStage(
         to: toStage.name,
       },
     });
-    return { updated, destination: toStage };
+    const invite = !correctHire && await stageEntry(tx, ctx, updated, toStage.name);
+    return { updated, destination: toStage, invite };
   });
   if (invalidate) invalidatePipelineCounts(ctx.orgId);
 
   const origin = emailPublicOrigin();
-  if (origin && result.destination && !correctHire) {
+  if (result.invite) await inviteOnEntry(ctx, result.updated);
+  else if (origin && result.destination && !correctHire) {
     await maybeAutoSendSchedulingLink(ctx, opportunityId, result.destination, origin);
   }
   return result.updated;
@@ -306,7 +310,7 @@ export async function archiveOpportunity(
 
 export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: string, stageId?: string) {
   requireRecruitingAccess(ctx);
-  const updated = await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const opportunity = await tx.opportunity.findFirst({
       where: { id: opportunityId, orgId: ctx.orgId },
       include: { contact: true },
@@ -315,7 +319,7 @@ export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: s
 
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId)) throw new Error('Cadastro anonimizado.');
     const current = await tx.opportunity.findUniqueOrThrow({ where: { orgId:ctx.orgId, id: opportunity.id }, include: { stage: true } });
-    if (current.status !== 'ARCHIVED') return current;
+    if (current.status !== 'ARCHIVED') return { updated: current, invite: false };
     const stage = stageId || current.stage.type === 'HIRED' ? await tx.stage.findFirst({
       where: { ...availableStageWhere(ctx.orgId, current.postingId), type: { not: 'HIRED' }, ...(stageId ? { id: stageId } : {}) },
       orderBy: { order: 'asc' },
@@ -325,7 +329,7 @@ export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: s
     const updated = await tx.opportunity.update({
       where: { orgId:ctx.orgId, id: opportunity.id },
       data: {
-        status: 'ACTIVE', archiveReasonId: null, archivedAt: null, hiredAt: null,
+        status: 'ACTIVE', finalistClientId: null, archiveReasonId: null, archivedAt: null, hiredAt: null,
         ...(changedStage ? { stageId: stage.id, stageChangedAt: new Date() } : {}),
       },
     });
@@ -345,10 +349,11 @@ export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: s
       subjectId: opportunity.id,
       payload: { contactName: opportunity.contact.name, from: current.stage.name, to: stage.name },
     });
-    return updated;
+    return { updated, invite: await stageEntry(tx, ctx, updated, stage.name) };
   });
   invalidatePipelineCounts(ctx.orgId);
-  return updated;
+  if (result.invite) await inviteOnEntry(ctx, result.updated);
+  return result.updated;
 }
 
 export async function addNote(ctx: SessionContext, opportunityId: string, body: string) {

@@ -164,7 +164,7 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
       NOT: { recruitingAssessment: { disc: { path: ['complete'], equals: true } } },
     } })) throw new DiscInviteError('A participação mudou ou já possui DISC. Confira o perfil.');
     if (!simulation && 'mapping' in key) await checkImmutableKey(tx, ctx.orgId, key);
-    await tx.nativeDisc.updateMany({ where: { opportunityId, opportunity: { orgId: ctx.orgId }, submittedAt: null, cancelledAt: null, ...(pilot ? { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } } : { OR: [{ simulation: false }, { simulation: true, NOT: { scoringKey: { path: ['version'], equals: pilotDiscVersion } } }] }) }, data: { cancelledAt: new Date() } });
+    await tx.nativeDisc.updateMany({ where: { opportunityId, opportunity: { orgId: ctx.orgId }, submittedAt: null, cancelledAt: null, ...(pilot ? { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } } : { OR: [{ simulation: false }, { simulation: true, NOT: { scoringKey: { path: ['version'], equals: pilotDiscVersion } } }] }) }, data: { cancelledAt: new Date(), reminderDueAt: null } });
     const invite = await tx.nativeDisc.create({ data: {
       opportunityId, createdById: ctx.userId!, tokenHash: fingerprint(token), expiresAt,
       questionnaireVersion, scoringKey: key, simulation,
@@ -187,23 +187,23 @@ export function discQuestionnaireMessage(name: string, title: string, url: strin
     '. Participar ou recusar não interfere na sua candidatura. Acesse ' + url;
 }
 
-export async function emailDisc(ctx: SessionContext, token: string, origin: string) {
+export async function emailDisc(ctx: SessionContext, token: string, origin: string, stageId?: string) {
   requireRecruitingAccess(ctx);
   if (!ctx.userId || typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new Error('Convite inválido.');
   const row = await db.nativeDisc.findFirst({ where: {
     tokenHash: fingerprint(token), cancelledAt: null, submittedAt: null, expiresAt: { gt: new Date() },
-    opportunity: { orgId: ctx.orgId, ...available(ctx.orgId), status: 'ACTIVE', posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } },
+    opportunity: { orgId: ctx.orgId, stageId, ...available(ctx.orgId), status: 'ACTIVE', posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } },
   }, select: { id: true, simulation: true, scoringKey: true, opportunityId: true, opportunity: { select: {
-    posting: { select: { title: true } }, contact: { select: { name: true, emails: true } },
+    posting: { select: { title: true } }, contact: { select: { name: true, emailOptOutAt: true, emails: true } },
   } } } });
   const recipient = row?.opportunity.contact.emails[0];
   const pilot = !!row?.simulation && isPilotDiscKey(row.scoringKey) && pilotDiscAvailable(ctx.orgId);
-  if (!row || (!pilot && (row.simulation || !authorizedDiscKey(row.scoringKey) || !realDiscAvailable(ctx.orgId))) || !row.opportunity.posting || !recipient || recipient.toLowerCase().endsWith('.invalid') ||
+  if (!row || (!pilot && (row.simulation || !authorizedDiscKey(row.scoringKey) || !realDiscAvailable(ctx.orgId))) || !row.opportunity.posting || row.opportunity.contact.emailOptOutAt || !recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.toLowerCase().endsWith('.invalid') ||
     !await reserveRequest('disc-email', [row.id], 3, 3600000)) throw new Error('Envio indisponível.');
   await sendDiscEmail(ctx, row.opportunityId, { toEmail: recipient, subject: 'Convite para avaliação DISC · RGA ATS',
     body: (pilot ? discQuestionnaireMessage : discMessage)(row.opportunity.contact.name, row.opportunity.posting.title, origin + '/avaliacao-disc#' + token) });
   await db.$transaction(async tx => {
-    await tx.nativeDisc.updateMany({ where: { id: row.id, opportunity:{orgId:ctx.orgId} }, data: { emailedAt: new Date() } });
+    await tx.nativeDisc.updateMany({ where: { id: row.id, opportunity:{orgId:ctx.orgId} }, data: { emailedAt: new Date(), reminderDueAt: row.simulation ? null : new Date(Date.now() + 48 * 3600000) } });
     await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: pilot ? 'disc.pilot_emailed' : 'disc.emailed', subjectType: 'opportunity',
       subjectId: row.opportunityId, payload: { assessmentId: row.id } });
   });
@@ -214,7 +214,7 @@ export async function cancelDisc(ctx: SessionContext, id: string) {
   await db.$transaction(async tx => {
     const row = await tx.nativeDisc.findFirst({ where: { id, opportunity: { orgId: ctx.orgId } }, select: { opportunityId: true, simulation: true, scoringKey: true } });
     if (!row) return;
-    const updated = await tx.nativeDisc.updateMany({ where: { id, opportunity:{orgId:ctx.orgId}, submittedAt: null, cancelledAt: null }, data: { cancelledAt: new Date() } });
+    const updated = await tx.nativeDisc.updateMany({ where: { id, opportunity:{orgId:ctx.orgId}, submittedAt: null, cancelledAt: null }, data: { cancelledAt: new Date(), reminderDueAt: null } });
     if (updated.count) await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: row.simulation && isPilotDiscKey(row.scoringKey) ? 'disc.pilot_cancelled' : 'disc.cancelled', subjectType: 'opportunity',
       subjectId: row.opportunityId, payload: { assessmentId: id } });
   });
@@ -281,7 +281,7 @@ export async function candidateDisc(token: string, change?: CandidateDiscChange)
       if (!await lockIdentifiableContact(tx, orgId, contactId)) return false;
       const update = await tx.nativeDisc.updateMany({
         where: { ...eligible, revision },
-        data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results } : {}) },
+        data: { answers, revision: { increment: 1 }, ...(results ? { submittedAt: new Date(), results, reminderDueAt: null } : {}) },
       });
       if (update.count && submit) await emitEvent(tx, { orgId, actorType: 'candidate', actorId: contactId,
         verb: pilot ? 'disc.pilot_submitted' : 'disc.submitted', subjectType: 'opportunity', subjectId: row.opportunityId, payload: { assessmentId: row.id, ...(pilot ? { pilot: true, consentVersion: pilotDiscConsentVersion } : {}), ...(!pilot && repeated ? { quality: inconclusive ? 'inconclusive' : 'attention' } : {}) } });

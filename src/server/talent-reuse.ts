@@ -1,3 +1,5 @@
+import type { Opportunity } from '@prisma/client';
+import { stageEntry, inviteOnEntry } from './stage-automation';
 import { assistantProvider } from './assistant-provider';
 import { resumeParserConfig } from './resume-parse/config';
 import { structuredResume } from './resume-upload';
@@ -49,7 +51,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
           extracted.set(file.id, { text: file.resumeContent, data: await structuredResume(orgId, file.resumeContent) });
     }
   }
-  const outcome = await db.$transaction(
+  const { result, invites } = await db.$transaction(
     async (tx) => {
       const [posting] = await tx.$queryRaw<{ id: string; title: string }[]>`
       SELECT id, title FROM "Posting" WHERE id = ${postingId} AND "orgId" = ${ctx.orgId} AND state <> 'CLOSED' FOR SHARE
@@ -59,6 +61,7 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
         where: { ...availableStageWhere(ctx.orgId, postingId), id: stageId, type: { not: 'HIRED' } },
       });
       if (!stage) throw new TalentProfileError('Escolha uma etapa inicial anterior à contratação.');
+      const invites: Opportunity[] = [];
       const result = { created: 0, alreadyLinked: 0, unavailable: 0, invalidFile: 0 };
       for (const person of [...people].sort((a, b) => a.id.localeCompare(b.id))) {
         if (!(await lockIdentifiableContact(tx, ctx.orgId, person.id))) {
@@ -145,13 +148,15 @@ export async function reuseTalents(ctx: SessionContext, postingId: string, stage
           subjectId: opportunity.id,
           payload: { stageName: stage.name, postingId, source: 'Banco de talentos' },
         });
+        if (await stageEntry(tx, ctx, opportunity, stage.name)) invites.push(opportunity);
         result.created++;
       }
-      return result;
+      return { result, invites };
     },
     { timeout: 15_000 },
   );
   invalidateContactCounts(ctx.orgId);
   invalidatePipelineCounts(ctx.orgId);
-  return outcome;
+  for (const row of invites) await inviteOnEntry(ctx, row);
+  return result;
 }

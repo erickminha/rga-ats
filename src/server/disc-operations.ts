@@ -1,3 +1,6 @@
+import { hasRecruitingRole } from '@/lib/recruiting-role';
+import { discStages, mailReady } from './stage-automation';
+import { dimensions, discProfile, type Scores } from '@/lib/native-disc';
 import { z } from 'zod';
 import { statesBR } from '@/lib/talent-profile';
 import { operationalConditions, operationalLabels } from './operational-pipeline';
@@ -8,7 +11,6 @@ import { authorizedDiscKey } from '@/lib/native-disc';
 import { assistantProvider, directChat } from './assistant-provider';
 import { realDiscAvailable } from './native-disc';
 import { actorOf, emitEvent } from './events';
-import { mailReady } from './quick-review';
 import { reserveRequest } from './request-limit';
 import { sendDiscEmail } from './email';
 import type { CorpusAnswer } from './ai';
@@ -285,4 +287,46 @@ export async function remindPending(ctx: SessionContext, ids: string[]) {
     );
   }
   return sent;
+}
+
+export async function processDiscReminders(orgId: string) {
+  if (!orgId || !mailReady() || !realDiscAvailable(orgId)) return 0;
+  const pending = discScope(orgId, true);
+  const where = {
+    AND: [pending], reminderDueAt: { lte: new Date() },
+    opportunity: { orgId, stage: { orgId, name: { in: discStages, mode: 'insensitive' as const } } },
+  };
+  const due = await db.nativeDisc.findMany({ where, take: 25, orderBy: { reminderDueAt: 'asc' },
+    select: { id: true, createdById: true, reminderDueAt: true } });
+  let sent = 0;
+  for (const row of due) {
+    const actor = await db.user.findFirst({ where: { orgId, id: row.createdById, deactivatedAt: null },
+      select: { accessRole: true } });
+    const claim = await db.nativeDisc.updateMany({ where: { ...where, id: row.id, reminderDueAt: row.reminderDueAt },
+      data: { reminderDueAt: null } });
+    if (!claim.count || !actor || !hasRecruitingRole(actor.accessRole)) continue;
+    sent += await remindPending({ orgId, userId: row.createdById, accessRole: actor.accessRole }, [row.id]);
+  }
+  return sent;
+}
+
+export async function boardDisc(orgId: string, ids: string[]) {
+  const badges: Record<string,string> = {};
+  if (!ids.length) return badges;
+  const rows = await db.nativeDisc.findMany({
+    where: { opportunityId: { in: ids }, simulation: false, cancelledAt: null,
+      opportunity: { orgId, confidential: false, status: 'ACTIVE', contact: { orgId, retentionHold: false, isAnonymized: false } } },
+    distinct: ['opportunityId'], orderBy: { createdAt: 'desc' },
+    select: { opportunityId: true, results: true, submittedAt: true, expiresAt: true },
+  });
+  for (const row of rows) {
+    const scores = row.results as Scores | null;
+    let label = +row.expiresAt > Date.now() ? 'Pendente' : 'Expirado';
+    if (row.submittedAt) {
+      label = scores && dimensions.every(d => Number.isFinite(scores[d]))
+        ? discProfile(scores).replace('/', '-') : 'Inconclusivo';
+    }
+    badges[row.opportunityId] = label;
+  }
+  return badges;
 }

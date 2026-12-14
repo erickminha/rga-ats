@@ -1,4 +1,5 @@
 'use server';
+import { boardDisc } from '@/server/disc-operations';
 
 import { revalidatePath } from 'next/cache';
 import { moveStage } from '@/server/opportunities';
@@ -37,4 +38,10 @@ export async function correctHireAction(id: string, form: FormData) {
   } catch {
     return { error: 'Não foi possível reabrir a seleção. Confira a permissão administrativa, a etapa e a justificativa.' };
   }
+}
+
+export async function refreshBoardDisc(ids: string[]) {
+  const { orgId } = await requireSession();
+  if (!Array.isArray(ids) || ids.length > 500 || ids.some(id => typeof id !== 'string' || id.length > 128)) throw new Error('Seleção inválida.');
+  return boardDisc(orgId, ids);
 }

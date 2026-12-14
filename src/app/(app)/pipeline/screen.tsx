@@ -26,7 +26,7 @@ export function PipelineScreen({ data }: { data: Awaited<ReturnType<typeof loadP
         <label>Motivo <select name="reason" defaultValue={data.reason}><option value="">Todos os motivos</option>{data.archiveReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.name}</option>)}</select></label>
         <button className="underline">Filtrar</button>
       </form>}
-      {data.board ? <RecruitingBoard stages={data.board} query={query} /> : <PipelineList stages={data.stages} counts={data.counts} page={data.page} after={data.after} postingGroups={data.postingGroups} clients={data.clients} owners={data.owners} archiveReasons={data.archiveReasons} fallbackGroupLabel={data.fallbackGroupLabel} />}
+      {data.board ? <RecruitingBoard initial={data.badges} stages={data.board} query={query} /> : <PipelineList stages={data.stages} counts={data.counts} page={data.page} after={data.after} postingGroups={data.postingGroups} clients={data.clients} owners={data.owners} archiveReasons={data.archiveReasons} fallbackGroupLabel={data.fallbackGroupLabel} />}
     </div>
   </PipelineNavProvider>;
 }
