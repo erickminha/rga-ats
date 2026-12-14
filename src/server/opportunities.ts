@@ -1,3 +1,4 @@
+import { knownContact } from '@/server/contact-identity';
 import { maybeAutoSendSchedulingLink } from '@/server/scheduling';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { dayBR, outcomeCategory } from '@/lib/i18n/pt-BR/recruiting';
@@ -52,11 +53,7 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
       if (!posting) throw new Error('Vaga não encontrada.');
     }
 
-    if (email) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`apply:${ctx.orgId}:${email}`}))`;
-    let contact = email
-      ? await tx.contact.findFirst({ where: { orgId: ctx.orgId, emails: { has: email } } })
-      : null;
-
+    let contact = email ? await knownContact(tx, ctx.orgId, [email]) : null;
     if (!contact) {
       contact = await tx.contact.create({
         data: {
@@ -127,7 +124,7 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
  * each item and expire the list caches once for the whole chunk, since an
  * expired tag also makes a Server Action send back a re-rendered page.
  */
-export type WriteOptions = { invalidate?: boolean; note?: string; hireDate?: string; requireHireDate?: boolean; correctHire?: boolean };
+export type WriteOptions = { expected?: { postingId: string; stageId: string }; invalidate?: boolean; note?: string; hireDate?: string; requireHireDate?: boolean; correctHire?: boolean };
 
 function effectiveHireDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01' || value > dayBR()) {
@@ -147,7 +144,7 @@ export async function moveStage(
   ctx: SessionContext,
   opportunityId: string,
   toStageId: string,
-  { invalidate = true, hireDate, requireHireDate, note, correctHire }: WriteOptions = {},
+  { expected, invalidate = true, hireDate, requireHireDate, note, correctHire }: WriteOptions = {},
 ) {
   requireRecruitingAccess(ctx);
   if (correctHire && (!isAdmin(ctx) || !movementNote(note))) throw new Error('A correção exige perfil de administração e justificativa.');
@@ -163,6 +160,10 @@ export async function moveStage(
 
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId)) throw new Error('Cadastro anonimizado.');
     const current = await tx.opportunity.findUniqueOrThrow({ where: { id: opportunity.id }, include: { stage: true } });
+    if (expected && (current.status !== 'ACTIVE' || current.confidential || current.stageId !== expected.stageId ||
+      current.postingId !== expected.postingId || !await tx.posting.count({ where: { orgId: ctx.orgId, id: expected.postingId, state: { not: 'CLOSED' } } }))) {
+      throw new Error('A participação mudou. Atualize a triagem.');
+    }
     if (current.stageId === toStage.id) return { updated: current, destination: null };
     const hiring = toStage.type === 'HIRED';
     if (hiring && current.status !== 'ACTIVE') throw new Error('Reabra a participação antes de contratar.');
@@ -229,7 +230,7 @@ export async function archiveOpportunity(
   ctx: SessionContext,
   opportunityId: string,
   archiveReasonId: string,
-  { invalidate = true, note }: WriteOptions = {},
+  { expected, invalidate = true, note }: WriteOptions = {},
 ) {
   requireRecruitingAccess(ctx);
   const result = await db.$transaction(async (tx) => {
@@ -239,6 +240,10 @@ export async function archiveOpportunity(
     });
     if (!opportunity || !await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId)) throw new Error('Participação indisponível.');
     const current = await tx.opportunity.findUniqueOrThrow({ where: { id: opportunity.id }, include: { stage: true } });
+    if (expected && (current.status !== 'ACTIVE' || current.confidential || current.stageId !== expected.stageId ||
+      current.postingId !== expected.postingId || !await tx.posting.count({ where: { orgId: ctx.orgId, id: expected.postingId, state: { not: 'CLOSED' } } }))) {
+      throw new Error('A participação mudou. Atualize a triagem.');
+    }
     if (current.status === 'ARCHIVED') return { updated: current, countsAsRejection: false };
     if (current.status === 'HIRED') throw new Error('A contratação já foi registrada nesta participação.');
     const reason = await tx.archiveReason.findFirst({

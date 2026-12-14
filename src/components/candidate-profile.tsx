@@ -1,3 +1,5 @@
+import { ReuseRecentDisc } from '@/components/reuse-recent-disc';
+import { recentDisc } from '@/lib/talent-disc';
 import { SectionLinks } from '@/components/section-links';
 import { rgaTalentBank } from '@/server/rga-workspace';
 import { CorrectHireForm } from '@/components/correct-hire-form';
@@ -180,7 +182,7 @@ export async function CandidateProfile({ id }: { id: string }) {
     // Every application this person has here, this one included, for the
     // switcher. Same contact, other roles.
     db.opportunity.findMany({
-      where: forContact,
+      where: { ...forContact, OR: [{ id }, { confidential: false, OR: [{ postingId: null }, { posting: { orgId: ctx.orgId } }] }] },
       select: {
         id: true,
         status: true,
@@ -269,6 +271,12 @@ export async function CandidateProfile({ id }: { id: string }) {
   const eligibleDiscInvite = canViewDisc && !!opportunity.postingId && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
     && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable(ctx.orgId) || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
   const nativeResult = native?.results as Record<string, unknown> | null;
+  const reusable = canViewDisc && !activeQuestionnaire && !completedQuestionnaire && !assessment?.discFileId
+    && !Object.keys(assessment?.disc ?? {}).length && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
+    ? previousDiscs.filter(row => {
+      const value = textRecord(row.disc);
+      return value.instrument !== simulationDiscInstrument && recentDisc(value.date, undefined, Number(process.env.RGA_DISC_REUSE_MAX_DAYS));
+    }).sort((a,b) => textRecord(b.disc).date.localeCompare(textRecord(a.disc).date))[0] : null;
   const nativeInconclusive = isInconclusiveDisc(nativeResult);
   const authorizedNative = authorizedDiscKey(native?.scoringKey);
   const nativeHistorical = native && !native.simulation && !authorizedNative;
@@ -430,6 +438,11 @@ export async function CandidateProfile({ id }: { id: string }) {
         ) : null}
       </div>
 
+      <div className="my-4 grid gap-3">
+        <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
+        {reusable && <ReuseRecentDisc id={id} source={reusable.opportunityId}
+          label={(reusable.opportunity.posting?.title ?? 'Avaliação') + ' · ' + textRecord(reusable.disc).date.split('-').reverse().join('/')} />}
+      </div>
       <SectionLinks label="Seções da participação" sections={[
         { id: 'resumo-candidatura', label: 'Resumo' },
         { id: 'entrevistas', label: 'Entrevistas' },
@@ -442,10 +455,7 @@ export async function CandidateProfile({ id }: { id: string }) {
         duplicates={duplicates.map((d) => ({ id: d.id, name: d.name, email: d.emails[0] ?? null }))}
       />
 
-      {/* Below lg the right column stacks under everything else, so the
-          applications move up here to stay in reach. */}
       <div id="participacoes" className="scroll-mt-4 mt-6 flex flex-col gap-6 lg:hidden">
-        <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
         <RecruiterSection
           postingId={opportunity.posting?.id ?? null}
           roleOwner={opportunity.posting?.owner ?? null}
@@ -650,7 +660,6 @@ export async function CandidateProfile({ id }: { id: string }) {
 
         <div className="flex min-w-0 flex-col gap-8">
           <div className="hidden flex-col gap-8 lg:flex">
-            <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
             <RecruiterSection
               postingId={opportunity.posting?.id ?? null}
               roleOwner={opportunity.posting?.owner ?? null}

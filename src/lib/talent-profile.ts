@@ -8,6 +8,9 @@ export const availabilityLabels = {
 } as const;
 
 export const careerFields = {
+  cpf: 'CPF',
+  neighborhood: 'Bairro',
+  cnh: 'CNH',
   state: 'Estado (UF)',
   education: 'Escolaridade',
   skills: 'Competências',

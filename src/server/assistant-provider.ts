@@ -49,6 +49,7 @@ export async function assistantChat(question: string, excerpts: { n: number; pro
 }
 
 export async function directChat(config: NonNullable<ReturnType<typeof assistantProvider>>, payload: {
+  response_format?: { type: string; json_schema?: object };
   messages: { role: string; content: string }[]; model: string; max_completion_tokens?: number; max_tokens?: number;
 }) {
   const body = JSON.stringify(payload);

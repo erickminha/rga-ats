@@ -1,3 +1,4 @@
+import { knownContact } from '@/server/contact-identity';
 import { nativeRgaEnabled, rgaTalentBank } from '@/server/rga-workspace';
 import { queueTalentSummary } from '@/server/talent-summary';
 import { availableStageWhere } from '@/server/stages';
@@ -125,17 +126,10 @@ export async function submitApplication(input: ApplicationInput) {
   const resumeText = resume?.extracted.text ?? null;
 
   const opportunity = await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`apply:${org.id}:${email}`}))`;
     const target = await tx.posting.findFirst({ where: { id: posting.id, orgId: org.id, state: 'PUBLISHED' }, select: { id: true } });
     if (!target) throw new Error('Vaga indisponível.');
 
-    // The contact lock serializes with retention. Read the row again after acquiring it.
-    const [matched] = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id FROM "Contact"
-      WHERE "orgId" = ${org.id} AND NOT "isAnonymized" AND emails @> ARRAY[${email}]::text[]
-      ORDER BY "createdAt", id LIMIT 1 FOR NO KEY UPDATE
-    `;
-    let contact = matched ? await tx.contact.findUnique({ where: { id: matched.id, isAnonymized: false } }) : null;
+    let contact = await knownContact(tx, org.id, [email]);
     const newContact = !contact;
     if (contact) {
       const previous = await tx.opportunity.findFirst({

@@ -1,3 +1,4 @@
+import { QuickReview } from '@/components/quick-review';
 import { SectionLinks } from '@/components/section-links';
 import { workspaceReturn } from '@/lib/workspace-return';
 import { setPostingStagesAction } from '@/app/(app)/operational-stage-actions';
@@ -174,6 +175,9 @@ export default async function PostingDetailPage({ params, searchParams }: { para
         </p>
         <div className="mt-4 flex items-center gap-3">
           <span className="w-20 shrink-0 text-xs font-medium text-ink-2">Responsável</span>
+          {canRecruit && posting.state !== 'CLOSED' && <QuickReview postingId={posting.id}
+            terms={[posting.title, ...criteria.map(c => c.label)]}
+            reasons={reasons.filter(r => outcomeCategory(r) === 'REJECTION').map(({ id, name }) => ({ id, name }))} />}
           {canRecruit ? <RoleOwner inline postingId={posting.id} owner={posting.owner} teammates={teammates} /> : posting.owner?.name ?? 'Sem responsável'}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">

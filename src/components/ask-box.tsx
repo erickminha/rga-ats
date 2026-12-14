@@ -1,5 +1,6 @@
 'use client';
 
+import { isWorkflowQuestion } from '@/lib/assistant-search';
 import { askError, navigation, searchBox } from '@/lib/i18n/pt-BR/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -58,7 +59,7 @@ export function AskBox({
 
   const ask = (text = q) => {
     if (!text || pending) return;
-    if (!aiEnabled) return search(text);
+    if (!aiEnabled && !isWorkflowQuestion(text)) return search(text);
     setQuestion(text);
     startTransition(async () => {
       setError(null);

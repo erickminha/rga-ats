@@ -133,7 +133,7 @@ export async function createStandardDiscInvite(ctx: SessionContext, opportunityI
   return { ...invite, simulation, pilot };
 }
 
-export async function createDiscInvite(ctx: SessionContext, opportunityId: string, days: number, simulation: boolean, pilot = false) {
+export async function createDiscInvite(ctx: SessionContext, opportunityId: string, days: number, simulation: boolean, pilot = false, expected?: { postingId: string; stageId: string }) {
   requireRecruitingAccess(ctx);
   if (!ctx.userId || !Number.isInteger(days) || days < 1 || days > 30) throw new DiscInviteError('Informe um prazo entre 1 e 30 dias.');
   if (pilot && !pilotDiscAvailable(ctx.orgId)) throw new DiscInviteError('A validação experimental está indisponível nesta organização.');
@@ -153,11 +153,16 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
   const key = pilot ? { version: pilotDiscVersion } : scoringKey(ctx.orgId, simulation);
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + days * 86400000);
-  await db.$transaction(async tx => {
+  const inviteId = await db.$transaction(async tx => {
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId) ||
         !await tx.opportunity.findFirst({ where: { id: opportunityId, orgId: ctx.orgId, status: 'ACTIVE', ...available, posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } } }, select: { id: true } })) {
       throw new DiscInviteError('A participação mudou ou a vaga foi encerrada. Atualize a Central DISC.');
     }
+    if (expected && !await tx.opportunity.count({ where: {
+      id: opportunityId, orgId: ctx.orgId, ...expected, contactId: opportunity.contactId,
+      nativeDiscs: { none: { cancelledAt: null, OR: [{ submittedAt: { not: null } }, { expiresAt: { gt: new Date() } }] } },
+      NOT: { recruitingAssessment: { disc: { path: ['complete'], equals: true } } },
+    } })) throw new DiscInviteError('A participação mudou ou já possui DISC. Confira o perfil.');
     if (!simulation && 'mapping' in key) await checkImmutableKey(tx, ctx.orgId, key);
     await tx.nativeDisc.updateMany({ where: { opportunityId, submittedAt: null, cancelledAt: null, ...(pilot ? { simulation: true, scoringKey: { path: ['version'], equals: pilotDiscVersion } } : { OR: [{ simulation: false }, { simulation: true, NOT: { scoringKey: { path: ['version'], equals: pilotDiscVersion } } }] }) }, data: { cancelledAt: new Date() } });
     const invite = await tx.nativeDisc.create({ data: {
@@ -166,8 +171,9 @@ export async function createDiscInvite(ctx: SessionContext, opportunityId: strin
     }, select: { id: true } });
     await emitEvent(tx, { orgId: ctx.orgId, ...actorOf(ctx), verb: pilot ? 'disc.pilot_invited' : 'disc.invited', subjectType: 'opportunity',
       subjectId: opportunityId, payload: { assessmentId: invite.id, simulation, ...(pilot ? { pilot: true } : {}), expiresAt: expiresAt.toISOString() } });
+    return invite.id;
   });
-  return { token, name: opportunity.contact.name, title: opportunity.posting.title,
+  return { inviteId, token, name: opportunity.contact.name, title: opportunity.posting.title,
     organization: opportunity.org, phones: opportunity.contact.phones, careerProfile: opportunity.contact.careerProfile };
 }
 

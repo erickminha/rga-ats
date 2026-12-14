@@ -1,3 +1,4 @@
+import { recentDisc } from '@/lib/talent-disc';
 import sharp from 'sharp';
 import { rgaTalentBank } from '@/server/rga-workspace';
 import { simulationDiscInstrument } from '@/lib/native-disc';
@@ -108,6 +109,15 @@ export async function saveRecruitingAssessment(ctx: SessionContext, opportunityI
       if (reuseId && (!sourceDisc || sourceDisc.complete !== true || sourceDisc.instrument === simulationDiscInstrument)) throw new Error('Avaliação anterior indisponível.');
       const current = await tx.recruitingAssessment.findUnique({ where: { opportunityId } });
       const reuseDays = Number(process.env.RGA_DISC_REUSE_MAX_DAYS ?? 0);
+      if (reuseId && sourceDisc && form.get('recentOnly') === 'on') {
+        if (!recentDisc(sourceDisc.date, undefined, reuseDays) || current?.discFileId ||
+            (current?.disc && Object.keys(current.disc).length) ||
+            !await tx.opportunity.count({ where: { id: opportunityId, orgId: ctx.orgId, contactId: opportunity.contactId,
+              status: 'ACTIVE', confidential: false, posting: { orgId: ctx.orgId, state: { not: 'CLOSED' } },
+              nativeDiscs: { none: { cancelledAt: null, OR: [{ submittedAt: { not: null } }, { expiresAt: { gt: new Date() } }] } } } })) {
+          throw new Error('Reaproveitamento indisponível.');
+        }
+      }
       if (reuseId && sourceDisc && Number.isSafeInteger(reuseDays) && reuseDays > 0) {
         const date = typeof sourceDisc.date === 'string' ? Date.parse(sourceDisc.date + 'T00:00:00-03:00') : NaN;
         if (!Number.isFinite(date) || Date.now() - date > reuseDays * 86400000) {

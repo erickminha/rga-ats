@@ -51,9 +51,48 @@ export const sourceDates = Prisma.sql`LEFT JOIN LATERAL (
       ) source ON true`;
 export const registeredAt = Prisma.sql`CASE WHEN source.imported THEN source.original ELSE coalesce(source.original, c."createdAt") END`;
 
-function predicate(f: TalentFilters, forReuse = false) {
+// Each branch uses its own GIN index. Keep CV permissions outside the
+// document lookup so PostgreSQL can find matching files once per query.
+export function professionalMatch(orgId: string, query: string, forReuse: boolean) {
+  const terms = Prisma.sql`plainto_tsquery('pg_catalog.portuguese', public.rga_pt(${query}))`;
+  const pattern = Prisma.sql`public.rga_fold(${likePattern(query)})`;
+  const profile = Prisma.sql`public.rga_professional(c.name,c.headline,c.location,c.tags,c."careerProfile")`;
+  const text = Prisma.sql`public.rga_talent_text(c.name,c.headline,c.location,c.emails,c.phones,c.tags,c."careerProfile")`;
+  const similar = /^[\p{L}]{6,}$/u.test(query) ? Prisma.sql`OR ${text} %>> public.rga_fold(${query})` : Prisma.empty;
+  return Prisma.sql`c.id IN (
+    WITH hits AS MATERIALIZED (
+      SELECT c.id, false AS restricted FROM "Contact" c
+      WHERE c."orgId" = ${orgId} AND NOT c."isAnonymized"
+        AND (public.rga_vector(${profile}) @@ ${terms} OR ${text} LIKE ${pattern} ${similar})
+      UNION ALL
+      SELECT c.id, ${forReuse} FROM "Contact" c
+      WHERE c."orgId" = ${orgId} AND NOT c."isAnonymized" AND c."resumeText" IS NOT NULL
+        AND (public.rga_vector(c."resumeText") @@ ${terms} OR public.rga_fold(c."resumeText") LIKE ${pattern})
+      UNION ALL
+      SELECT f."contactId", ${forReuse} FROM "StoredFile" f
+      WHERE f."orgId" = ${orgId} AND f."resumeVersion" AND f."deletePendingAt" IS NULL AND f."resumeContent" IS NOT NULL
+        AND (public.rga_vector(f."resumeContent") @@ ${terms} OR public.rga_fold(f."resumeContent") LIKE ${pattern})
+      UNION ALL
+      SELECT cv."contactId", true FROM "TalentCvText" cv WHERE cv."orgId" = ${orgId}
+        AND (public.rga_vector(cv.text) @@ ${terms} OR public.rga_fold(cv.text) LIKE ${pattern})
+      UNION ALL
+      SELECT t."contactId", true FROM "TalentSummary" t WHERE t."orgId" = ${orgId}
+        AND public.rga_fold(t."searchText") LIKE ${pattern}
+    )
+    SELECT hits.id FROM hits JOIN "Contact" c ON c.id = hits.id AND c."orgId" = ${orgId}
+    WHERE NOT hits.restricted OR (${readableCv})
+  )`;
+}
+
+export function normalizedTerms(q: string) {
+  return q.trim().replace(/\s+/g, ' ').replace(/\b([a-z]{3,}ar)es\b/gi, '$1');
+}
+
+function predicate(orgId: string, f: TalentFilters, forReuse = false) {
   const parts: Prisma.Sql[] = [];
-  if (f.q) {
+  if (f.q && /^[\p{L}\d ]+$/u.test(f.q.trim()) && /\p{L}/u.test(f.q)) {
+    parts.push(professionalMatch(orgId, normalizedTerms(f.q), forReuse));
+  } else if (f.q) {
     const pattern = likePattern(f.q.trim().replace(/\s+/g, ' '));
     const canSearchDocument = forReuse ? readableCv : Prisma.sql`true`;
     const digits = phoneDigits(f.q);
@@ -99,14 +138,14 @@ function predicate(f: TalentFilters, forReuse = false) {
 }
 
 export async function talentScope(ctx: SessionContext, filters: TalentFilters, poolId?: string, forReuse = false) {
-  const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(filters, forReuse)];
+  const where = [Prisma.sql`c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized"`, ...predicate(ctx.orgId, filters, forReuse)];
   let pool = null;
   if (poolId) {
     pool = await db.talentPool.findFirst({ where: { id: poolId, orgId: ctx.orgId } });
     if (!pool) throw new TalentProfileError('Grupo indisponível.');
     if (pool.kind === 'STATIC') where.push(Prisma.sql`EXISTS (SELECT 1 FROM "_PoolMembers" m WHERE m."A" = c.id AND m."B" = ${pool.id})`);
     else if (pool.rules && typeof pool.rules === 'object' && !Array.isArray(pool.rules)) {
-      where.push(...predicate(pickTalentFilters(pool.rules), forReuse));
+      where.push(...predicate(ctx.orgId, pickTalentFilters(pool.rules), forReuse));
       if (typeof pool.rules.origin === 'string') where.push(Prisma.sql`EXISTS (
         SELECT 1 FROM "Opportunity" o WHERE o."contactId" = c.id AND o."orgId" = c."orgId" AND o.origin::text = ${pool.rules.origin}
       )`);
@@ -119,7 +158,8 @@ export async function searchTalents(ctx: SessionContext, filters: TalentFilters,
   requireRecruitingAccess(ctx);
   const { where, pool } = await talentScope(ctx, filters, poolId, forReuse);
   if (suggestedIds) where.push(Prisma.sql`c.id = ANY(${suggestedIds}::text[]) AND ${readableCv}`);
-  const rank = suggestedIds ? Prisma.sql`-array_position(${suggestedIds}::text[], c.id)` : filters.q ? identityRank(filters.q) : Prisma.sql`0`;
+  const normalized = filters.q && normalizedTerms(filters.q);
+  const rank = suggestedIds ? Prisma.sql`-array_position(${suggestedIds}::text[], c.id)` : normalized ? identityRank(normalized) : Prisma.sql`0`;
   const rows = await db.$queryRaw<{ id: string; eligible: boolean; hasResume: boolean; maskedEmail: string | null; excerpt: string | null; registeredAt: Date | null }[]>`
     WITH ranked AS (
       SELECT c.id, ${rank} AS rank, ${eligible} AS eligible, ${hasResume} AS "hasResume",

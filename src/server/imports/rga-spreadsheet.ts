@@ -97,7 +97,7 @@ function parseFile(ctx: SessionContext, file: RgaSpreadsheet) {
   }
   if (file.kind === 'company' && !mapped('name') && !mapped('legalName')) throw new RgaImportError('Mapeie o nome ou a razão social.');
   if (file.kind === 'posting' && (!mapped('title') || !mapped('externalId'))) throw new RgaImportError('Mapeie o título e o ID de origem da vaga.');
-  if ((file.kind === 'candidate' || file.kind === 'talent') && (!mapped('name') || !['email', 'phone', 'externalId'].some(mapped))) {
+  if ((file.kind === 'candidate' || file.kind === 'talent') && (!mapped('name') || !['email', 'phone', 'externalId', 'cpf', 'whatsapp'].some(mapped))) {
     throw new RgaImportError('Mapeie o nome e pelo menos um identificador do candidato.');
   }
   const records = rows.slice(file.headerRow).flatMap((record, idx) => {
@@ -414,6 +414,7 @@ async function planImport(tx: Prisma.TransactionClient, ctx: SessionContext, fil
   const comparablePhone = (raw: string) => {
     try { return parsePhone(raw); } catch { return null; }
   };
+  const cpfsByValue = new Map<string, Set<string>>();
   const emailsByValue = new Map<string, Set<string>>();
   const phonesByValue = new Map<string, Set<string>>();
   const originIdPrefix = `${source}:id:`;
@@ -421,8 +422,9 @@ async function planImport(tx: Prisma.TransactionClient, ctx: SessionContext, fil
     .map((ref) => [ref.internalId, ref.externalId]));
   function indexContacts(contact: ContactMatch) {
     for (const [index, values] of [
+      [cpfsByValue, [readCareerProfile(contact.careerProfile).cpf?.replace(/\D/g,'')]],
       [emailsByValue, contact.emails.map((value) => value.trim().toLowerCase())],
-      [phonesByValue, contact.phones.map(comparablePhone)],
+      [phonesByValue, [...contact.phones, readCareerProfile(contact.careerProfile).whatsapp ?? ''].map(comparablePhone)],
     ] as const) {
       for (const value of values) {
         if (!value) continue;
@@ -463,7 +465,11 @@ async function planImport(tx: Prisma.TransactionClient, ctx: SessionContext, fil
     if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new RgaImportError('E-mail inválido.');
     const phone = f.phone ? comparablePhone(f.phone) : null;
     if (f.phone && !phone) throw new RgaImportError('Telefone brasileiro inválido. Confira o DDD e o número.');
-    if (!ext && !email && !phone) throw new RgaImportError('Informe e-mail, telefone ou ID de origem.');
+    const cpf = f.cpf?.replace(/[.\s-]/g, '') || null;
+    if (cpf && !/^\d{11}$/.test(cpf)) throw new RgaImportError('Informe um CPF com 11 dígitos.');
+    const whatsapp = f.whatsapp ? comparablePhone(f.whatsapp) : null;
+    if (f.whatsapp && !whatsapp) throw new RgaImportError('Confira o DDD e o número do WhatsApp.');
+    if (!ext && !email && !phone && !whatsapp && !cpf) throw new RgaImportError('Informe CPF, e-mail, telefone ou ID de origem.');
     const date = calendar(f.createdAt, xlsx);
     const salary = currency(f.salary, xlsx);
     const state = nullable(f.state);
@@ -472,6 +478,8 @@ async function planImport(tx: Prisma.TransactionClient, ctx: SessionContext, fil
     const interest = [f.interest, f.otherInterest].filter(Boolean).join(' · ');
     const headline = nullable(interest) || nullable(f.experience);
     const careerProfile = {
+      ...(cpf ? { cpf } : {}), ...(whatsapp ? { whatsapp } : {}),
+      ...(f.cnh ? { cnh: f.cnh.slice(0,30) } : {}), ...(f.education ? { education: f.education.slice(0,180) } : {}),
       ...(uf && brazilianStates.includes(uf as typeof brazilianStates[number]) ? { state: uf } : {}),
       ...(f.experience ? { experience: f.experience.slice(0, 5000) } : {}),
     };
@@ -483,13 +491,18 @@ async function planImport(tx: Prisma.TransactionClient, ctx: SessionContext, fil
       ...(ext ? [`${source}:id:${ext}`] : []),
       ...(email ? [`${source}:email:${digest(email)}`] : []),
       ...(phone ? [`${source}:phone:${digest(phone)}`] : []),
+      ...(whatsapp && whatsapp !== phone ? [`${source}:phone:${digest(whatsapp)}`] : []),
+      ...(cpf ? [`${source}:cpf:${digest(orgId + ':' + cpf)}`] : []),
     ];
     const known = firstMatch(externalKeys.map((key) => refId('contact', key)));
     if (known && (!contactRows.has(known) || contactRows.get(known)?.isAnonymized)) return 'duplicates';
-    const matched = firstMatch([known, contactBy(emailsByValue, email), contactBy(phonesByValue, phone)]);
+    const matched = firstMatch([known, contactBy(emailsByValue, email), contactBy(phonesByValue, phone),
+      contactBy(phonesByValue, whatsapp), contactBy(cpfsByValue, cpf)]);
     const id = matched ?? recordId(ctx, fileKey, row, 'contact');
     const current = contactRows.get(id);
     if (current?.isAnonymized) return 'duplicates';
+    const previousCpf = readCareerProfile(current?.careerProfile).cpf;
+    if (cpf && previousCpf && cpf !== previousCpf.replace(/\D/g, '')) throw new RgaImportError('CPF divergente. Revise a identidade.');
     const explicitMatch = ext && refId('contact', externalKeys[0]) === id;
     if (file.preserveExistingTalents && explicitMatch) return 'duplicates';
     if (ext && !explicitMatch && originIdsByContact.has(id)) throw new RgaImportError('O ID de origem diverge do cadastro localizado.');

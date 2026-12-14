@@ -96,7 +96,7 @@ export type CorpusSource = {
   snippet: string;
 };
 
-export type CorpusAnswer = { answer: string; sources: CorpusSource[] };
+export type CorpusAnswer = { reminders?: string[]; answer: string; sources: CorpusSource[] };
 
 const STOPWORDS = new Set(
   'a an and are as at be but by for from has have how i in is it of on or that the their them they this to was we what when where which who with you your'.split(' '),

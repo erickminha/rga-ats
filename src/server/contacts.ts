@@ -1,3 +1,5 @@
+import { normalizedTerms, professionalMatch } from '@/server/talent-search';
+import { identityMatches } from '@/server/contact-identity';
 import { phoneDigits, readCareerProfile } from '@/lib/talent-profile';
 import { db } from '@/lib/db';
 import { actorOf, emitEvent } from '@/server/events';
@@ -94,6 +96,9 @@ export async function updateContactDetails(ctx: SessionContext, contactId: strin
   await db.$transaction(async (tx) => {
     const contact = await tx.contact.findFirst({ where: { id: contactId, orgId: ctx.orgId }, select: { id: true } });
     if (!contact) throw new ContactDetailsError('Contact not found.');
+    if ((data.emails || data.phones) && (await identityMatches(tx, ctx.orgId, data.emails ?? [], data.phones, {}, contactId)).length) {
+      throw new ContactDetailsError('E-mail ou telefone já cadastrado. Confira o perfil existente.');
+    }
     await tx.contact.update({ where: { id: contact.id, orgId: ctx.orgId, isAnonymized: false }, data });
     await emitEvent(tx, {
       orgId: ctx.orgId,
@@ -111,17 +116,15 @@ export async function updateContactDetails(ctx: SessionContext, contactId: strin
 /** Suggestions only. A name match alone always requires a human decision. */
 export async function findDuplicates(
   orgId: string,
-  contact: { id: string; name?: string; emails: string[]; phones: string[]; links: string[] },
+  contact: { id: string; name?: string; careerProfile?: unknown; emails: string[]; phones: string[]; links: string[] },
 ) {
-  const emails = contact.emails.map((email) => email.trim().toLowerCase()).filter(Boolean);
-  const phones = contact.phones.map(phoneDigits).filter(Boolean);
+  const { cpf, whatsapp } = readCareerProfile(contact.careerProfile);
   const name = contact.name?.trim() ?? '';
   const ids = await db.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM "Contact" c WHERE c."orgId" = ${orgId} AND c.id <> ${contact.id} AND NOT c."isAnonymized"
       AND ((${name} <> '' AND public.rga_fold(trim(c.name)) = public.rga_fold(${name}))
-        OR EXISTS (SELECT 1 FROM unnest(c.emails) e WHERE lower(trim(e)) = ANY(${emails}::text[]))
-        OR EXISTS (SELECT 1 FROM unnest(c.phones) p
-          WHERE regexp_replace(regexp_replace(p, '[^0-9]', '', 'g'), '^55(?=[0-9]{10,11}$)', '') = ANY(${phones}::text[]))
+        OR public.rga_identity(c.emails,c.phones,c."careerProfile") &&
+          public.rga_identity(${contact.emails}::text[],${contact.phones}::text[],${JSON.stringify({cpf,whatsapp})}::jsonb)
         OR c.links && ${contact.links}::text[])
     ORDER BY c."updatedAt" DESC, c.id LIMIT 5
   `;
@@ -280,14 +283,15 @@ export async function importContactRows(
     };
   });
 
+  const phones = parsed.map(r => phoneDigits(r.phone)).filter(p => p.length >= 8);
   const emails = [...new Set(parsed.map((r) => r.email).filter(Boolean))];
   const taken = new Set<string>();
-  if (emails.length) {
-    const existing = await db.contact.findMany({
-      where: { orgId: ctx.orgId, emails: { hasSome: emails } },
-      select: { emails: true },
-    });
-    for (const c of existing) for (const e of c.emails) taken.add(e.toLowerCase());
+  if (emails.length || phones.length) {
+    const rows = await db.$queryRaw<{ key: string }[]>`
+      SELECT unnest(public.rga_identity(emails, phones, "careerProfile")) AS key FROM "Contact"
+      WHERE "orgId" = ${ctx.orgId} AND NOT "isAnonymized"
+        AND public.rga_identity(emails, phones, "careerProfile") && public.rga_identity(${emails}::text[],${phones}::text[],NULL)`;
+    for (const { key } of rows) taken.add(key);
   }
 
   const contacts: {
@@ -305,11 +309,13 @@ export async function importContactRows(
       if (!r.blank) result.errors.push(`Row ${r.line}: missing name.`);
       continue;
     }
-    if (r.email && taken.has(r.email)) {
+    const phone = phoneDigits(r.phone);
+    const keys = [r.email && 'e:' + r.email, phone.length >= 8 && 'p:' + phone].filter(Boolean) as string[];
+    if (keys.some(k => taken.has(k))) {
       result.skipped++;
       continue;
     }
-    if (r.email) taken.add(r.email); // later rows in this file with the same email
+    keys.forEach(k => taken.add(k));
     contacts.push({
       id: crypto.randomUUID(),
       orgId: ctx.orgId,
@@ -381,25 +387,31 @@ export async function searchAll(orgId: string, query: string): Promise<SearchRes
   const none = { contacts: false, postings: false, notes: false, transcripts: false };
   if (q.length < 2) return { contacts: [], postings: [], notes: [], transcripts: [], more: none };
   const L = SEARCH_LIMITS;
+  const queryText = normalizedTerms(q);
+  const matched = /^[\p{L} ]+$/u.test(q) ? await db.$queryRaw<{ id: string }[]>`
+    SELECT c.id FROM "Contact" c WHERE c."orgId" = ${orgId} AND NOT c."isAnonymized"
+      AND ${professionalMatch(orgId, queryText, false)}
+    ORDER BY c.name, c.id LIMIT ${L.people + 1}` : [];
 
   const [byIdentityPlus, byResumePlus, postingsPlus, notesPlus, transcriptsPlus] = await Promise.all([
     db.contact.findMany({
       where: {
         orgId,
         OR: [
+          { id: { in: matched.map(row => row.id) } },
           { name: { contains: q, mode: 'insensitive' } },
           { headline: { contains: q, mode: 'insensitive' } },
           { emails: { hasSome: [q.toLowerCase()] } },
           { tags: { hasSome: [q.toLowerCase(), q] } },
         ],
       },
-      include: { opportunities: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: { opportunities: { where: { orgId, confidential: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: L.people + 1,
     }),
     db.contact.findMany({
       where: { orgId, resumeText: { contains: q, mode: 'insensitive' } },
-      include: { opportunities: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: { opportunities: { where: { orgId, confidential: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: L.resumes + 1,
     }),

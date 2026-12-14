@@ -1,17 +1,10 @@
+import { authorizedFixture } from './disc-fixture';
 import { describe, expect, it } from 'vitest';
 import { discHeaderOrigin } from '@/lib/base-url';
 import { authorizedDiscKey, readDiscScores, dimensions, discItemIds, discProfile, groups, pilotDiscConsentVersion, questionnaireVersion, localDiscInterpretation, provisionalKey, scoreDisc, validDraft, validatedDiscInterpretation, type Scores } from '@/lib/native-disc';
 
 const repeated = groups.map(() => [4, 3, 2, 1]);
 const answers = groups.map((_, index) => index === 9 ? [3, 4, 2, 1] : [4, 3, 2, 1]);
-
-const authorizedFixture = {
-  version: 'versao-exclusiva-de-teste', questionnaire: questionnaireVersion,
-  engine: 'sum-ranks-4-1', state: 'authorized', purpose: 'recruiting', mode: 'remote', qualityRule: 'human-review',
-  authorEdition: 'Edição fictícia de teste', reference: 'Manual fictício',
-  licenseReference: 'Licença fictícia', evidenceReference: 'Evidência fictícia', approvalReference: 'Aprovação fictícia',
-  itemMapping: Object.fromEntries(discItemIds.flatMap((ids) => ids.map((id, index) => [id, dimensions[index]]))),
-};
 
 describe('Instrumento DISC nativo', () => {
   it('permite fallback HTTPS somente para o host conhecido do Cloud Run', () => {

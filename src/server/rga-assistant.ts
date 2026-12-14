@@ -1,3 +1,4 @@
+import { workflowAnswer } from './disc-operations';
 import { registeredAt, sourceDates, talentScope } from '@/server/talent-search';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
@@ -7,7 +8,7 @@ import { reserveRequest } from '@/server/request-limit';
 import { assistantChat, assistantFailureCode, assistantFailureMessage, assistantLimits, assistantProvider, directChat } from '@/server/assistant-provider';
 import type { CorpusAnswer } from '@/server/ai';
 
-import { externalMiningTerms, hasSensitiveSearchCriteria, parseProfileSearch } from '@/lib/assistant-search';
+import { isWorkflowQuestion, externalMiningTerms, hasSensitiveSearchCriteria, parseProfileSearch } from '@/lib/assistant-search';
 async function reserve(orgId: string) {
   const {daily,monthly} = assistantLimits();
   const day = new Date().toISOString().slice(0,10);
@@ -24,7 +25,7 @@ async function log(ctx: SessionContext, success: boolean, tokens: number | null,
       payload: { success, provider: config?.provider ?? 'local', model: config?.model ?? null, tokens, count, failure } });
   });
 }
-// Operational queries never leave the ATS or reserve provider credits.
+// Simple counts remain local even when the provider is enabled.
 export function operationalIntent(question: string): 'open_list' | 'open_count' | 'contacts_count' | null {
   const text = question.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[?!.,:]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -37,6 +38,9 @@ export function operationalIntent(question: string): 'open_list' | 'open_count' 
 
 export async function askOperationalQuestion(ctx: SessionContext, question: string): Promise<CorpusAnswer | null> {
   requireRecruitingAccess(ctx);
+  if (isWorkflowQuestion(question) && !hasSensitiveSearchCriteria(question)) {
+    return workflowAnswer(ctx, question, () => reserve(ctx.orgId));
+  }
   const intent = operationalIntent(question);
   if (!intent) return null;
   if (intent === 'contacts_count') {

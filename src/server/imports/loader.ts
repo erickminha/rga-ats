@@ -1,3 +1,4 @@
+import { knownContact } from '@/server/contact-identity';
 import { createHmac, randomBytes } from 'crypto';
 import path from 'path';
 import { Prisma, type InterviewState, type OfferStatus, type OrgKind, type PostingState, type RequisitionState, type StageType } from '@prisma/client';
@@ -136,13 +137,14 @@ export function createLoader(deps: LoaderDeps): Loader {
   async function createWithRef(
     kind: RefKind,
     externalId: string,
-    create: (tx: Prisma.TransactionClient) => Promise<{ id: string }>,
+    create: (tx: Prisma.TransactionClient) => Promise<{ id: string; linked?: boolean }>,
     created = true,
     sync?: Sync,
   ): Promise<string | null> {
     try {
       const id = await db.$transaction(async (tx) => {
         const record = await create(tx);
+        if (record.linked) created = false;
         await tx.importRef.create({
           data: {
             orgId,
@@ -488,38 +490,16 @@ export function createLoader(deps: LoaderDeps): Loader {
     const values = contactValues(c);
     const sync = { fp: fingerprint(c), values };
 
-    // Someone who applied directly, or came from a CSV, is the same person.
-    // `&&` over the GIN index on emails keeps this one indexed lookup however
-    // large the org is.
-    const { emails } = values;
-    if (emails.length) {
-      // No LIMIT: with one, Postgres walks the org's contacts instead of the index.
-      const [match] = await db.$queryRaw<{ id: string; emails: string[]; tags: string[]; phones: string[]; links: string[] }[]>`
-        SELECT id, emails, tags, phones, links FROM "Contact"
-        WHERE emails && ${emails}::text[] AND "orgId" = ${orgId} AND "isAnonymized" = false`;
-      if (match) {
-        const union = (a: string[], b: string[] | undefined) => [...new Set([...a, ...(b ?? [])])];
-        await db.contact.update({
-          where: { id: match.id },
-          data: {
-            emails: union(match.emails, emails),
-            tags: union(match.tags, c.tags),
-            phones: union(match.phones, c.phones),
-            links: union(match.links, c.links),
-          },
-        });
-        await linkRef('contact', c.externalId, match.id, false, sync);
-        return match.id;
-      }
-    }
-
-    return createWithRef(
-      'contact',
-      c.externalId,
-      (tx) => tx.contact.create({ data: { orgId, ...values, createdAt: c.createdAt ?? undefined }, select: { id: true } }),
-      true,
-      sync,
-    );
+    return createWithRef('contact', c.externalId, async tx => {
+      const match = await knownContact(tx, orgId, values.emails, values.phones);
+      if (!match) return tx.contact.create({ data: { orgId, ...values, createdAt: c.createdAt ?? undefined }, select: { id: true } });
+      const union = (a: string[], b?: string[]) => [...new Set([...a, ...(b ?? [])])];
+      await tx.contact.update({ where: { id: match.id, orgId }, data: {
+        emails: union(match.emails, values.emails), tags: union(match.tags, c.tags),
+        phones: union(match.phones, c.phones), links: union(match.links, c.links),
+      } });
+      return { id: match.id, linked: true };
+    }, true, sync);
   }
 
   /**
