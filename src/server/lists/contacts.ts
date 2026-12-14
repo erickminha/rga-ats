@@ -1,4 +1,4 @@
-import { identityRank } from '@/server/talent-search';
+import { identityRank, normalizedTerms, professionalMatch } from '@/server/talent-search';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { talentSourceFields } from '@/server/talent-source-fields';
@@ -63,7 +63,7 @@ export async function resolvePool(orgId: string, poolId: string | undefined): Pr
 
 /** Use the same identity ordering for the regular table and mining, keeping group and tag scope. */
 function rankedContacts(orgId: string, input: ContactsInput, pool: PoolRef) {
-  const q = input.q!.trim();
+  const q = normalizedTerms(input.q!);
   const rank = identityRank(q);
   const where = [Prisma.sql`c."orgId" = ${orgId} AND NOT c."isAnonymized"`];
   if (input.tag) where.push(Prisma.sql`${input.tag} = ANY(c.tags)`);
@@ -75,7 +75,7 @@ function rankedContacts(orgId: string, input: ContactsInput, pool: PoolRef) {
     if (rules.tag) where.push(Prisma.sql`${rules.tag} = ANY(c.tags)`);
   }
   return Prisma.sql`SELECT c.id, c."createdAt", ${rank} AS rank FROM "Contact" c WHERE ${Prisma.join(where, ' AND ')}
-    AND (${rank} > 0 OR strpos(public.rga_fold(c.headline), public.rga_fold(${q})) > 0)`;
+    AND (${rank} > 0 OR ${professionalMatch(orgId, q, false)})`;
 }
 
 /** One page of contacts after `after` (the previous page's endCursor). */

@@ -1,5 +1,6 @@
 'use client';
 
+import { interviewFields, type InterviewProfile } from '@/lib/interview-profile';
 import { useState, useTransition } from 'react';
 import { saveCompetencyInterviewAction, saveCompetencyTemplateAction, savePostingCompetenciesAction } from '@/app/(app)/recruiting-actions';
 import { btnTonal, inputClass, surface, textareaClass } from '@/components/form-controls';
@@ -54,8 +55,8 @@ export function CompetencyPlanForm({ postingId, plan, templates, orgQuestions, t
   </form>;
 }
 
-export function CompetencyInterviewForm({ id, plan, review, requirements, postingId }: {
-  id: string; plan: CompetencyPlan | null; review: InterviewReview | null; requirements: { label: string }[]; postingId: string | null;
+export function CompetencyInterviewForm({ id, plan, review, requirements, postingId, profile }: {
+  id: string; profile?: InterviewProfile; plan: CompetencyPlan | null; review: InterviewReview | null; requirements: { label: string }[]; postingId: string | null;
 }) {
   const { pending, message, save } = useSave(saveCompetencyInterviewAction.bind(null, id));
   const activePlan = review ?? plan;
@@ -64,6 +65,17 @@ export function CompetencyInterviewForm({ id, plan, review, requirements, postin
     <summary className="cursor-pointer font-medium">Entrevista por competências · {review?.completed ? 'Concluída' : 'Pendente'}</summary>
     <form key={review?.savedAt} className="mt-3 grid gap-3" action={save}>
       <input type="hidden" name="revision" value={review?.savedAt ?? ''} />
+      {profile && <fieldset className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 font-medium">Ficha de entrevista</legend>
+        <p className="text-xs text-ink-2 sm:col-span-2">Confira os dados do currículo. Idade, bairro e estado civil são de uso interno.</p>
+        {(Object.keys(interviewFields) as (keyof InterviewProfile)[]).map(key => {
+          const long = ['history','education','notes'].includes(key);
+          return <label key={key} className={long ? 'grid gap-1 sm:col-span-2' : 'grid gap-1'}>{interviewFields[key]}
+            {long ? <textarea className={textareaClass} name={'profile-' + key} rows={3} maxLength={4000} defaultValue={profile[key]} /> :
+              <input className={inputClass} name={'profile-' + key} maxLength={180} defaultValue={profile[key]} />}
+          </label>;
+        })}
+      </fieldset>}
       {!activePlan?.questions.length && <p>Esta participação está sem roteiro de competências. {postingId && <a href={`/postings/${postingId}#roteiro-avaliacao`} className="underline">Configurar na vaga</a>}</p>}
       {activePlan?.questions.map((question, i) => <fieldset key={question} className="grid gap-2 rounded-xl border border-line p-3">
         <legend className="px-1">{question}</legend>

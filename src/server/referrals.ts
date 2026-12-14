@@ -1,3 +1,4 @@
+import { knownContact } from '@/server/contact-identity';
 import type { Origin } from '@prisma/client';
 import { capName } from '@/lib/utils';
 import { db } from '@/lib/db';
@@ -50,9 +51,7 @@ export async function submitReferral(ctx: SessionContext, input: SubmitReferralI
       stages[0];
     if (!stage) throw new Error('No pipeline stages configured');
 
-    let contact = await tx.contact.findFirst({
-      where: { orgId: ctx.orgId, emails: { has: email } },
-    });
+    let contact = await knownContact(tx, ctx.orgId, [email]);
     if (!contact) {
       contact = await tx.contact.create({
         data: {

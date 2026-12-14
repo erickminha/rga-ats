@@ -93,7 +93,7 @@ export async function sendInterviewConfirmation(input: {
   const template = await db.emailTemplate.findFirst({
     where: { id: org.autoInterviewTemplateId, orgId: input.orgId },
   });
-  const { vars, toEmail, contactId } = await buildOpportunityVars(input.opportunityId, {
+  const { vars, toEmail, contactId } = await buildOpportunityVars(input.orgId,input.opportunityId, {
     interview_title: input.title,
     interview_time: input.startAt.toLocaleString('pt-BR', {
       timeZone: 'America/Sao_Paulo',

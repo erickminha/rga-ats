@@ -1,3 +1,5 @@
+import { MAX_RESUME_BYTES } from './resume';
+import { sniffFormat } from './text/sniff';
 import { scanUpload } from '@/server/file-scan';
 import { createReadStream } from 'fs';
 import { access, mkdir, unlink, writeFile } from 'fs/promises';
@@ -49,7 +51,7 @@ let s3: { key: string; client: AwsClient } | null = null;
 
 /** aws4fetch: a 3 KB SigV4 signer over fetch, with retries on 5xx/429 built in. */
 function s3Client(cfg: S3Config): AwsClient {
-  const cacheKey = `${cfg.accessKeyId}:${cfg.region}`;
+  const cacheKey = `${cfg.accessKeyId}:${cfg.region}:${cfg.secretAccessKey}`;
   if (s3?.key !== cacheKey) {
     s3 = {
       key: cacheKey,
@@ -62,6 +64,26 @@ function s3Client(cfg: S3Config): AwsClient {
 /** Path-style object URL (every S3-compatible service accepts it). */
 function objectUrl(cfg: S3Config, key: string): string {
   return `${cfg.endpoint}/${encodeURIComponent(cfg.bucket)}/${key.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+export function validateBucketResume(data: Buffer, mime: string) {
+  if (!data.length || data.length > MAX_RESUME_BYTES) throw new Error('Currículo acima de 5 MB ou vazio.');
+  const detected = sniffFormat(data);
+  if (detected.reason || !((detected.format === 'pdf' && mime === 'application/pdf') ||
+      (detected.format === 'docx' && mime === docxMime))) throw new Error('Envie um currículo PDF ou DOCX válido.');
+}
+
+export async function presignedResumeUrl(file: {orgId:string; key:string; mime:string; resumeVersion:boolean; size:number}) {
+  const cfg = s3Config();
+  if (!cfg || !file.resumeVersion || !file.key.startsWith(file.orgId + '/') ||
+      file.key.split('/').some(part=>!part || part==='.' || part==='..') ||
+      !['application/pdf',docxMime].includes(file.mime) || file.size<=0 || file.size>MAX_RESUME_BYTES) return null;
+  const url = new URL(objectUrl(cfg,file.key));
+  url.searchParams.set('X-Amz-Expires','120');
+  const signed = await s3Client(cfg).sign(url.toString(),{method:'GET',aws:{signQuery:true}});
+  return signed.url;
 }
 
 export class StoredFileMissingError extends Error {
@@ -78,6 +100,7 @@ export function fileStorageAvailable(): boolean {
 }
 
 async function putBytes(key: string, data: Buffer, mime: string) {
+  if (s3Config() && (mime === 'application/pdf' || mime === docxMime)) validateBucketResume(data,mime);
   await scanUpload(data);
   switch (backend()) {
     case 's3': {
@@ -106,6 +129,7 @@ export type StoreFileInput = {
   filename: string;
   mime: string;
   data: Buffer;
+  resume?: boolean;
 };
 
 /**
@@ -118,6 +142,7 @@ export async function putFileBytes(key: string, data: Buffer, mime: string) {
 }
 
 export async function storeFile(input: StoreFileInput, { staged = false } = {}) {
+  if (input.resume && s3Config()) validateBucketResume(input.data,input.mime);
   const key = `${input.orgId}/${crypto.randomUUID()}`;
   // Persist the cleanup record before writing bytes. A crash cannot make an
   // unfinished upload accessible or leave it without a retry.
@@ -131,7 +156,7 @@ export async function storeFile(input: StoreFileInput, { staged = false } = {}) 
     await putBytes(key, input.data, input.mime);
     if (staged) return file;
     return await db.storedFile.update({
-      where: { id: file.id, deletePendingAt: { gt: new Date() } }, data: { deletePendingAt: null },
+      where: { id: file.id, orgId: input.orgId, deletePendingAt: { gt: new Date() } }, data: { deletePendingAt: null },
     });
   } catch (error) {
     await discardUnlinkedFile(input.orgId, file.id).catch(() => undefined);
@@ -164,7 +189,7 @@ export async function retryPendingFileDeletion(orgId?: string, id?: string) {
     } catch {
       // Back off to give other pending files a chance to be retried.
       await db.storedFile.updateMany({
-        where: { id: file.id, deletePendingAt: { not: null } },
+        where: { id: file.id, orgId: file.orgId, deletePendingAt: { not: null } },
         data: { deletePendingAt: new Date(Date.now() + 15 * 60_000) },
       });
       pending++;

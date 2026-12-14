@@ -1,3 +1,4 @@
+import { workflowAnswer } from './disc-operations';
 import { registeredAt, sourceDates, talentScope } from '@/server/talent-search';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
@@ -7,7 +8,7 @@ import { reserveRequest } from '@/server/request-limit';
 import { assistantChat, assistantFailureCode, assistantFailureMessage, assistantLimits, assistantProvider, directChat } from '@/server/assistant-provider';
 import type { CorpusAnswer } from '@/server/ai';
 
-import { externalMiningTerms, hasSensitiveSearchCriteria, parseProfileSearch } from '@/lib/assistant-search';
+import { isWorkflowQuestion, externalMiningTerms, hasSensitiveSearchCriteria, parseProfileSearch } from '@/lib/assistant-search';
 async function reserve(orgId: string) {
   const {daily,monthly} = assistantLimits();
   const day = new Date().toISOString().slice(0,10);
@@ -24,7 +25,7 @@ async function log(ctx: SessionContext, success: boolean, tokens: number | null,
       payload: { success, provider: config?.provider ?? 'local', model: config?.model ?? null, tokens, count, failure } });
   });
 }
-// Operational queries never leave the ATS or reserve provider credits.
+// Simple counts remain local even when the provider is enabled.
 export function operationalIntent(question: string): 'open_list' | 'open_count' | 'contacts_count' | null {
   const text = question.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[?!.,:]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -37,6 +38,9 @@ export function operationalIntent(question: string): 'open_list' | 'open_count' 
 
 export async function askOperationalQuestion(ctx: SessionContext, question: string): Promise<CorpusAnswer | null> {
   requireRecruitingAccess(ctx);
+  if (isWorkflowQuestion(question) && !hasSensitiveSearchCriteria(question)) {
+    return workflowAnswer(ctx, question, () => reserve(ctx.orgId));
+  }
   const intent = operationalIntent(question);
   if (!intent) return null;
   if (intent === 'contacts_count') {
@@ -99,8 +103,13 @@ export async function askProfessionalProfiles(ctx: SessionContext, question: str
   const scope = options.mining ? await talentScope(ctx, options.filters ?? {}, options.pool, true) : null;
   const city = options.location?.split(/[,/–-]/)[0]?.trim();
   const state = options.location ? parseProfileSearch(options.location).uf : [];
-  const patterns = roles.map(term => '\\m' + term.replace(' ', '[[:space:]]+') + '\\M');
+  const query = Prisma.sql`(SELECT combined FROM search_terms)`;
   const rows = await db.$queryRaw<{ id: string; name: string; uf: string | null; matches: Match[] }[]>`
+    WITH search_terms AS MATERIALIZED (
+      SELECT string_agg('(' || q::text || ')', ' | ')::tsquery AS combined
+      FROM (SELECT phraseto_tsquery('pg_catalog.portuguese', public.rga_pt(term)) AS q
+        FROM unnest(${roles}::text[]) term) terms WHERE numnode(q)>0
+    )
     SELECT c.id, c.name, c."careerProfile"->>'state' AS uf, evidence.matches
     FROM "Contact" c
     LEFT JOIN "TalentSummary" summary ON summary."contactId" = c.id AND summary."orgId" = c."orgId"
@@ -142,25 +151,35 @@ export async function askProfessionalProfiles(ctx: SessionContext, question: str
           UNION SELECT f."resumeContent" FROM "StoredFile" f WHERE f."orgId" = c."orgId"
             AND f."contactId" = c.id AND f."resumeVersion" AND f."deletePendingAt" IS NULL
         ) documents
-        CROSS JOIN LATERAL regexp_split_to_table(CASE WHEN public.rga_fold(body) ~ ANY(${patterns}::text[]) THEN body END, '[[:cntrl:]]+') AS cv_line(line)
+        CROSS JOIN LATERAL regexp_split_to_table(CASE WHEN public.rga_vector(body) @@ ${query} THEN body END, '[[:cntrl:]]+') AS cv_line(line)
         CROSS JOIN LATERAL (SELECT public.rga_fold(line) AS folded) norm
       ), hits AS (
         SELECT term.position, term.pattern, match.title, match.priority, match.snippet
-        FROM unnest(${patterns}::text[]) WITH ORDINALITY AS term(pattern, position)
+        FROM unnest(${roles}::text[]) WITH ORDINALITY AS term(pattern, position)
         CROSS JOIN LATERAL (
           SELECT title, priority, snippet FROM fields
-          WHERE public.rga_fold(snippet) ~ term.pattern
+          WHERE public.rga_vector(snippet) @@ phraseto_tsquery('pg_catalog.portuguese',public.rga_pt(term.pattern))
           ORDER BY priority DESC, length(snippet), title, snippet LIMIT 1
         ) match
       )
       SELECT count(*)::int AS found, coalesce(sum(priority), 0) AS score,
         coalesce(jsonb_agg(jsonb_build_object('term', position, 'title', title, 'snippet',
           btrim(substring(snippet FROM greatest(1, coalesce(strpos(public.rga_fold(snippet),
-            substring(public.rga_fold(snippet) FROM pattern)), 1) - 90) FOR 260))) ORDER BY position), '[]'::jsonb) AS matches
+            left(public.rga_pt(pattern), 5)), 1) - 90) FOR 260))) ORDER BY position), '[]'::jsonb) AS matches
       FROM hits
     ) evidence
     ${options.mining && options.recent ? sourceDates : Prisma.empty}
     WHERE c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized" AND NOT c."retentionHold"
+      ${roles.length ? Prisma.sql`AND c.id IN (
+        SELECT id FROM "Contact" WHERE "orgId"=${ctx.orgId} AND NOT "isAnonymized"
+          AND public.rga_vector(public.rga_professional(name,headline,location,tags,"careerProfile")) @@ ${query}
+        UNION ALL SELECT id FROM "Contact" WHERE "orgId"=${ctx.orgId} AND NOT "isAnonymized"
+          AND "resumeText" IS NOT NULL AND public.rga_vector("resumeText") @@ ${query}
+        UNION ALL SELECT "contactId" FROM "StoredFile" WHERE "orgId"=${ctx.orgId} AND "resumeVersion"
+          AND "deletePendingAt" IS NULL AND "resumeContent" IS NOT NULL AND public.rga_vector("resumeContent") @@ ${query}
+        UNION ALL SELECT "contactId" FROM "TalentCvText" WHERE "orgId"=${ctx.orgId} AND public.rga_vector(text) @@ ${query}
+        UNION ALL SELECT "contactId" FROM "TalentSummary" WHERE "orgId"=${ctx.orgId} AND public.rga_vector(content::text) @@ ${query}
+      )` : Prisma.empty}
       AND EXISTS (SELECT 1 FROM "ConsentRecord" g WHERE g."orgId" = c."orgId" AND g."contactId" = c.id AND g.purpose = 'PROFILE_STORAGE' AND g."withdrawnAt" IS NULL)
       AND NOT EXISTS (SELECT 1 FROM "Opportunity" o WHERE o."orgId" = c."orgId" AND o."contactId" = c.id AND o.confidential)
       ${scope ? Prisma.sql`AND ${Prisma.join(scope.where, " AND ")}` : Prisma.empty}

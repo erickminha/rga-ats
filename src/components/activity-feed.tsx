@@ -34,6 +34,10 @@ function describe(event: FeedEvent): string {
       return `Avaliação enviada — ${p.rating}`;
     case 'whatsapp.manual_confirmed':
       return 'Envio por WhatsApp informado pela equipe';
+    case 'email.delivered': return 'E-mail entregue · ' + p.subject;
+    case 'email.opened': return 'E-mail aberto · ' + p.subject;
+    case 'email.bounced': return 'Atenção! E-mail devolvido · ' + p.subject;
+    case 'email.complained': return 'Atenção! E-mail marcado como spam · ' + p.subject;
     case 'email.sent':
       return `E-mail enviado: ${p.subject}`;
     case 'email.scheduled':

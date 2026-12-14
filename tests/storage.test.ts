@@ -112,7 +112,7 @@ describe('file storage: S3-compatible bucket (R2, B2, MinIO)', () => {
 
   it('reports a missing file distinctly, and deleting twice is fine', async () => {
     useBucket();
-    await putFileBytes('org-1/gone.pdf', Buffer.from('x'), 'application/pdf');
+    await putFileBytes('org-1/gone.pdf', Buffer.from('%PDF-1.4 fixture'), 'application/pdf');
     await deleteStoredFileBytes('org-1/gone.pdf');
     await expect(openStoredFile('org-1/gone.pdf')).rejects.toBeInstanceOf(StoredFileMissingError);
     await expect(deleteStoredFileBytes('org-1/gone.pdf')).resolves.toBeUndefined();
@@ -121,7 +121,7 @@ describe('file storage: S3-compatible bucket (R2, B2, MinIO)', () => {
   it('fails an upload the bucket refuses, without leaking the secret', async () => {
     useBucket();
     failPuts = true;
-    const err = (await putFileBytes('org-1/x.pdf', Buffer.from('x'), 'application/pdf').catch((e: unknown) => e)) as Error;
+    const err = (await putFileBytes('org-1/x.pdf', Buffer.from('%PDF-1.4 fixture'), 'application/pdf').catch((e: unknown) => e)) as Error;
     failPuts = false;
     expect(err.message).toMatch(/HTTP 403/);
     expect(err.message).not.toContain('super-secret-value');

@@ -3,7 +3,8 @@ import { strFromU8, unzipSync } from 'fflate';
 import { extractText } from 'unpdf';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
-import { legacyRgaOpinionLayout } from '@/lib/professional-opinion';
+import { opinionPagination } from '@/lib/opinion-pagination';
+import { rgaOpinionLayout, legacyRgaOpinionLayout } from '@/lib/professional-opinion';
 import { makeRgaOpinionDocx, makeRgaOpinionPdf } from '@/server/rga-opinion-document';
 
 describe('Parecer RGA do modelo Autocrat', () => {
@@ -51,5 +52,24 @@ describe('Parecer RGA do modelo Autocrat', () => {
     expect(text[1]).toContain('Conclusão revisada.');
     const legacyDocx = unzipSync(await makeRgaOpinionDocx({ ...document, layoutVersion: legacyRgaOpinionLayout }));
     expect(strFromU8(legacyDocx['word/document.xml'])).not.toContain('<w:br w:type="page"/>');
+  });
+
+  it('move a avaliação inteira para a segunda página em ambos os formatos', async () => {
+    const content = { history: Array(25).fill('Projetos e atividades documentados.').join('\n'),
+      behavior: 'Síntese comportamental', strengths: 'Primeira\nSegunda\nTerceira', recommendation: 'Conclusão revisada.' };
+    const input = { content, layoutVersion: rgaOpinionLayout, version: 1, issuedAt: new Date(),
+      metadata: { candidate: 'Pessoa Teste', posting: 'Vaga', client: 'Empresa', author: 'Equipe', organization: 'RGA' } };
+    expect(opinionPagination(content, false, [])).toEqual({ split: 3, fits: true });
+    expect(opinionPagination({ history: 'Linha\n'.repeat(80) }, false, []).fits).toBe(false);
+    const xml = strFromU8(unzipSync(await makeRgaOpinionDocx(input))['word/document.xml']);
+    const parts = xml.split('<w:br w:type="page"/>');
+    expect(parts).toHaveLength(2);
+    const { text } = await extractText(await makeRgaOpinionPdf(input), { mergePages: false });
+    expect(text).toHaveLength(2);
+    for (const pages of [parts, text]) {
+      expect(pages[0]).toContain('Instrumentos de avaliação');
+      expect(pages[1]).toContain('Avaliação do perfil do candidato e DISC');
+      expect(pages[1]).toContain(content.recommendation);
+    }
   });
 });

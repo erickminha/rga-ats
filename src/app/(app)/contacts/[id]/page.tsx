@@ -39,7 +39,7 @@ export default async function TalentProfilePage({ params, searchParams }: { para
   if (!person) notFound();
   const [files, duplicates] = await Promise.all([
     db.storedFile.findMany({
-      where: { orgId: ctx.orgId, deletePendingAt: null, OR: [{ contactId: id }, { id: person.resumeFileId ?? '', contactId: null }] },
+      where: { orgId: ctx.orgId, documentKind: null, deletePendingAt: null, OR: [{ contactId: id }, { id: person.resumeFileId ?? '', contactId: null }] },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     }),
     findDuplicates(ctx.orgId, person),

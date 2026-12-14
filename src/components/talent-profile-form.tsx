@@ -13,6 +13,9 @@ export function TalentProfileForm({ id, initial = {} }: { id?: string; initial?:
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1">Nome completo <input name="name" required maxLength={200} className={inputClass} defaultValue={initial.name} /></label>
       <label className="grid gap-1">E-mail <input type="email" name="email" maxLength={254} className={inputClass} defaultValue={initial.email} /></label>
+      <label className="grid gap-1">CPF <input name="cpf" inputMode="numeric" maxLength={14} className={inputClass} defaultValue={initial.cpf} /></label>
+      <label className="grid gap-1">Bairro <input name="neighborhood" maxLength={180} className={inputClass} defaultValue={initial.neighborhood} /></label>
+      <label className="grid gap-1">CNH <input name="cnh" maxLength={30} className={inputClass} defaultValue={initial.cnh} /></label>
       <label className="grid gap-1">Telefone <input type="tel" name="phone" maxLength={36} className={inputClass} defaultValue={initial.phone} /></label>
       <label className="grid gap-1">WhatsApp <input type="tel" name="whatsapp" maxLength={36} className={inputClass} defaultValue={initial.whatsapp} /></label>
       <label className="grid gap-1">Cidade ou localidade <input name="location" maxLength={180} className={inputClass} defaultValue={initial.location} /></label>

@@ -36,3 +36,7 @@ export function externalMiningTerms(terms: string[]) {
 export function hasSensitiveSearchCriteria(value: string) {
   return /\b(?:cpf|rg|religiao|etnia|raca|gestante|gravida|estado civil|filhos|orientacao sexual|idade|sexo|genero|deficiencia|mulher|mulheres|homem|homens|jovem|jovens|idoso|idosos|casado|casada|solteiro|solteira)\b|@|https?:\/\/|\d{7,}/i.test(fold(value));
 }
+
+export function isWorkflowQuestion(question: string) {
+  return /\b(?:disc|entrevistas?|entrevistad[oa]s?|parecer(?:es)?|referencias?|sem movimentacao|etapas?|funil|triagem|parad[oa]s?|finalistas?|candidatos? (?:na|da|em|de) (?:vaga|cidade|uf))\b/.test(fold(question));
+}

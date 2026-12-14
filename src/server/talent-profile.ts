@@ -1,7 +1,8 @@
+import { identityMatches } from '@/server/contact-identity';
 import { queueTalentSummary } from './talent-summary';
 import { db } from '@/lib/db';
 import { requireRecruitingAccess, type SessionContext } from '@/lib/session';
-import { availabilityLabels, careerFields, parseSalary, phoneDigits, statesBR } from '@/lib/talent-profile';
+import { availabilityLabels, careerFields, parseSalary, statesBR } from '@/lib/talent-profile';
 import { actorOf, emitEvent } from '@/server/events';
 import { lockIdentifiableContact } from '@/server/contact-lock';
 import { invalidateContactCounts, invalidatePipelineCounts } from '@/server/lists/cache';
@@ -26,6 +27,8 @@ export async function saveTalentProfile(ctx: SessionContext, id: string | null, 
   const phone = readField(form, 'phone', 36);
   const careerProfile = Object.fromEntries(Object.keys(careerFields).map((key) =>
     [key, readField(form, key, key === 'skills' || key === 'experience' ? 5000 : 180)]));
+  careerProfile.cpf = careerProfile.cpf.replace(/[.\s-]/g, '');
+  if (careerProfile.cpf && !/^\d{11}$/.test(careerProfile.cpf)) throw new TalentProfileError('Informe os 11 dígitos do CPF.');
   if (!name) throw new TalentProfileError('Informe o nome completo.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new TalentProfileError('Informe um e-mail válido.');
   if ([phone, careerProfile.whatsapp].some((value) => value && !/^[0-9+().\s-]{8,36}$/.test(value))) throw new TalentProfileError('Informe um número de telefone válido.');
@@ -36,16 +39,9 @@ export async function saveTalentProfile(ctx: SessionContext, id: string | null, 
   catch (error) { throw new TalentProfileError(error instanceof Error ? error.message : 'Pretensão salarial inválida.'); }
 
   const saved = await db.$transaction(async (tx) => {
-    const identities = [email && `apply:${ctx.orgId}:${email}`, phone && `talent-phone:${ctx.orgId}:${phoneDigits(phone)}`].filter(Boolean).sort();
-    for (const identity of identities) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${identity}))`;
-    const matched = await tx.$queryRaw<{ id: string }[]>`
-      SELECT c.id FROM "Contact" c WHERE c."orgId" = ${ctx.orgId} AND NOT c."isAnonymized" AND c.id <> ${id ?? ''}
-        AND ((${email} <> '' AND EXISTS (SELECT 1 FROM unnest(c.emails) e WHERE lower(trim(e)) = ${email}))
-          OR (${phoneDigits(phone)} <> '' AND EXISTS (SELECT 1 FROM unnest(c.phones) p
-            WHERE regexp_replace(regexp_replace(p, '[^0-9]', '', 'g'), '^55(?=[0-9]{10,11}$)', '') = ${phoneDigits(phone)})))
-      LIMIT 2
-    `;
-    if (matched.length) throw new TalentProfileError('Já existe um contato com esse e-mail ou telefone. Localize o cadastro para revisar os dados.');
+    const matched = await identityMatches(tx, ctx.orgId, [email], [phone],
+      { cpf: careerProfile.cpf, whatsapp: careerProfile.whatsapp }, id ?? '');
+    if (matched.length) throw new TalentProfileError('Já existe um contato com esse CPF, e-mail ou telefone. Localize o cadastro para revisar os dados.');
     const current = id && await lockIdentifiableContact(tx, ctx.orgId, id)
       ? await tx.contact.findUnique({ where: { id }, select: { emails: true, phones: true } }) : null;
     if (id && !current) throw new TalentProfileError('Cadastro indisponível.');

@@ -17,7 +17,7 @@ export function ResumePreview({ fileId, prominent = false }: { fileId: string; p
     let objectUrl = '';
     async function load() {
       try {
-        const response = await fetch(href, { signal: controller.signal, cache: 'no-store', redirect: 'error' });
+        const response = await fetch(href + '?stream', { signal: controller.signal, cache: 'no-store', redirect: 'error' });
         if (!response.ok) throw new Error();
         const mime = response.headers.get('Content-Type')?.split(';')[0];
         if (!mime || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(mime)) {

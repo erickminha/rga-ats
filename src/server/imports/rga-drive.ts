@@ -141,7 +141,7 @@ export async function confirmDriveResume(ctx: SessionContext, contactId: string,
   // Avoid scanning and uploading unchanged bytes. The transaction repeats
   // the lookup under the contact lock when concurrent copies start together.
   if (await db.importRef.findUnique({ where: { orgId_provider_kind_externalId: key }, select: { id: true } })) return false;
-  const { file, extracted } = await storeExtractedResume(ctx.orgId, { data: bytes, filename: 'curriculo' });
+  const { file, extracted, structured } = await storeExtractedResume(ctx.orgId, { data: bytes, filename: 'curriculo' }, true);
   let linked = false;
   try {
     linked = await db.$transaction(async tx => {
@@ -149,7 +149,7 @@ export async function confirmDriveResume(ctx: SessionContext, contactId: string,
       const existing = await tx.importRef.findUnique({ where: { orgId_provider_kind_externalId: key } });
       if (existing) return false;
       await tx.storedFile.update({ where: { id: file.id, orgId: ctx.orgId, deletePendingAt: { gt: new Date() } }, data: {
-        contactId, resumeVersion: true, uploadedById: ctx.userId, resumeContent: extracted.text, deletePendingAt: null, ...textFields(extracted, new Date()),
+        contactId, resumeVersion: true, uploadedById: ctx.userId, resumeContent: extracted.text, deletePendingAt: null, ...textFields(extracted, new Date()), ...structured,
       } });
       await tx.contact.updateMany({ where: { orgId: ctx.orgId, id: contactId, resumeFileId: null }, data: { resumeFileId: file.id, resumeText: extracted.text } });
       if (process.env.RGA_SUMMARY_AUTO === 'true') await queueTalentSummary(tx, ctx.orgId, contactId, 50);

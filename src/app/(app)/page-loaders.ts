@@ -1,3 +1,4 @@
+import { boardDisc } from '@/server/disc-operations';
 import { redirect } from 'next/navigation';
 import { dayBR } from '@/lib/i18n/pt-BR/recruiting';
 import { taskDate, taskDay } from '@/lib/task-dates';
@@ -175,6 +176,7 @@ export async function loadPipelinePage(input: PipelineInput) {
     recruitingPostings: recruitingPostings.map((posting) => ({ id: posting.id, title: posting.title, client: posting.clientCompany?.name ?? null })),
     canAddCandidate: canManageRecruiting(ctx),
     board,
+    badges: board ? await boardDisc(ctx.orgId, board.flatMap(stage => stage.rows.map(row => row.id))) : {},
     boardPostings: meta.postings.map((posting) => ({ id: posting.id, title: posting.title, clientId: posting.clientCompanyId, client: posting.clientName })),
     reason: f.reasonId ?? '',
     archiveReasons: meta.archiveReasons,

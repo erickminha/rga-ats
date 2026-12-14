@@ -8,7 +8,7 @@ import { requireRecruitingAccess, type SessionContext } from '@/lib/session';
 /**
  * Email delivery with merge tokens, scheduling, and automation.
  *
- * SMTP_URL takes precedence over the Resend SMTP configuration. With no
+ * SMTP_URL takes precedence over the Resend HTTP API. With no
  * transport, development and tests simulate delivery. Production records a failure.
  *
  * Scheduling: messages with a future scheduledAt stay SCHEDULED until
@@ -48,7 +48,7 @@ export function emailDeliveryError(error: unknown): string {
   return typeof code === 'string' && Object.hasOwn(reason, code) ? reason[code] : 'SMTP_DELIVERY_FAILED';
 }
 
-async function transmitEmail(message: { toEmail: string; subject: string; body: string }, attachments?: EmailAttachment[]) {
+async function transmitEmail(message: { id?: string; orgId?: string; toEmail: string; subject: string; body: string }, attachments?: EmailAttachment[]) {
   const smtp = process.env.SMTP_URL?.trim();
   const resend = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
@@ -57,6 +57,18 @@ async function transmitEmail(message: { toEmail: string; subject: string; body: 
     return;
   }
   if (!smtp && !from) throw new MailConfigurationError('EMAIL_FROM_NOT_CONFIGURED');
+  if (!smtp && resend && message.id && message.orgId) {
+    const response = await fetch('https://api.resend.com/emails', {
+      method:'POST', redirect:'error', signal:AbortSignal.timeout(20000),
+      headers:{Authorization:'Bearer '+resend,'Content-Type':'application/json','Idempotency-Key':'ats-'+message.id},
+      body:JSON.stringify({from,to:[message.toEmail],subject:message.subject,text:message.body,
+        tags:[{name:'ats_org',value:message.orgId}],
+        attachments:attachments?.map(a=>({filename:a.filename,content:Buffer.from(a.content).toString('base64'),content_type:a.contentType}))}),
+    });
+    const result = response.ok && await response.json();
+    if (typeof result?.id !== 'string' || !result.id) throw new Error('Resend indisponível.');
+    return result.id as string;
+  }
   const transport = smtp ? nodemailer.createTransport(smtp) : nodemailer.createTransport({
     host: 'smtp.resend.com', port: 465, secure: true,
     auth: { user: 'resend', pass: resend! },
@@ -73,9 +85,15 @@ export function sendPrivateEmail(message: { toEmail: string; subject: string; bo
   return transmitEmail(message);
 }
 
-async function deliver(messageId: string, attachments?: EmailAttachment[], privateBody?: string) {
+export async function sendDiscEmail(ctx: SessionContext, opportunityId:string, message:{toEmail:string;subject:string;body:string}) {
+  const result=await sendEmail({orgId:ctx.orgId,actorId:ctx.userId??undefined,opportunityId,toEmail:message.toEmail,
+    subject:message.subject,body:'Comunicação individual DISC. Conteúdo privado.'},message.body);
+  if(result?.status!=='SENT')throw new Error('Não foi possível enviar o e-mail DISC.');
+}
+
+async function deliver(orgId:string, messageId: string, attachments?: EmailAttachment[], privateBody?: string) {
   const message = await db.$transaction(async (tx) => {
-    const row = await tx.emailMessage.findUnique({ where: { id: messageId } });
+    const row = await tx.emailMessage.findUnique({ where: { orgId,id: messageId } });
     if (!row || row.status !== 'SCHEDULED' || row.deliveryClaimedAt) return null;
     const opportunity = !row.contactId && row.opportunityId ? await tx.opportunity.findFirst({
       where: { id: row.opportunityId, orgId: row.orgId }, select: { contactId: true },
@@ -85,7 +103,7 @@ async function deliver(messageId: string, attachments?: EmailAttachment[], priva
       if (!await lockIdentifiableContact(tx, row.orgId, contactId)) return null;
     }
     const claim = await tx.emailMessage.updateMany({
-      where: { id: row.id, status: 'SCHEDULED', deliveryClaimedAt: null },
+      where: { orgId,id: row.id, status: 'SCHEDULED', deliveryClaimedAt: null },
       data: { deliveryClaimedAt: new Date() },
     });
     return claim.count ? row : null;
@@ -93,14 +111,14 @@ async function deliver(messageId: string, attachments?: EmailAttachment[], priva
   if (!message) return null;
 
   try {
-    await transmitEmail({ ...message, body: privateBody ?? message.body }, attachments);
+    const resendId = await transmitEmail({ ...message, body: privateBody ?? message.body }, attachments);
     return await db.emailMessage.update({
-      where: { id: message.id },
-      data: { status: 'SENT', sentAt: new Date() },
+      where: { orgId,id: message.id },
+      data: { resendId, status: 'SENT', sentAt: new Date() },
     });
   } catch (error) {
     return await db.emailMessage.update({
-      where: { id: message.id },
+      where: { orgId,id: message.id },
       data: { status: 'FAILED', error: emailDeliveryError(error) },
     });
   }
@@ -127,9 +145,10 @@ export async function sendEmail(input: SendEmailInput, privateBody?: string) {
   if (isFuture && privateBody !== undefined) throw new Error('Private email content cannot be scheduled');
 
   const message = await db.$transaction(async (tx) => {
-    const opportunity = !input.contactId && input.opportunityId ? await tx.opportunity.findFirst({
+    const opportunity = input.opportunityId ? await tx.opportunity.findFirst({
       where: { id: input.opportunityId, orgId: input.orgId }, select: { contactId: true },
     }) : null;
+    if(input.opportunityId && (!opportunity || (input.contactId && input.contactId !== opportunity.contactId))) throw new Error('Participação indisponível.');
     const contactId = input.contactId ?? opportunity?.contactId;
     if (contactId) {
       if (!await lockIdentifiableContact(tx, input.orgId, contactId)) throw new Error('Cadastro indisponível para envio.');
@@ -149,7 +168,7 @@ export async function sendEmail(input: SendEmailInput, privateBody?: string) {
     });
   });
 
-  const result = isFuture ? message : await deliver(message.id, input.attachments, privateBody);
+  const result = isFuture ? message : await deliver(message.orgId,message.id, input.attachments, privateBody);
   if (input.opportunityId && (isFuture || result?.status === 'SENT')) {
     await db.$transaction(async (tx) => {
       await emitEvent(tx, {
@@ -178,7 +197,7 @@ export async function cancelScheduledEmail(ctx: SessionContext, messageId: strin
   });
   if (!message) throw new Error('Scheduled email not found');
   const updated = await db.emailMessage.updateMany({
-    where: { id: message.id, status: 'SCHEDULED', deliveryClaimedAt: null },
+    where: { orgId:ctx.orgId, id: message.id, status: 'SCHEDULED', deliveryClaimedAt: null },
     data: { status: 'CANCELED' },
   });
   if (!updated.count) throw new Error('O envio desta mensagem já começou.');
@@ -195,7 +214,7 @@ export async function cancelScheduledEmail(ctx: SessionContext, messageId: strin
       });
     });
   }
-  return db.emailMessage.findUniqueOrThrow({ where: { id: message.id } });
+  return db.emailMessage.findUniqueOrThrow({ where: { orgId:ctx.orgId, id: message.id } });
 }
 
 /** Deliver everything due. Called from /api/cron/emails. */
@@ -210,7 +229,7 @@ export async function processDueEmails(): Promise<number> {
     take: 100,
   });
   for (const message of due) {
-    const result = await deliver(message.id);
+    const result = await deliver(message.orgId,message.id);
     if (message.opportunityId && result?.status === 'SENT') {
       await db.$transaction(async (tx) => {
         await emitEvent(tx, {
@@ -229,11 +248,11 @@ export async function processDueEmails(): Promise<number> {
 
 /** Merge vars for an opportunity: candidate, role, and hiring company names. */
 export async function buildOpportunityVars(
-  opportunityId: string,
+  orgId:string, opportunityId: string,
   extra: Record<string, string> = {},
 ): Promise<{ vars: Record<string, string>; toEmail: string | null; contactId: string }> {
   const opp = await db.opportunity.findUnique({
-    where: { id: opportunityId },
+    where: { id: opportunityId,orgId,contact:{orgId},OR:[{postingId:null},{posting:{orgId}}] },
     include: {
       contact: true,
       org: true,
@@ -314,7 +333,7 @@ export async function updateTemplate(
     where: { id: templateId, orgId: ctx.orgId },
   });
   if (!template) throw new Error('Template not found');
-  return db.emailTemplate.update({ where: { id: template.id }, data: input });
+  return db.emailTemplate.update({ where: { orgId:ctx.orgId, id: template.id }, data: input });
 }
 
 export async function deleteTemplate(ctx: SessionContext, templateId: string) {
@@ -335,7 +354,7 @@ export async function deleteTemplate(ctx: SessionContext, templateId: string) {
     where: { id: ctx.orgId, autoInterviewTemplateId: template.id },
     data: { autoInterviewTemplateId: null },
   });
-  return db.emailTemplate.delete({ where: { id: template.id } });
+  return db.emailTemplate.delete({ where: { orgId:ctx.orgId, id: template.id } });
 }
 
 export async function updateEmailAutomation(

@@ -5,6 +5,7 @@ import { askError, searchBox } from '@/lib/i18n/pt-BR/navigation';
 import Link from 'next/link';
 import { CandidateLink } from '@/components/candidate-link';
 import { useState, useTransition } from 'react';
+import { remindAction } from '@/app/(app)/review-actions';
 import { askCorpusAction } from '@/app/(app)/actions';
 import type { CorpusAnswer } from '@/server/ai';
 import { inputClass, btnSecondary, badge, sectionLabel, surface, noAutofill } from '@/components/form-controls';
@@ -76,6 +77,7 @@ const citationNumber = new Intl.NumberFormat(appLocale);
 export function CorpusAnswerView({ result, onOpenSource }: { result: CorpusAnswer; onOpenSource?: () => void }) {
   return (
     <>
+      {result.reminders?.length ? <ReminderButton key={result.reminders.join(',')} ids={result.reminders} /> : null}
       <StreamingText text={result.answer} className="whitespace-pre-wrap text-sm" />
           {result.sources.length ? (
             <div className="mt-4">
@@ -109,4 +111,21 @@ export function CorpusAnswerView({ result, onOpenSource }: { result: CorpusAnswe
           ) : null}
     </>
   );
+}
+
+function ReminderButton({ ids }: { ids: string[] }) {
+  const [working, start] = useTransition();
+  const [message, setMessage] = useState('');
+  return <div className="mb-3 grid gap-2">
+    <button className={btnSecondary} disabled={working || !!message} onClick={() => start(async () => {
+      let sent = 0;
+      try {
+        for (let offset = 0; offset < ids.length; offset += 25) {
+          sent += await remindAction(ids.slice(offset, offset + 25));
+        }
+        setMessage(sent + ' lembrete(s) enviado(s). ' + (ids.length - sent) + ' sem envio. Confira o histórico e o limite diário.');
+      } catch { setMessage('Não foi possível confirmar todos os envios. Confira o histórico antes de repetir.'); }
+    })}>{working ? 'Enviando…' : 'Cobrar DISC pendentes (' + ids.length + ')'}</button>
+    <p role="status" className="text-sm">{message}</p>
+  </div>;
 }

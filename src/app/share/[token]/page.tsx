@@ -1,3 +1,4 @@
+import { AcceptOpinion } from '@/components/accept-opinion';
 import { opinionFields } from '@/lib/i18n/pt-BR/assessment';
 import { dateBR } from '@/lib/i18n/pt-BR/recruiting';
 import { notFound } from 'next/navigation';
@@ -44,6 +45,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           <h2 className="font-semibold">{person.name}</h2>
           {person.headline && <p>{person.headline}</p>}
           {person.opinionPdf && <p><a className="underline" href={`/share/documento/${person.id}/parecer`}>Visualizar parecer em PDF</a></p>}
+          {person.opinionPdf && (person.opinionPdf.acceptedAt ? <p>Parecer aceito.</p> : <AcceptOpinion id={person.id} version={person.opinionPdf.version} />)}
           {person.resumeId && <p><a className="underline" href={`/share/documento/${person.id}/curriculo`}>Baixar currículo autorizado</a></p>}
           {person.discId && <p><a className="underline" href={`/share/documento/${person.id}/disc`}>Baixar relatório DISC autorizado</a></p>}
           {person.opinion && Object.entries(person.opinion).map(([key, value]) => value && <div className="mt-3" key={key}>
@@ -96,6 +98,12 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
     }),
   ]);
 
+  const finalists = payload.scope === 'client' ? await db.opportunity.findMany({
+    where: { orgId: org.id, status: 'ACTIVE', confidential: false, finalistClientId: payload.id,
+      postingId: { in: postingIds }, posting: { orgId: org.id, state: 'PUBLISHED', clientCompanyId: payload.id, clientCompany: { orgId: org.id, active: true } },
+      contact: { orgId: org.id, isAnonymized: false, retentionHold: false } },
+    select: { postingId: true, contact: { select: { name: true } } },
+  }) : [];
   const active = opportunities.filter((o) => o.status === 'ACTIVE');
   const hired = opportunities.filter((o) => o.status === 'HIRED');
   const interviewsDone = opportunities.reduce(
@@ -175,6 +183,10 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
             <dl className="rga-share-client__posting-metrics my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {postingMetrics.map(({ label, value, Icon }) => <div key={label} className="rounded-lg bg-muted p-3"><dt className="flex items-center gap-1.5 text-xs"><Icon aria-hidden size={14} className="text-[#6C336E]" />{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd></div>)}
             </dl>
+            {finalists.some(f => f.postingId === posting.id) && <section className="mb-4">
+              <h4 className="font-semibold">Finalistas</h4>
+              <p>{finalists.filter(f => f.postingId === posting.id).map(f => f.contact.name).join(' · ')}</p>
+            </section>}
             <h4 className="rga-share-client__subheading text-sm font-medium">Etapas em andamento</h4>
             {open.length === 0 ? <p className="mt-2 text-sm text-ink-2">Nenhuma participação ativa nesta vaga.</p> : <div className="mt-3 grid gap-2">{stages.map(stage => {
               const count = open.filter(o => o.stageId === stage.id).length;

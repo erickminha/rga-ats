@@ -63,3 +63,15 @@ export function reusableDisc(validUntil: Date | null, date: unknown, today: stri
     return age >= 0 && (!Number.isSafeInteger(maxDays) || maxDays <= 0 || age <= maxDays);
   } catch { return false; }
 }
+
+// Calendar months, clamped at month end (31 Aug → 28/29 Feb).
+export function recentDisc(date: unknown, today = discToday(), maxDays = 0) {
+  if (typeof date !== 'string') return false;
+  try {
+    const start = discDate(date);
+    const now = discDate(today);
+    const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 7, 0));
+    last.setUTCDate(Math.min(start.getUTCDate(), last.getUTCDate()));
+    return start <= now && now < last && (!(maxDays > 0) || +now - +start <= maxDays * 86400000);
+  } catch { return false; }
+}

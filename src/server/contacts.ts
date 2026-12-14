@@ -1,3 +1,5 @@
+import { normalizedTerms, professionalMatch } from '@/server/talent-search';
+import { identityMatches } from '@/server/contact-identity';
 import { phoneDigits, readCareerProfile } from '@/lib/talent-profile';
 import { db } from '@/lib/db';
 import { actorOf, emitEvent } from '@/server/events';
@@ -94,6 +96,9 @@ export async function updateContactDetails(ctx: SessionContext, contactId: strin
   await db.$transaction(async (tx) => {
     const contact = await tx.contact.findFirst({ where: { id: contactId, orgId: ctx.orgId }, select: { id: true } });
     if (!contact) throw new ContactDetailsError('Contact not found.');
+    if ((data.emails || data.phones) && (await identityMatches(tx, ctx.orgId, data.emails ?? [], data.phones, {}, contactId)).length) {
+      throw new ContactDetailsError('E-mail ou telefone já cadastrado. Confira o perfil existente.');
+    }
     await tx.contact.update({ where: { id: contact.id, orgId: ctx.orgId, isAnonymized: false }, data });
     await emitEvent(tx, {
       orgId: ctx.orgId,
@@ -111,17 +116,15 @@ export async function updateContactDetails(ctx: SessionContext, contactId: strin
 /** Suggestions only. A name match alone always requires a human decision. */
 export async function findDuplicates(
   orgId: string,
-  contact: { id: string; name?: string; emails: string[]; phones: string[]; links: string[] },
+  contact: { id: string; name?: string; careerProfile?: unknown; emails: string[]; phones: string[]; links: string[] },
 ) {
-  const emails = contact.emails.map((email) => email.trim().toLowerCase()).filter(Boolean);
-  const phones = contact.phones.map(phoneDigits).filter(Boolean);
+  const { cpf, whatsapp } = readCareerProfile(contact.careerProfile);
   const name = contact.name?.trim() ?? '';
   const ids = await db.$queryRaw<{ id: string }[]>`
     SELECT c.id FROM "Contact" c WHERE c."orgId" = ${orgId} AND c.id <> ${contact.id} AND NOT c."isAnonymized"
       AND ((${name} <> '' AND public.rga_fold(trim(c.name)) = public.rga_fold(${name}))
-        OR EXISTS (SELECT 1 FROM unnest(c.emails) e WHERE lower(trim(e)) = ANY(${emails}::text[]))
-        OR EXISTS (SELECT 1 FROM unnest(c.phones) p
-          WHERE regexp_replace(regexp_replace(p, '[^0-9]', '', 'g'), '^55(?=[0-9]{10,11}$)', '') = ANY(${phones}::text[]))
+        OR public.rga_identity(c.emails,c.phones,c."careerProfile") &&
+          public.rga_identity(${contact.emails}::text[],${contact.phones}::text[],${JSON.stringify({cpf,whatsapp})}::jsonb)
         OR c.links && ${contact.links}::text[])
     ORDER BY c."updatedAt" DESC, c.id LIMIT 5
   `;
@@ -155,15 +158,15 @@ export async function mergeContacts(ctx: SessionContext, primaryId: string, dupl
       });
     }
     await tx.opportunity.updateMany({
-      where: { contactId: duplicate.id },
+      where: { orgId: ctx.orgId, contactId: duplicate.id },
       data: { contactId: primary.id },
     });
     await tx.emailMessage.updateMany({
-      where: { contactId: duplicate.id },
+      where: { orgId: ctx.orgId, contactId: duplicate.id },
       data: { contactId: primary.id },
     });
     await tx.consentRecord.updateMany({
-      where: { contactId: duplicate.id },
+      where: { orgId: ctx.orgId, contactId: duplicate.id },
       data: { contactId: primary.id },
     });
     // An import that brought in the duplicate should keep finding the person
@@ -187,13 +190,13 @@ export async function mergeContacts(ctx: SessionContext, primaryId: string, dupl
     let resume = primary.resumeFileId || !duplicate.resumeFileId ? primary : duplicate;
     if (resume === primary && primary.resumeFileId && !primary.resumeText && duplicate.resumeFileId && duplicate.resumeText) {
       const file = await tx.storedFile.findUnique({
-        where: { id: primary.resumeFileId },
+        where: { orgId: ctx.orgId, id: primary.resumeFileId },
         select: { textStatus: true, textVersion: true, textAttempts: true },
       });
       if (!file || !textPending(file)) resume = duplicate;
     }
     const updated = await tx.contact.update({
-      where: { id: primary.id },
+      where: { orgId: ctx.orgId, id: primary.id },
       data: {
         emails: union(primary.emails, duplicate.emails),
         phones: union(primary.phones, duplicate.phones),
@@ -218,12 +221,12 @@ export async function mergeContacts(ctx: SessionContext, primaryId: string, dupl
       },
     });
     // Newsletter copies follow the person; where both got the same one, keep the primary's
-    const primaryNewsletters = await tx.newsletterRecipient.findMany({ where: { contactId: primary.id }, select: { newsletterId: true } });
+    const primaryNewsletters = await tx.newsletterRecipient.findMany({ where: { orgId: ctx.orgId, contactId: primary.id }, select: { newsletterId: true } });
     await tx.newsletterRecipient.deleteMany({
-      where: { contactId: duplicate.id, newsletterId: { in: primaryNewsletters.map((r) => r.newsletterId) } },
+      where: { orgId: ctx.orgId, contactId: duplicate.id, newsletterId: { in: primaryNewsletters.map((r) => r.newsletterId) } },
     });
-    await tx.newsletterRecipient.updateMany({ where: { contactId: duplicate.id }, data: { contactId: primary.id } });
-    await tx.contact.delete({ where: { id: duplicate.id } });
+    await tx.newsletterRecipient.updateMany({ where: { orgId: ctx.orgId, contactId: duplicate.id }, data: { contactId: primary.id } });
+    await tx.contact.delete({ where: { orgId: ctx.orgId, id: duplicate.id } });
     await emitEvent(tx, {
       orgId: ctx.orgId,
       ...actorOf(ctx),
@@ -261,6 +264,7 @@ export async function importContactRows(
   rows: string[][],
   firstRow: number,
 ): Promise<CsvImportResult> {
+  requireRecruitingAccess(ctx);
   const cols = header.map((h) => h.trim().toLowerCase());
   const col = (name: string) => cols.indexOf(name);
   if (col('name') === -1) return { created: 0, skipped: 0, errors: ['Missing required "name" column.'] };
@@ -274,59 +278,71 @@ export async function importContactRows(
       name: cell('name'),
       email: cell('email').toLowerCase(),
       phone: cell('phone'),
+      cpf: cell('cpf').replace(/\D/g, ''),
       headline: cell('headline'),
       location: cell('location'),
       tags: cell('tags') ? cell('tags').split(';').map((t) => t.trim()).filter(Boolean) : [],
     };
   });
 
+  const phones = parsed.map(r => phoneDigits(r.phone)).filter(p => p.length >= 8);
   const emails = [...new Set(parsed.map((r) => r.email).filter(Boolean))];
-  const taken = new Set<string>();
-  if (emails.length) {
-    const existing = await db.contact.findMany({
-      where: { orgId: ctx.orgId, emails: { hasSome: emails } },
-      select: { emails: true },
-    });
-    for (const c of existing) for (const e of c.emails) taken.add(e.toLowerCase());
-  }
-
-  const contacts: {
-    id: string;
-    orgId: string;
-    name: string;
-    headline: string | null;
-    location: string | null;
-    emails: string[];
-    phones: string[];
-    tags: string[];
-  }[] = [];
-  for (const r of parsed) {
-    if (!r.name) {
-      if (!r.blank) result.errors.push(`Row ${r.line}: missing name.`);
-      continue;
+  await db.$transaction(async tx=>{
+    const taken = new Set<string>();
+    const cpfs = parsed.filter(r => r.cpf.length === 11).map(r => 'c:' + r.cpf);
+    if (emails.length || phones.length || cpfs.length) {
+      // Match the lock order used by manual applications and concurrent CSV batches.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(CASE WHEN left(k,2)='e:'
+          THEN 'apply:' || ${ctx.orgId} || ':' || substr(k,3)
+          ELSE 'identity:' || ${ctx.orgId} || ':' || k END))
+        FROM (SELECT DISTINCT unnest(public.rga_identity(${emails}::text[],${phones}::text[],NULL) || ${cpfs}::text[]) AS k ORDER BY k) keys`;
+      const rows = await tx.$queryRaw<{ key: string }[]>`
+        SELECT unnest(public.rga_identity(emails, phones, "careerProfile")) AS key FROM "Contact"
+        WHERE "orgId" = ${ctx.orgId} AND NOT "isAnonymized"
+          AND public.rga_identity(emails, phones, "careerProfile") && (public.rga_identity(${emails}::text[],${phones}::text[],NULL) || ${cpfs}::text[])`;
+      for (const { key } of rows) taken.add(key);
     }
-    if (r.email && taken.has(r.email)) {
-      result.skipped++;
-      continue;
-    }
-    if (r.email) taken.add(r.email); // later rows in this file with the same email
-    contacts.push({
-      id: crypto.randomUUID(),
-      orgId: ctx.orgId,
-      name: capName(r.name),
-      headline: r.headline || null,
-      location: r.location || null,
-      emails: r.email ? [r.email] : [],
-      phones: r.phone ? [r.phone] : [],
-      tags: r.tags,
-    });
-  }
 
-  if (contacts.length) {
-    const { actorType, actorId } = actorOf(ctx);
-    await db.$transaction([
-      db.contact.createMany({ data: contacts }),
-      db.event.createMany({
+    const contacts: {
+      id: string;
+      orgId: string;
+      name: string;
+      headline: string | null;
+      location: string | null;
+      emails: string[];
+      phones: string[];
+      careerProfile?: { cpf: string };
+      tags: string[];
+    }[] = [];
+    for (const r of parsed) {
+      if (!r.name) {
+        if (!r.blank) result.errors.push(`Row ${r.line}: missing name.`);
+        continue;
+      }
+      const phone = phoneDigits(r.phone);
+      const keys = [r.cpf.length === 11 && 'c:' + r.cpf, r.email && 'e:' + r.email, phone.length >= 8 && 'p:' + phone].filter(Boolean) as string[];
+      if (keys.some(k => taken.has(k))) {
+        result.skipped++;
+        continue;
+      }
+      keys.forEach(k => taken.add(k));
+      contacts.push({
+        id: crypto.randomUUID(),
+        orgId: ctx.orgId,
+        name: capName(r.name),
+        headline: r.headline || null,
+        location: r.location || null,
+        emails: r.email ? [r.email] : [],
+        phones: r.phone ? [r.phone] : [],
+        ...(r.cpf.length === 11 ? { careerProfile: { cpf: r.cpf } } : {}),
+        tags: r.tags,
+      });
+    }
+
+    if (contacts.length) {
+      const { actorType, actorId } = actorOf(ctx);
+      await tx.contact.createMany({ data: contacts });
+      await tx.event.createMany({
         data: contacts.map((c) => ({
           orgId: ctx.orgId,
           actorType,
@@ -336,11 +352,11 @@ export async function importContactRows(
           subjectId: c.id,
           payload: { name: c.name, via: 'csv_import' },
         })),
-      }),
-    ]);
-  }
-  result.created = contacts.length;
-  if (contacts.length) invalidateContactCounts(ctx.orgId);
+      });
+    }
+    result.created = contacts.length;
+  });
+  if (result.created) invalidateContactCounts(ctx.orgId);
   return result;
 }
 
@@ -381,25 +397,31 @@ export async function searchAll(orgId: string, query: string): Promise<SearchRes
   const none = { contacts: false, postings: false, notes: false, transcripts: false };
   if (q.length < 2) return { contacts: [], postings: [], notes: [], transcripts: [], more: none };
   const L = SEARCH_LIMITS;
+  const queryText = normalizedTerms(q);
+  const matched = /^[\p{L} ]+$/u.test(q) ? await db.$queryRaw<{ id: string }[]>`
+    SELECT c.id FROM "Contact" c WHERE c."orgId" = ${orgId} AND NOT c."isAnonymized"
+      AND ${professionalMatch(orgId, queryText, false)}
+    ORDER BY c.name, c.id LIMIT ${L.people + 1}` : [];
 
   const [byIdentityPlus, byResumePlus, postingsPlus, notesPlus, transcriptsPlus] = await Promise.all([
     db.contact.findMany({
       where: {
         orgId,
         OR: [
+          { id: { in: matched.map(row => row.id) } },
           { name: { contains: q, mode: 'insensitive' } },
           { headline: { contains: q, mode: 'insensitive' } },
           { emails: { hasSome: [q.toLowerCase()] } },
           { tags: { hasSome: [q.toLowerCase(), q] } },
         ],
       },
-      include: { opportunities: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: { opportunities: { where: { orgId, confidential: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: L.people + 1,
     }),
     db.contact.findMany({
       where: { orgId, resumeText: { contains: q, mode: 'insensitive' } },
-      include: { opportunities: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: { opportunities: { where: { orgId, confidential: false }, orderBy: { createdAt: 'desc' }, take: 1 } },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: L.resumes + 1,
     }),

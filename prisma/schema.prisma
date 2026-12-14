@@ -25,6 +25,7 @@ enum OrgKind {
 }
 
 model Organization {
+  googleMirrors GoogleMirror[]
   id          String    @id @default(uuid())
   slug        String    @unique
   name        String
@@ -122,6 +123,9 @@ model Department {
 
 // For staffing agencies: the client company a posting is hired for
 model ClientCompany {
+  feeBasisPoints Int?
+  flatFeeCents Int?
+  guaranteeDays Int?
   id               String       @id @default(uuid())
   orgId            String
   org              Organization @relation(fields: [orgId], references: [id])
@@ -302,6 +306,7 @@ enum Origin {
 }
 
 model Opportunity {
+  admissions Admission[]
   id              String            @id @default(uuid())
   orgId           String
   org             Organization      @relation(fields: [orgId], references: [id])
@@ -327,6 +332,7 @@ model Opportunity {
   // Snoozed candidates are hidden from the pipeline until this passes
   snoozedUntil    DateTime?
   stageChangedAt  DateTime          @default(now())
+  finalistClientId String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
@@ -375,6 +381,8 @@ model RecruitingAssessment {
 }
 
 model ProfessionalOpinionVersion {
+  driveFileId String?
+  acceptedAt DateTime?
   opportunityId String
   assessment RecruitingAssessment @relation(fields: [opportunityId], references: [opportunityId], onDelete: Cascade)
   version Int
@@ -474,6 +482,9 @@ enum Commitment {
 }
 
 model Posting {
+  feeExempt Boolean @default(false)
+  replacementForId String? @unique
+  replacementFor Admission? @relation(fields: [replacementForId], references: [id])
   stageExclusions PostingStageExclusion[]
   id            String        @id @default(uuid())
   orgId         String
@@ -1016,6 +1027,10 @@ model WebhookDelivery {
 // ---------- Files (resumes, attachments) ----------
 
 model StoredFile {
+  admissionId String?
+  admission Admission? @relation(fields: [admissionId], references: [id])
+  documentKind String?
+  @@unique([admissionId, documentKind])
   id        String       @id @default(uuid())
   orgId     String
   org       Organization @relation(fields: [orgId], references: [id])
@@ -1223,6 +1238,8 @@ enum EmailStatus {
 }
 
 model EmailMessage {
+  resendId String?
+  @@unique([orgId,resendId])
   id            String       @id @default(uuid())
   orgId         String
   org           Organization @relation(fields: [orgId], references: [id])
@@ -1504,6 +1521,8 @@ model CaseStudy {
 
 
 model NativeDisc {
+  reminderDueAt DateTime?
+  @@index([reminderDueAt])
   id String @id @default(uuid())
   opportunityId String
   opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
@@ -1686,4 +1705,48 @@ model TalentDisc {
 
   @@index([orgId, contactId, createdAt])
   @@index([orgId, status])
+}
+
+model GoogleMirror {
+  orgId String
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  key String
+  kind String
+  sourceId String
+  version Int?
+  revision String?
+  sheetRow Int?
+  status String @default("PENDING")
+  attempts Int @default(0)
+  generation Int @default(1)
+  dueAt DateTime @default(now())
+
+  @@id([orgId,key])
+  @@unique([orgId,sheetRow])
+  @@index([orgId,status,dueAt])
+}
+
+model Admission {
+  id String @id @default(uuid())
+  orgId String
+  opportunityId String
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  postingId String?
+  clientId String?
+  admittedAt DateTime
+  guaranteeUntil DateTime?
+  cancelledAt DateTime?
+  salaryCents Int?
+  feeBasisPoints Int?
+  flatFeeCents Int?
+  receivableCents Int?
+  receivableStatus String @default("DRAFT")
+  tokenHash String?
+  expiresAt DateTime?
+  sentAt DateTime?
+  documents StoredFile[]
+  replacement Posting?
+
+  @@index([orgId, cancelledAt, guaranteeUntil])
+  @@index([orgId, opportunityId])
 }

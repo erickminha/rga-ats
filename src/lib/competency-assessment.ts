@@ -5,6 +5,7 @@ export const defaultScale = ['Muito abaixo do esperado', 'Abaixo do esperado', '
 export type CompetencyPlan = { questions: string[]; scale: string[] };
 export type Template = CompetencyPlan & { id: string; name: string; inactive: boolean };
 export type InterviewReview = CompetencyPlan & {
+  profile?: import('./interview-profile').InterviewProfile;
   answers: { score: number | null; response: string; evidence: string }[];
   requirements: { label: string; result: string }[];
   recommendation: string;

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { CandidateLink } from '@/components/candidate-link';
 import { ListTodo } from 'lucide-react';
 import type { loadTasksPage } from '@/app/(app)/page-loaders';
-import { PageHeader } from '@/components/page-header';
+
 import { EmptyState } from '@/components/empty-state';
 import { TaskRow } from '@/components/task-row';
 import { CentralTaskForm } from '@/components/central-task-form';
@@ -16,7 +16,7 @@ const tabs={pending:'Pendentes',today:'Para hoje',overdue:'Em atraso',completed:
 export function TasksScreen({data}:{data:Awaited<ReturnType<typeof loadTasksPage>>}){
   const href=(status:string,page=1)=>'/tasks?'+new URLSearchParams({situacao:status,responsavel:data.assignee,busca:data.q,pagina:String(page)});
   return <div className="t-reveal">
-    <PageHeader title="Tarefas" actions={<a className={btnPrimary} href="#nova-tarefa">Criar tarefa</a>}/>
+    <div className="mx-4 mt-4 sm:mx-6"><a className={btnPrimary} href="#nova-tarefa">Criar tarefa</a></div>
     <div className="mx-4 sm:mx-6 mt-4 grid max-w-5xl gap-5 pb-8">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {(['pending','today','overdue','completed'] as const).map(k=><Link key={k} href={href(k)} className={surface+' p-3'} aria-current={data.status===k?'page':undefined}>

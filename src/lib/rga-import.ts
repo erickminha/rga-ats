@@ -29,6 +29,7 @@ const business: Column[] = [
 ];
 
 const talent: Column[] = [
+  ['cpf', 'CPF', 'CPF'], ['whatsapp', 'WhatsApp', 'WhatsApp'], ['cnh', 'CNH', 'CNH'], ['education', 'Formação', 'Formação'],
   ['name', 'Nome completo', 'Nome Completo'], ['email', 'E-mail', 'E-mail'],
   ['phone', 'Telefone', 'Telefone (com DDD)'], ['externalId', 'ID de origem', 'ID Origem'],
   ['interest', 'Cargo de interesse', 'Cargo de Interesse'], ['experience', 'Experiência'],

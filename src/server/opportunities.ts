@@ -1,3 +1,6 @@
+import { recordAdmission, sendAdmission } from './admissions';
+import { stageEntry, inviteOnEntry } from './stage-automation';
+import { knownContact } from '@/server/contact-identity';
 import { maybeAutoSendSchedulingLink } from '@/server/scheduling';
 import { emailPublicOrigin } from '@/lib/base-url';
 import { dayBR, outcomeCategory } from '@/lib/i18n/pt-BR/recruiting';
@@ -40,86 +43,88 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
   if (input.resume && input.resume.data.byteLength > MAX_RESUME_BYTES) {
     throw new CandidateResumeError('O currículo deve ter até 5 MB.');
   }
-  const resume = input.resume ? await storeExtractedResume(ctx.orgId, input.resume) : null;
+  if(input.resume && input.postingId && !await db.posting.count({where:{id:input.postingId,orgId:ctx.orgId,state:{not:'CLOSED'}}}))
+    throw new CandidateResumeError('Vaga indisponível.');
+  const resume = input.resume ? await storeExtractedResume(ctx.orgId, input.resume, !!input.postingId) : null;
+  let linked = false;
+  try {
 
-  const created = await db.$transaction(async (tx) => {
-    const stage = await tx.stage.findFirst({ where: { id: input.stageId, ...availableStageWhere(ctx.orgId, input.postingId) } });
-    if (!stage || stage.type === 'HIRED') throw new CandidateResumeError('Escolha uma etapa inicial anterior à contratação.');
-    if (input.postingId) {
-      const posting = await tx.posting.findFirst({
-        where: { id: input.postingId, orgId: ctx.orgId },
-      });
-      if (!posting) throw new Error('Vaga não encontrada.');
-    }
+    const created = await db.$transaction(async (tx) => {
+      const stage = await tx.stage.findFirst({ where: { id: input.stageId, ...availableStageWhere(ctx.orgId, input.postingId) } });
+      if (!stage || stage.type === 'HIRED') throw new CandidateResumeError('Escolha uma etapa inicial anterior à contratação.');
+      if (input.postingId) {
+        const posting = await tx.posting.findFirst({
+          where: { id: input.postingId, orgId: ctx.orgId, ...(resume ? {state:{not:'CLOSED' as const}} : {}) },
+        });
+        if (!posting) throw new Error('Vaga não encontrada.');
+      }
 
-    if (email) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`apply:${ctx.orgId}:${email}`}))`;
-    let contact = email
-      ? await tx.contact.findFirst({ where: { orgId: ctx.orgId, emails: { has: email } } })
-      : null;
+      let contact = email ? await knownContact(tx, ctx.orgId, [email]) : null;
+      if (!contact) {
+        contact = await tx.contact.create({
+          data: {
+            orgId: ctx.orgId,
+            name: capName(input.name),
+            headline: input.headline || null,
+            location: input.location || null,
+            emails: email ? [email] : [],
+          },
+        });
+        await emitEvent(tx, {
+          orgId: ctx.orgId,
+          ...actorOf(ctx),
+          verb: 'contact.created',
+          subjectType: 'contact',
+          subjectId: contact.id,
+          payload: { name: contact.name },
+        });
+      }
 
-    if (!contact) {
-      contact = await tx.contact.create({
+      if (resume) {
+        if (!await lockIdentifiableContact(tx, ctx.orgId, contact.id)) throw new CandidateResumeError('Cadastro indisponível para receber arquivos.');
+        await tx.contact.updateMany({
+          where: { id: contact.id, orgId: ctx.orgId, isAnonymized: false, resumeFileId: null },
+          data: { resumeFileId: resume.file.id, resumeText: resume.extracted.text },
+        });
+        await tx.storedFile.update({
+          where: { orgId:ctx.orgId, id: resume.file.id, deletePendingAt: { gt: new Date() } },
+          data: { deletePendingAt: null, contactId: contact.id, resumeVersion: true, resumeContent: resume.extracted.text, uploadedById: ctx.userId, ...textFields(resume.extracted, new Date()), ...resume.structured },
+        });
+      }
+
+      const opportunity = await tx.opportunity.create({
         data: {
           orgId: ctx.orgId,
-          name: capName(input.name),
-          headline: input.headline || null,
-          location: input.location || null,
-          emails: email ? [email] : [],
+          contactId: contact.id,
+          applicationResumeId: resume?.file.id,
+          postingId: input.postingId || null,
+          stageId: stage.id,
+          origin: input.origin,
+          source: input.source || null,
+          ownerId: ctx.userId,
         },
+      });
+      await tx.stageTransition.create({
+        data: { opportunityId: opportunity.id, toStageId: stage.id, actorId: ctx.userId },
       });
       await emitEvent(tx, {
         orgId: ctx.orgId,
         ...actorOf(ctx),
-        verb: 'contact.created',
-        subjectType: 'contact',
-        subjectId: contact.id,
-        payload: { name: contact.name },
+        verb: 'opportunity.created',
+        subjectType: 'opportunity',
+        subjectId: opportunity.id,
+        payload: { contactName: contact.name, stageName: stage.name },
       });
-    }
-
-    if (resume) {
-      if (!await lockIdentifiableContact(tx, ctx.orgId, contact.id)) throw new CandidateResumeError('Cadastro indisponível para receber arquivos.');
-      await tx.contact.updateMany({
-        where: { id: contact.id, orgId: ctx.orgId, isAnonymized: false, resumeFileId: null },
-        data: { resumeFileId: resume.file.id, resumeText: resume.extracted.text },
-      });
-      await tx.storedFile.update({
-        where: { id: resume.file.id, deletePendingAt: { gt: new Date() } },
-        data: { deletePendingAt: null, contactId: contact.id, resumeVersion: true, resumeContent: resume.extracted.text, uploadedById: ctx.userId, ...textFields(resume.extracted, new Date()) },
-      });
-    }
-
-    const opportunity = await tx.opportunity.create({
-      data: {
-        orgId: ctx.orgId,
-        contactId: contact.id,
-        applicationResumeId: resume?.file.id,
-        postingId: input.postingId || null,
-        stageId: stage.id,
-        origin: input.origin,
-        source: input.source || null,
-        ownerId: ctx.userId,
-      },
+      return { opportunity, invite: await stageEntry(tx, ctx, opportunity, stage.name) };
     });
-    await tx.stageTransition.create({
-      data: { opportunityId: opportunity.id, toStageId: stage.id, actorId: ctx.userId },
-    });
-    await emitEvent(tx, {
-      orgId: ctx.orgId,
-      ...actorOf(ctx),
-      verb: 'opportunity.created',
-      subjectType: 'opportunity',
-      subjectId: opportunity.id,
-      payload: { contactName: contact.name, stageName: stage.name },
-    });
-    return opportunity;
-  }).catch(async (error) => {
-    if (resume) await discardUnlinkedFile(ctx.orgId, resume.file.id).catch(() => undefined);
-    throw error;
-  });
-  invalidatePipelineCounts(ctx.orgId);
-  invalidateContactCounts(ctx.orgId);
-  return created;
+    linked = true;
+    if (created.invite) await inviteOnEntry(ctx, created.opportunity);
+    invalidatePipelineCounts(ctx.orgId);
+    invalidateContactCounts(ctx.orgId);
+    return created.opportunity;
+  } finally {
+    if (resume && !linked) await discardUnlinkedFile(ctx.orgId, resume.file.id).catch(() => undefined);
+  }
 }
 
 /**
@@ -127,7 +132,7 @@ export async function createCandidate(ctx: SessionContext, input: CreateCandidat
  * each item and expire the list caches once for the whole chunk, since an
  * expired tag also makes a Server Action send back a re-rendered page.
  */
-export type WriteOptions = { invalidate?: boolean; note?: string; hireDate?: string; requireHireDate?: boolean; correctHire?: boolean };
+export type WriteOptions = { expected?: { postingId: string; stageId: string }; invalidate?: boolean; note?: string; hireDate?: string; requireHireDate?: boolean; correctHire?: boolean };
 
 function effectiveHireDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01' || value > dayBR()) {
@@ -147,7 +152,7 @@ export async function moveStage(
   ctx: SessionContext,
   opportunityId: string,
   toStageId: string,
-  { invalidate = true, hireDate, requireHireDate, note, correctHire }: WriteOptions = {},
+  { expected, invalidate = true, hireDate, requireHireDate, note, correctHire }: WriteOptions = {},
 ) {
   requireRecruitingAccess(ctx);
   if (correctHire && (!isAdmin(ctx) || !movementNote(note))) throw new Error('A correção exige perfil de administração e justificativa.');
@@ -162,7 +167,11 @@ export async function moveStage(
     if (opportunity.stageId === toStage.id) return { updated: opportunity, destination: null };
 
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId)) throw new Error('Cadastro anonimizado.');
-    const current = await tx.opportunity.findUniqueOrThrow({ where: { id: opportunity.id }, include: { stage: true } });
+    const current = await tx.opportunity.findUniqueOrThrow({ where: { orgId:ctx.orgId, id: opportunity.id }, include: { stage: true } });
+    if (expected && (current.status !== 'ACTIVE' || current.confidential || current.stageId !== expected.stageId ||
+      current.postingId !== expected.postingId || !await tx.posting.count({ where: { orgId: ctx.orgId, id: expected.postingId, state: { not: 'CLOSED' } } }))) {
+      throw new Error('A participação mudou. Atualize a triagem.');
+    }
     if (current.stageId === toStage.id) return { updated: current, destination: null };
     const hiring = toStage.type === 'HIRED';
     if (hiring && current.status !== 'ACTIVE') throw new Error('Reabra a participação antes de contratar.');
@@ -178,14 +187,14 @@ export async function moveStage(
     const hiredAt = hiring ? effectiveHireDate(hireDate ?? dayBR()) : null;
     if (hiring && opportunity.posting?.requisitionId) {
       await tx.requisition.update({
-        where: { id: opportunity.posting.requisitionId },
+        where: { orgId:ctx.orgId,id: opportunity.posting.requisitionId },
         data: { filled: { increment: 1 } },
       });
     }
     const updated = await tx.opportunity.update({
-      where: { id: opportunity.id },
+      where: { orgId:ctx.orgId, id: opportunity.id },
       data: {
-        stageId: toStage.id,
+        stageId: toStage.id, finalistClientId: null,
         stageChangedAt: new Date(),
         status: correctHire ? 'ACTIVE' : hiring ? 'HIRED' : current.status,
         ...(hiredAt || correctHire ? { hiredAt } : {}),
@@ -214,12 +223,22 @@ export async function moveStage(
         to: toStage.name,
       },
     });
-    return { updated, destination: toStage };
+    const invite = !correctHire && await stageEntry(tx, ctx, updated, toStage.name);
+    if (correctHire) {
+      const active = { orgId: ctx.orgId, opportunityId, cancelledAt: null };
+      if (await tx.admission.count({ where: { ...active, replacement: { orgId: ctx.orgId } } }))
+        throw new Error('Há uma reposição vinculada à contratação.');
+      await tx.admission.updateMany({ where: active, data: { cancelledAt: new Date(), tokenHash: null, expiresAt: null, receivableStatus: 'CANCELLED' } });
+    }
+    const admission = hiring ? await recordAdmission(tx, updated) : null;
+    return { updated, destination: toStage, invite, admission };
   });
   if (invalidate) invalidatePipelineCounts(ctx.orgId);
 
   const origin = emailPublicOrigin();
-  if (origin && result.destination && !correctHire) {
+  if (result.admission) await sendAdmission(ctx, result.admission.id).catch(() => false);
+  else if (result.invite) await inviteOnEntry(ctx, result.updated);
+  else if (origin && result.destination && !correctHire) {
     await maybeAutoSendSchedulingLink(ctx, opportunityId, result.destination, origin);
   }
   return result.updated;
@@ -229,7 +248,7 @@ export async function archiveOpportunity(
   ctx: SessionContext,
   opportunityId: string,
   archiveReasonId: string,
-  { invalidate = true, note }: WriteOptions = {},
+  { expected, invalidate = true, note }: WriteOptions = {},
 ) {
   requireRecruitingAccess(ctx);
   const result = await db.$transaction(async (tx) => {
@@ -238,7 +257,11 @@ export async function archiveOpportunity(
       include: { contact: true, stage: true },
     });
     if (!opportunity || !await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId)) throw new Error('Participação indisponível.');
-    const current = await tx.opportunity.findUniqueOrThrow({ where: { id: opportunity.id }, include: { stage: true } });
+    const current = await tx.opportunity.findUniqueOrThrow({ where: { orgId:ctx.orgId, id: opportunity.id }, include: { stage: true } });
+    if (expected && (current.status !== 'ACTIVE' || current.confidential || current.stageId !== expected.stageId ||
+      current.postingId !== expected.postingId || !await tx.posting.count({ where: { orgId: ctx.orgId, id: expected.postingId, state: { not: 'CLOSED' } } }))) {
+      throw new Error('A participação mudou. Atualize a triagem.');
+    }
     if (current.status === 'ARCHIVED') return { updated: current, countsAsRejection: false };
     if (current.status === 'HIRED') throw new Error('A contratação já foi registrada nesta participação.');
     const reason = await tx.archiveReason.findFirst({
@@ -247,7 +270,7 @@ export async function archiveOpportunity(
     if (!reason) throw new Error('Archive reason not found');
 
     const updated = await tx.opportunity.update({
-      where: { id: opportunity.id },
+      where: { orgId:ctx.orgId, id: opportunity.id },
       data: { status: 'ARCHIVED', archiveReasonId: reason.id, archivedAt: new Date() },
     });
     await emitEvent(tx, {
@@ -273,7 +296,7 @@ export async function archiveOpportunity(
       const template = await db.emailTemplate.findFirst({
         where: { id: org.autoRejectTemplateId, orgId: ctx.orgId },
       });
-      const { vars, toEmail, contactId } = await buildOpportunityVars(opportunityId);
+      const { vars, toEmail, contactId } = await buildOpportunityVars(ctx.orgId,opportunityId);
       if (template && toEmail) {
         await sendEmail({
           orgId: ctx.orgId,
@@ -296,7 +319,7 @@ export async function archiveOpportunity(
 
 export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: string, stageId?: string) {
   requireRecruitingAccess(ctx);
-  const updated = await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const opportunity = await tx.opportunity.findFirst({
       where: { id: opportunityId, orgId: ctx.orgId },
       include: { contact: true },
@@ -304,8 +327,8 @@ export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: s
     if (!opportunity) throw new Error('Opportunity not found');
 
     if (!await lockIdentifiableContact(tx, ctx.orgId, opportunity.contactId)) throw new Error('Cadastro anonimizado.');
-    const current = await tx.opportunity.findUniqueOrThrow({ where: { id: opportunity.id }, include: { stage: true } });
-    if (current.status !== 'ARCHIVED') return current;
+    const current = await tx.opportunity.findUniqueOrThrow({ where: { orgId:ctx.orgId, id: opportunity.id }, include: { stage: true } });
+    if (current.status !== 'ARCHIVED') return { updated: current, invite: false };
     const stage = stageId || current.stage.type === 'HIRED' ? await tx.stage.findFirst({
       where: { ...availableStageWhere(ctx.orgId, current.postingId), type: { not: 'HIRED' }, ...(stageId ? { id: stageId } : {}) },
       orderBy: { order: 'asc' },
@@ -313,9 +336,9 @@ export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: s
     if (!stage) throw new Error('Selecione uma etapa válida para reabrir.');
     const changedStage = stage.id !== current.stageId;
     const updated = await tx.opportunity.update({
-      where: { id: opportunity.id },
+      where: { orgId:ctx.orgId, id: opportunity.id },
       data: {
-        status: 'ACTIVE', archiveReasonId: null, archivedAt: null, hiredAt: null,
+        status: 'ACTIVE', finalistClientId: null, archiveReasonId: null, archivedAt: null, hiredAt: null,
         ...(changedStage ? { stageId: stage.id, stageChangedAt: new Date() } : {}),
       },
     });
@@ -335,10 +358,11 @@ export async function unarchiveOpportunity(ctx: SessionContext, opportunityId: s
       subjectId: opportunity.id,
       payload: { contactName: opportunity.contact.name, from: current.stage.name, to: stage.name },
     });
-    return updated;
+    return { updated, invite: await stageEntry(tx, ctx, updated, stage.name) };
   });
   invalidatePipelineCounts(ctx.orgId);
-  return updated;
+  if (result.invite) await inviteOnEntry(ctx, result.updated);
+  return result.updated;
 }
 
 export async function addNote(ctx: SessionContext, opportunityId: string, body: string) {

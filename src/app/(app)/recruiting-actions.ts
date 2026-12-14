@@ -1,5 +1,9 @@
 'use server';
 
+import { after } from 'next/server';
+import { processGoogleMirror } from '@/server/google-mirror';
+import { generateOpinion } from '@/server/opinion-generation';
+import { publicationTarget, publishOpinion } from '@/server/opinion-publication';
 import { revalidatePath } from 'next/cache';
 import { assistOpinionSection, saveCustomerFeedback, saveOpinionTemplate } from "@/server/professional-opinion";
 import { saveCompetencyInterview, saveCompetencyTemplate, savePostingCompetencies } from "@/server/competency-assessment";
@@ -74,4 +78,46 @@ export async function saveCustomerFeedbackAction(postingId: string, id: string, 
 
 export async function assistOpinionAction(id: string, section: string, form: FormData) {
   return assistOpinionSection(await requireSession(), id, section, String(form.get('source') ?? ''), form.get('confirmed') === 'on');
+}
+
+export async function generateOpinionAction(id: string) {
+  return generateOpinion(await requireSession(), id);
+}
+
+export async function saveOpinionAction(id: string, form: FormData) {
+  const ctx = await requireSession();
+  const intent = form.get('intent');
+  const publish = intent === 'publish';
+  const revision = String(form.get('opinionRevision') ?? '');
+  if (!form.has('opinionRevision')) throw new Error('Revisão ausente.');
+  if (publish) {
+    const target = await publicationTarget(ctx, id);
+    if (!target || target.clientId !== form.get('clientId') || target.postingId !== form.get('postingId')) {
+      return { error: 'Confira a etapa de finalista, a empresa ativa, a vaga publicada e a configuração da pasta do Drive.' };
+    }
+    form.set('intent','finalize');
+    form.set('reviewConfirmed','on');
+  }
+  let saved;
+  try {
+    saved = publish && form.has('reuseVersion')
+      ? { revision, version: Number(form.get('reuseVersion')) }
+      : await saveRecruitingAssessment(ctx, id, 'opinion', form);
+  } catch (error) {
+    if(error instanceof Error && /^(O parecer excede|Registre a finalidade|Informe a recomendação)/.test(error.message)) return {error:error.message};
+    return { error: error instanceof Error && error.message.startsWith('Atualize a página')
+      ? 'Outra edição foi salva. Copie suas alterações e atualize a página para comparar.'
+      : 'Confira a recomendação, o tamanho dos campos e as autorizações para emissão.' };
+  }
+  let link;
+  if (publish && saved.version) {
+    try {
+      link = await publishOpinion(ctx, id, saved.version, saved.revision);
+      const key = 'Opinion:' + id + ':' + saved.version;
+      after(async () => { await processGoogleMirror(ctx.orgId, key); });
+    }
+    catch { return { ...saved, error: 'Versão emitida. Publicação pendente. Confira a etapa de finalista e o acesso ao Drive e tente novamente.' }; }
+  }
+  if (intent !== 'auto') revalidatePath('/postings/[id]', 'page');
+  return { ...saved, link };
 }

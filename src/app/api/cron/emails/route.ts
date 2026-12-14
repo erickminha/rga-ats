@@ -1,3 +1,4 @@
+import { processDiscReminders } from '@/server/disc-operations';
 import { cronAuthorized, takeCronLease } from '@/server/cron';
 import { NextResponse } from 'next/server';
 import { processDueEmails } from '@/server/email';
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
     const delivered = await processDueEmails();
     const reminders = await processFeedbackReminders();
     const digests = await processReportSchedules();
-    return NextResponse.json({ delivered, reminders, digests });
+    const discReminders = await processDiscReminders(process.env.RGA_WORKSPACE_ID?.trim() ?? '');
+    return NextResponse.json({ delivered, reminders, digests, discReminders });
   } finally {
     await release();
   }

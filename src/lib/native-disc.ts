@@ -49,7 +49,18 @@ type AuthorizedDiscManifest = {
 };
 export type AuthorizedDiscKey = ScoringKey & AuthorizedDiscManifest;
 
-export function authorizedDiscKey(input: unknown): AuthorizedDiscKey | null {
+// Built-in scoring is a positional rule, not an external license manifest.
+export const positionalDiscKey = {
+  version: 'rga-posicional-oficial-1', questionnaire: questionnaireVersion,
+  engine: 'sum-ranks-4-1', mapping: groups.map(() => [...dimensions]),
+};
+
+export function authorizedDiscKey(input: unknown): AuthorizedDiscKey | typeof positionalDiscKey | null {
+  if (input && typeof input === 'object' && 'version' in input && input.version === positionalDiscKey.version) {
+    const stored = input as typeof positionalDiscKey;
+    return stored.questionnaire === questionnaireVersion && stored.engine === positionalDiscKey.engine &&
+      JSON.stringify(stored.mapping) === JSON.stringify(positionalDiscKey.mapping) ? positionalDiscKey : null;
+  }
   if (!input || typeof input !== 'object') return null;
   const row = input as Partial<AuthorizedDiscManifest>;
   const metadata = [row.version, row.authorEdition, row.reference, row.licenseReference, row.evidenceReference, row.approvalReference];

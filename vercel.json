@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/cron/google-mirror",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/emails",
       "schedule": "*/10 * * * *"
     },

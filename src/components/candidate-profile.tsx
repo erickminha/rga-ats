@@ -1,3 +1,6 @@
+import { interviewProfile } from '@/lib/interview-profile';
+import { ReuseRecentDisc } from '@/components/reuse-recent-disc';
+import { recentDisc } from '@/lib/talent-disc';
 import { SectionLinks } from '@/components/section-links';
 import { rgaTalentBank } from '@/server/rga-workspace';
 import { CorrectHireForm } from '@/components/correct-hire-form';
@@ -117,7 +120,7 @@ export async function CandidateProfile({ id }: { id: string }) {
         contact: { include: { resumeFile: true, caseStudies: { orderBy: { position: 'asc' } } } },
         applicationResume: true,
         referenceCheck: { include: { references: { orderBy: { createdAt: 'asc' }, include: { attempts: { orderBy: { occurredAt: 'desc' } } } } } },
-        recruitingAssessment: { include: { opinionVersions: { orderBy: { version: 'desc' }, select: { version: true, issuedAt: true, content: true } } } },
+        recruitingAssessment: { include: { opinionVersions: { orderBy: { version: 'desc' }, select: { version: true, acceptedAt: true, issuedAt: true, content: true } } } },
         posting: {
           include: {
             planSteps: { orderBy: { order: 'asc' } },
@@ -180,7 +183,7 @@ export async function CandidateProfile({ id }: { id: string }) {
     // Every application this person has here, this one included, for the
     // switcher. Same contact, other roles.
     db.opportunity.findMany({
-      where: forContact,
+      where: { ...forContact, OR: [{ id }, { confidential: false, OR: [{ postingId: null }, { posting: { orgId: ctx.orgId } }] }] },
       select: {
         id: true,
         status: true,
@@ -226,7 +229,7 @@ export async function CandidateProfile({ id }: { id: string }) {
 
   const addNote = addNoteAction.bind(null, opportunity.id);
   const { contact } = opportunity;
-  const resumeFile = [opportunity.applicationResume, contact.resumeFile].find((file) => file?.orgId === ctx.orgId && !file.deletePendingAt);
+  const resumeFile = [opportunity.applicationResume, contact.resumeFile].find((file) => file?.orgId === ctx.orgId && file.contactId === contact.id && !file.deletePendingAt);
   const resumeText = !resumeFile || resumeFile.id === contact.resumeFileId ? contact.resumeText : null;
   const resume = readResumeView(resumeFile?.parsed);
   const assessment = opportunity.recruitingAssessment;
@@ -267,8 +270,14 @@ export async function CandidateProfile({ id }: { id: string }) {
   const questionnaireAnalysis = completedQuestionnaire && !questionnaireSelfReport && authorizedDiscKey(completedQuestionnaire.scoringKey)
     ? validatedDiscInterpretation(questionnaireResult?.analysis) : null;
   const eligibleDiscInvite = canViewDisc && !!opportunity.postingId && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
-    && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable() || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
+    && (pilotDiscAvailable(ctx.orgId) || realDiscAvailable(ctx.orgId) || (testDiscOrganization(ctx.orgId) && fictionalDiscContact(contact.emails)));
   const nativeResult = native?.results as Record<string, unknown> | null;
+  const reusable = canViewDisc && !activeQuestionnaire && !completedQuestionnaire && !assessment?.discFileId
+    && !Object.keys(assessment?.disc ?? {}).length && opportunity.status === 'ACTIVE' && opportunity.posting?.state !== 'CLOSED'
+    ? previousDiscs.filter(row => {
+      const value = textRecord(row.disc);
+      return value.instrument !== simulationDiscInstrument && recentDisc(value.date, undefined, Number(process.env.RGA_DISC_REUSE_MAX_DAYS));
+    }).sort((a,b) => textRecord(b.disc).date.localeCompare(textRecord(a.disc).date))[0] : null;
   const nativeInconclusive = isInconclusiveDisc(nativeResult);
   const authorizedNative = authorizedDiscKey(native?.scoringKey);
   const nativeHistorical = native && !native.simulation && !authorizedNative;
@@ -291,13 +300,11 @@ export async function CandidateProfile({ id }: { id: string }) {
   const recordedOpinion = textRecord(assessment?.opinion);
   const preferences = readCareerProfile(contact.careerProfile);
   const review = readInterview(assessment?.competencyInterview);
+  const profile = interviewProfile(resumeFile?.parsed, contact.careerProfile, resumeFile?.resumeContent ?? resumeText, review?.profile);
   const opinionPrefill = {
-    education: preferences.education || resume?.education.map(({ degree, field, school, start, end }) =>
-      [degree, field, school, [start, end].filter(Boolean).join(' a ')].filter(Boolean).join(' · ')).join('\n') || '',
-    history: preferences.experience || resume?.experience.map(({ title, company, start, end }) =>
-      [title, company, [start, end].filter(Boolean).join(' a ')].filter(Boolean).join(' · ')).join('\n') || '',
+    education: profile.education, history: profile.history,
     experience: contact.headline ?? '',
-    interview: (review?.completed ? review.answers.map((answer, i) => answer.evidence ? review.questions[i] + '\n' + answer.evidence : '').filter(Boolean).join('\n\n') : '') || visibleFeedback[0]?.summary || '',
+    interview: profile.notes || (review?.completed ? review.answers.map((answer, i) => answer.evidence ? review.questions[i] + '\n' + answer.evidence : '').filter(Boolean).join('\n\n') : '') || visibleFeedback[0]?.summary || '',
     competencies: [
       review?.completed ? review.answers.flatMap((answer, i) => answer.score === null ? [] :
         [review.questions[i] + ' — ' + review.scale[answer.score - 1]]).join('\n') : '',
@@ -430,6 +437,11 @@ export async function CandidateProfile({ id }: { id: string }) {
         ) : null}
       </div>
 
+      <div className="my-4 grid gap-3">
+        <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
+        {reusable && <ReuseRecentDisc id={id} source={reusable.opportunityId}
+          label={(reusable.opportunity.posting?.title ?? 'Avaliação') + ' · ' + textRecord(reusable.disc).date.split('-').reverse().join('/')} />}
+      </div>
       <SectionLinks label="Seções da participação" sections={[
         { id: 'resumo-candidatura', label: 'Resumo' },
         { id: 'entrevistas', label: 'Entrevistas' },
@@ -442,10 +454,7 @@ export async function CandidateProfile({ id }: { id: string }) {
         duplicates={duplicates.map((d) => ({ id: d.id, name: d.name, email: d.emails[0] ?? null }))}
       />
 
-      {/* Below lg the right column stacks under everything else, so the
-          applications move up here to stay in reach. */}
       <div id="participacoes" className="scroll-mt-4 mt-6 flex flex-col gap-6 lg:hidden">
-        <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
         <RecruiterSection
           postingId={opportunity.posting?.id ?? null}
           roleOwner={opportunity.posting?.owner ?? null}
@@ -650,7 +659,6 @@ export async function CandidateProfile({ id }: { id: string }) {
 
         <div className="flex min-w-0 flex-col gap-8">
           <div className="hidden flex-col gap-8 lg:flex">
-            <ApplicationList applications={applications} currentId={opportunity.id} stages={stageTrack} stageId={opportunity.stageId} />
             <RecruiterSection
               postingId={opportunity.posting?.id ?? null}
               roleOwner={opportunity.posting?.owner ?? null}
@@ -701,7 +709,7 @@ export async function CandidateProfile({ id }: { id: string }) {
             <Link className="mt-3 inline-block text-sm underline" href={`/contacts/${contact.id}#curriculos`}>Gerenciar cadastro e versões de currículo</Link>
           </details>}
           {!contact.isAnonymized && <CompetencyInterviewForm key={`competency-${opportunity.id}`} id={opportunity.id}
-            plan={readPlan(opportunity.posting?.competencyPlan)} review={readInterview(assessment?.competencyInterview)}
+            profile={contact.retentionHold ? undefined : profile} plan={readPlan(opportunity.posting?.competencyPlan)} review={readInterview(assessment?.competencyInterview)}
             requirements={postingRequirements(opportunity.posting?.matchCriteria, opportunity.posting?.content)} postingId={opportunity.postingId} />}
           {canViewDisc && <section className={surface + ' grid gap-3 p-4'}>
             <h3 className="font-medium">Questionário DISC da candidatura</h3>
@@ -751,10 +759,13 @@ export async function CandidateProfile({ id }: { id: string }) {
               attempts: attempts.map(attempt => ({ id: attempt.id, at: attempt.occurredAt.toISOString(),
                 channel: attempt.channel, result: attempt.result, actor: staffName(attempt.actorId) })),
             }))} />}
-          {!contact.isAnonymized && <section id="parecer" className="scroll-mt-4"><OpinionEditor referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
+          {!contact.isAnonymized && !contact.retentionHold && <section id="parecer" className="scroll-mt-4"><OpinionEditor key={id} userId={ctx.orgId + ':' + ctx.userId}
+            candidate={contact.name} job={opportunity.posting?.orgId === ctx.orgId ? opportunity.posting.title : ''}
+            postingId={opportunity.postingId ?? ''} clientId={opportunity.posting?.clientCompanyId ?? ''}
+            client={opportunity.posting?.clientCompany?.orgId === ctx.orgId ? opportunity.posting.clientCompany.name : ''} referenceOptions={referenceOptions} editableDocument={!!org && Boolean(rgaTalentBank({ id: ctx.orgId, slug: org.slug }))} id={opportunity.id} content={recordedOpinion} prefill={opinionPrefill}
             templates={opinionTemplates(org?.opinionTemplate).filter((item) => !item.inactive)}
             revision={assessment?.opinionDraftAt?.toISOString() ?? ''}
-            issued={assessment?.opinionVersions.map(({ version, issuedAt, content }) => ({ version, docx: isRgaOpinionLayout(textRecord(content)._layout), date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
+            issued={assessment?.opinionVersions.map(({ version, acceptedAt, issuedAt, content }) => ({ version, accepted: !!acceptedAt, docx: isRgaOpinionLayout(textRecord(content)._layout), date: issuedAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) })) ?? []}
             author={author?.name ?? null} finalized={!!assessment?.opinionFinalizedAt} ai={opinionAiConfigured()} /></section>}
           {isAdmin(ctx) && !contact.isAnonymized ? (
             <PrivacyControls contactId={contact.id} onHold={contact.retentionHold} />
