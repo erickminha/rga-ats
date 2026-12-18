@@ -27,4 +27,10 @@ Nada é persistido. Sair do layout ou recarregar descarta a sessão. Fixtures no
 
 ## Capturas sintéticas
 
-Componentes em Chromium isolado com CSS do build local, fonte de sistema e navegação simulada. [Painel 1440](painel-1440.png) · [Vagas 1440](vagas-1440.png) · [Colaborador 360](pessoal-360.png).
+Componentes em Chromium isolado com CSS do build local, fontes locais Poppins e Lato e navegação simulada. [Painel 1440](painel-1440.png) · [Vagas 1440](vagas-1440.png) · [Colaborador 360](pessoal-360.png).
+
+## Identidade RGA
+
+A referência é o [painel de homolog](../../src/app/(app)/dashboard/screen.tsx) e o [guia de identidade](../rga-ux-design-system.md). Mantenha o escopo `rga-workspace` e o elemento `main#rga-main` para aplicar a paleta, os campos e o foco do produto. A navegação usa os pictogramas RGA e o nome textual da marca. Não consulte o logo nem carregue a barra operacional do ATS.
+
+Nas próximas telas, reutilize Hero para o cabeçalho e rga-card para os cartões. Confira o título branco sobre o gradiente, o foco ao pressionar Tab e a navegação sem rolagem horizontal em 360, 390, 768, 1024 e 1440 px.

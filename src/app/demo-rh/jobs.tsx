@@ -1,3 +1,5 @@
+import { Hero, heroAction } from './hero';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/primitives';
@@ -43,21 +45,26 @@ export function Jobs({ c, dispatch }: { c: Company; dispatch: (action: Action) =
   }
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl">Vagas</h1>
-        <Button
-          variant="primary"
+      <Hero
+        company={c.name}
+        title="Vagas"
+        description="Consulte as etapas da seleção e simule a devolutiva à equipe RGA."
+      >
+        <button
+          type="button"
+          className={heroAction}
           onClick={() => {
             create(!creating);
             notify('');
             open('');
           }}
         >
+          {creating ? <X size={18} /> : <Plus size={18} />}
           {creating ? 'Cancelar' : 'Solicitar vaga'}
-        </Button>
-      </div>
+        </button>
+      </Hero>
       {creating && (
-        <Card className="p-5">
+        <Card className="rga-card p-5">
           <form
             className="grid gap-4 sm:grid-cols-2"
             onSubmit={(e) => {
@@ -97,7 +104,7 @@ export function Jobs({ c, dispatch }: { c: Company; dispatch: (action: Action) =
       <p role="status" className="font-medium">
         {message}
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="rga-card grid gap-3 p-4 text-sm font-bold sm:grid-cols-3">
         <label>
           Buscar
           <input
@@ -143,13 +150,13 @@ export function Jobs({ c, dispatch }: { c: Company; dispatch: (action: Action) =
           </select>
         </label>
       </div>
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="grid gap-2">
           {rows.length ? (
             rows.map((j) => (
               <button
                 key={j.id}
-                className="rounded-2xl bg-surface p-5 text-left hover:bg-muted aria-pressed:ring-2 aria-pressed:ring-brand"
+                className="rga-card p-5 text-left hover:bg-muted aria-pressed:outline-2 aria-pressed:outline-brand"
                 aria-pressed={j === job}
                 onClick={() => {
                   open(j.id);
@@ -168,8 +175,8 @@ export function Jobs({ c, dispatch }: { c: Company; dispatch: (action: Action) =
           )}
         </div>
         {job ? (
-          <Card key={job.id} className="space-y-4 p-5">
-            <h2 className="text-xl">{job.title}</h2>
+          <Card key={job.id} className="rga-card space-y-4 p-5">
+            <h2 className="text-xl font-semibold">{job.title}</h2>
             <p>
               {job.quantity} posição(ões) · Até {br(job.deadline)} · RGA — {job.owner}
             </p>
