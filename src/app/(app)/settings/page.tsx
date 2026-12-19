@@ -1,3 +1,4 @@
+import { canOpenDemo } from '@/server/rh-demo';
 import { WhatsappTemplateSettings } from '@/components/rga-productivity';
 import { readWhatsappTemplates } from '@/lib/rga-productivity';
 import { saveArchiveReasonAction, seedRgaArchiveReasonsAction, translateRgaEmailDefaultsAction } from '@/app/org-actions';
@@ -135,6 +136,7 @@ export default async function SettingsPage({
   return (
     <div>
       <PageHeader title={settings.title} subtitle={settings.subtitle} />
+      {canOpenDemo(ctx) && <a className="mx-6 text-brand underline" href="/demo-rh/empresa">Demonstrar portal RH</a>}
 
       <div className="mx-6 mt-4 flex gap-8 pb-8">
         <aside className="hidden w-52 shrink-0 md:block">
